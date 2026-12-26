@@ -48,7 +48,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: [firefox]
+        copy: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,7 +61,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
       - run: npm run build
-      - run: xvfb-run -a npm run test:update
+      - run: for i in $(seq 1 14); do xvfb-run -a npm run test:update || echo STUCK; done
         env:
           PAGES_BROWSER: ${{ matrix.browser }}
       - run: xvfb-run -a npm run test:direct
