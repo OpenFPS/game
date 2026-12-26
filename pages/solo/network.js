@@ -29,12 +29,14 @@ export function connect(geo,receive,notice){
   const data=params.get('preset')
   if(data&&data.length>2048)throw Error('Preset too large')
   const preset=data?validate(JSON.parse(data),Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap)):null
+  let started=false
   const worker=new Worker(new URL('../worker.js?mode='+encodeURIComponent(mode),import.meta.url),{type:'module'})
   const send=data=>worker.postMessage(data)
-  worker.onerror=e=>{console.error(e.message,e.filename,e.lineno);notice('Solo match failed to load. Reload to retry.',true)}
+  worker.onerror=e=>{console.error(e.message,e.filename,e.lineno);notice(started?'The match stopped after an error. Reload to retry.':'Solo match failed to load. Reload to retry.',true)}
   worker.onmessage=({data})=>{
     const message=typeof data==='string'?JSON.parse(data):data
     if(message.ready)return send({mode,profile:store.data,preset})
+    if(message.players)started=true
     if(message.profile)store.solo(message.profile)
     receive(message)
   }

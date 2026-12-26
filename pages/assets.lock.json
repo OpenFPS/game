@@ -6242,6 +6242,7 @@
   "runtime/public/scoreboard.js": "source",
   "runtime/public/settings.js": "source",
   "runtime/public/shots.js": "source",
+  "runtime/public/smoke.js": "source",
   "runtime/public/solids.js": "source",
   "runtime/public/sound.js": "source",
   "runtime/public/spatial.json": {

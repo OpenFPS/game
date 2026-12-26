@@ -1,5 +1,5 @@
 import {cycleDelta,runThreshold,strideLength} from './gait.js'
-import {knifeTime,PULL} from './timing.js'
+import {knifeTime,pinTicks} from './timing.js'
 import * as T from './three.module.min.js'
 import {createGrips} from './grip.js'
 import {shop,reloading} from './catalog.js'
@@ -129,13 +129,14 @@ function sampleUpper(actor,a,old,mix,code,speed,crouch,motion,idle){
   }
  }
  const posture=crouch>.5?'crouch':'stand'
+ const pull=pinTicks(a)
  // Follow the held pin pull on the same frame clock as the first person arms.
  if(a.prime&&a.prime.key===code){
-  const held=T.MathUtils.clamp(((actor.frame??a.prime.start)-a.prime.start),0,PULL)
-  sample(bones,stance+'_shoot_gren1',held/PULL/2)
+  const held=T.MathUtils.clamp(((actor.frame??a.prime.start)-a.prime.start),0,pull)
+  sample(bones,stance+'_shoot_gren1',held/pull/2)
  }else if(a.throwDelay>24){
   const left=old.throwDelay>=a.throwDelay?T.MathUtils.lerp(old.throwDelay,a.throwDelay,mix):a.throwDelay
-  sample(bones,stance+'_shoot_gren1',left>42?(PULL+42-left)/PULL/2:(60-left)/36)
+  sample(bones,stance+'_shoot_gren1',left>42?(pull+42-left)/pull/2:(60-left)/36)
  }
  if(code==='c4'&&a.progress)sample(bones,posture+'_shoot_c4_layer',T.MathUtils.lerp(old.progress||0,a.progress,mix)/180)
  // The shared clips carry a pelvis rotation that varies with stride and stance.

@@ -1,6 +1,8 @@
 import {shop,drawTicks} from './public/catalog.js'
 import {toss as lob} from './toss.mjs'
 
+// Walk this close to a gun and you pick it up, if you have none of its kind.
+const REACH=56
 // A dropped item has one server-owned identity for its lifetime in this round.
 function floor(w,a,forward){
  const eye=[a.p[0],a.p[1],a.p[2]+a.p[7]-12]
@@ -76,7 +78,7 @@ export function onDeath(m,w,a){
 }
 export function drop(m,w,a,code){
  if(m.mode?.locked&&code!=='c4')return 'Loadout locked'
- if(!a?.hp||m.result||a.progress||a.throwDelay>24||a.attach||a.windup)return 'Cannot drop now'
+ if(!a?.hp||a.progress||a.throwDelay>24||a.attach||a.windup)return 'Cannot drop now'
  if(code==='c4'){
   if(m.carrier!==a.id)return 'You do not have the C4'
   loseBomb(m,w,a,true)
@@ -93,7 +95,7 @@ export function drop(m,w,a,code){
  return ''
 }
 export function nearby(m,w,a){
- if(!a.hp||m.result)return null
+ if(!a.hp)return null
  if(!a.team&&m.looseBomb&&reachable(w,a,m.looseBomb,60))return 'c4'
  if(a.prompt||a.progress)return null
  let nearest=null,best=64
@@ -105,7 +107,7 @@ export function nearby(m,w,a){
 }
 export function recover(m,w,a,token,auto=false){
  if(m.mode?.locked&&token!=='c4')return 'Loadout locked'
- if(!a?.hp||m.result||token==null||a.progress||a.attach||a.throwDelay>24||a.windup||(!auto&&nearby(m,w,a)!==token))return 'Item no longer available'
+ if(!a?.hp||token==null||a.progress||a.attach||a.throwDelay>24||a.windup||(!auto&&nearby(m,w,a)!==token))return 'Item no longer available'
  if(token==='c4'){
   m.looseBomb=null;m.carrier=a.id;m.droppedBy=null
   a.pickup=null
@@ -114,11 +116,13 @@ export function recover(m,w,a,token,auto=false){
  const index=m.drops.findIndex(item=>item.id===token)
  if(index<0)return 'Item no longer available'
  const candidate=m.drops[index]
- if(auto&&(a.loadout[shop[candidate.code].slot]||!reachable(w,a,candidate.p,35)))return 'Item unavailable'
+ if(auto&&(a.loadout[shop[candidate.code].slot]||!reachable(w,a,candidate.p,REACH)))return 'Item unavailable'
  const [item]=m.drops.splice(index,1)
  const slot=shop[item.code].slot,previous=gunAt(a,slot)
  if(previous)put(m,a,item.p,previous)
- const holster=auto&&slot!==a.weapon&&!!a.loadout[a.weapon]
+ // A rifle found on the way comes to hand, unless both are busy.
+ const busy=a.reload||a.selected||a.c4||a.prime||a.throwDelay||a.trigger||a.rest<30
+ const holster=auto&&slot!==a.weapon&&!!a.loadout[a.weapon]&&(slot===1||busy)
  if(!holster&&slot!==a.weapon)a.spare=[a.ammo,a.reserve]
  a.loadout[slot]=item.code
  ;(a.picked??=[])[slot]=item.finish??0
@@ -128,17 +132,18 @@ export function recover(m,w,a,token,auto=false){
  a.modes[item.code]=!!item.burst
  a.pickup=null
  if(!holster)cancel(a)
+ if(auto&&!holster)a.handed=m.frame
  if(auto)a.acquired={frame:m.frame,code:item.code,slot:a.weapon,draw:!holster}
  return ''
 }
 export function checkPickup(m,w,a,bot){
  a.pickup=nearby(m,w,a)
  if(a.pickup==='c4'&&(bot||m.droppedBy!==a.id&&reachable(w,a,m.looseBomb,30)))return recover(m,w,a,'c4')
- if(!a.hp||a.progress||a.prime||a.selected||a.c4||a.reload)return
+ if(!a.hp||a.progress)return
  for(const item of m.drops){
   if(a.loadout[shop[item.code].slot]||m.frame-item.at<6)continue
   if(item.owner===a.id&&(m.frame-item.at<60||!item.cleared)){
-   if(Math.hypot(item.p[0]-a.p[0],item.p[1]-a.p[1])>42)item.cleared=true
+   if(Math.hypot(item.p[0]-a.p[0],item.p[1]-a.p[1])>REACH+8)item.cleared=true
    continue
   }
   if(!recover(m,w,a,item.id,true))break

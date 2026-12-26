@@ -19,7 +19,7 @@ export function intent(i,s,round,now=Date.now()){
  const next={yaw:Number.isFinite(i.yaw)?i.yaw%6.283185307:0,pitch:Number.isFinite(i.pitch)?axis(i.pitch/1.54)*1.54:0,f:axis(i.f),r:axis(i.r),weapon:i.weapon===1?1:0}
  for(const k of flags)next[k]=i[k]===true
  if(Number.isFinite(i.aspect))next.aspect=Math.min(2.4,Math.max(.5,i.aspect))
- if(Number.isFinite(i.turn))next.turn=i.turn
+ if(Math.abs(i.turn)<1e6)next.turn=i.turn
  if(next.zoom&&i.deepScope===true)next.deepScope=true
  if(['he','flash','smoke'].includes(i.grenade))next.grenade=i.grenade
  if(Number.isSafeInteger(i.seenFrame)&&i.seenFrame>=0){

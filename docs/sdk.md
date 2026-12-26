@@ -122,7 +122,7 @@ The SDK is a trusted extension API, not a sandbox for submissions. New public mo
 
 ## Between Source and CS:GO
 
-Classic plays halfway between Counter-Strike: Source (0) and CS:GO (1). Both ends are [measured](../test/reference/README.md), and everything between is a weighted average.
+Classic plays three quarters like Counter-Strike: Source (0) and one quarter like CS:GO (1). Both ends are [measured](../test/reference/README.md), and everything between is a weighted average.
 
 | Setting | What it covers |
 | --- | --- |
@@ -135,7 +135,14 @@ Classic plays halfway between Counter-Strike: Source (0) and CS:GO (1). Both end
 | timing | How long drawing, reloading and silencers take |
 | grenades | Throws, bounces, HE damage and flash times |
 
-A mode returns one number for all of them, or only the ones to change: `mix: 0`, `mix: {damage: .75, recoil: 1}`. To set it for a whole server without a mode, start it with `GAME_MIX`:
+Two more are sizes, from 0 to 2, where 1 is what both original games do:
+
+| Setting | What it covers | Classic |
+| --- | --- | --- |
+| kick | How far recoil and hits move the aim | .85 |
+| pin | How long pulling the pin of a grenade takes | .8 |
+
+A mode returns one number for all shares, with both sizes at 1, or only the settings to change: `mix: 0`, `mix: {damage: .75, recoil: 1}`. To set it for a whole server without a mode, start it with `GAME_MIX`:
 
 ```sh
 GAME_MIX=0 npm run classic
@@ -149,7 +156,8 @@ A mode's `mix` wins over `GAME_MIX`. Players' browsers receive it from the serve
 | Mix | Spread of win rates |
 | --- | --- |
 | 0, Source | .119 |
-| .5, the default | .102 |
+| .25, the default | .102 |
+| .5 | .102 |
 | 1, CS:GO | .087 |
 | `{damage: .75, recoil: 1}` | .082 |
 | `{damage: .5, recoil: 1}` | .094 |
@@ -222,6 +230,10 @@ Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy it
 - Return a multiplier from `damageScale({from,to,weapon,region,amount,through})`. A finite value from 0 to 10 scales damage before armor. The default is 1. Zero prevents damage. The host calls this per hit, including individual pellets, HE and falls. Fall events use the same seat for from and to.
 - With customObjective enabled, call `api.finish(team, reason)` from `timeout()` to override the clock result. Otherwise the normal clock result applies.
 - `const inside = api.zone([0,0,0],[160,160,96])` creates a reusable test for an axis-aligned volume in map coordinates. Call `inside(player.id)` in tick to check a living player's feet. Track prior membership for entry events. A fast player can cross a thin volume between ticks; `inside.crossed(player.id)` checks the whole path of the last tick, for finish lines and portals.
+
+### When a mode fails
+
+An error in a hook ends the match and tells the players so. The host stays up, and the next player to join starts a fresh match. The console names the hook, for example `Mode hook tick() failed: ...`. An error in `say` or `join` disconnects only the player who caused it. The engine also stops a match in which the mode left a player at an impossible position. An endless loop still blocks the whole host. Try a mode with `GAME_MODE=sdk/my-mode.mjs npm run classic` before you share it, and see [what runs where](../SECURITY.md).
 
 ### Publication and asset review
 

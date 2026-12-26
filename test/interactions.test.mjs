@@ -1,3 +1,4 @@
+import {stock} from '../runtime/public/mix.js'
 import test from 'node:test'
 import assert from 'node:assert'
 import {readFileSync} from 'node:fs'
@@ -41,7 +42,8 @@ test('players can stand on each other and jump off again',()=>{
 test('grenades carry the speed of a running or jumping thrower',()=>{
  const thrown=velocity=>{const m=new Match(1,0,null),a=m.players[0];m.frame=1;Object.assign(a,{yaw:0,pitch:0,thrownKind:'he'});a.p.splice(3,3,...velocity);m.release(a);return m.thrown[0].v}
  const still=thrown([0,0,0]),run=thrown([250,0,0]),jump=thrown([0,0,300])
- assert.ok(Math.abs(run[0]-still[0]-250*1.125)<1);assert.ok(Math.abs(jump[2]-still[2]-300*1.125)<1)
+ const share=1+.25*stock.grenades
+ assert.ok(Math.abs(run[0]-still[0]-250*share)<1);assert.ok(Math.abs(jump[2]-still[2]-300*share)<1)
 })
 test('a thrown gun lands on the floor and stops',()=>{
  const m=new Match(1,0,createPhysics(map)),[a]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}

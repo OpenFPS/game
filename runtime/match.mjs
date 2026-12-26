@@ -1,6 +1,6 @@
 import {createMode} from './public/mod.js'
 import {bindMode} from './mode-sdk.mjs'
-import {heDamage,heArmorRatio,flashTime} from './blast.mjs'
+import {heDamage,heArmorRatio,flashTime,bombDamage} from './blast.mjs'
 import {blend,share,stock} from './public/mix.js'
 import {settle,flinch} from './public/recoil.js'
 import {reset} from './public/handling.js'
@@ -21,7 +21,7 @@ const file=name=>readFileSync(new URL(name,import.meta.url))
 export const map=JSON.parse(file('public/map.json'))
 const {exports:w}=new WebAssembly.Instance(new WebAssembly.Module(file('public/motion.wasm')))
 import {launch,step,FUSE,LOOK,SMOKE} from './grenade.mjs'
-import {PULL} from './public/timing.js'
+import {pinTicks} from './public/timing.js'
 import {cover} from './cover.mjs'
 import {movingCover} from './public/solids.js'
 let shotHulls
@@ -551,6 +551,21 @@ function explode(m,at,owner,power=1){
   if(!b.hp)kill(m,owner,b,'he')
  }
 }
+// The bomb goes off. It spares nobody near it, on either side or behind a wall.
+function detonate(m){
+ const at=m.bomb
+ pushProps(m,at,true)
+ for(const b of m.players){
+  if(!b.hp)continue
+  const e=eye(b.p),amount=bombDamage(at,{p:[e[0],e[1],e[2]-b.p[7]+8],eyes:b.p[7]-8})
+  if(amount<1)continue
+  const d=[b.p[0]-at[0],b.p[1]-at[1],b.p[2]+36-at[2]],len=Math.hypot(...d)||1
+  shove(m,b,d.map(x=>x/len),blastShove(amount),'waist')
+  hurt(m,b,b,'c4',amount,'blast',heArmorRatio(m))
+  if(!b.hp)kill(m,b,b,'c4')
+ }
+ m.effects.push({kind:'he',p:at.slice(),start:m.frame,life:60,size:5})
+}
 function advanceGrenades(m){
  m.effects=m.effects.filter(g=>--g.life>0)
  m.thrown=m.thrown.filter(g=>{
@@ -564,7 +579,7 @@ function advanceGrenades(m){
    const floor=w.trace(...g.p,0,0,-42,0)
    g.p[2]+=floor<1?42-42*floor:0
   }
-  m.effects.push({kind:g.kind,p:g.p,start:m.frame,life:g.kind==='smoke'?SMOKE:12})
+  m.effects.push({kind:g.kind,p:g.p,start:m.frame,life:g.kind==='smoke'?SMOKE:24})
   const owner=m.players[g.owner]
   if(g.kind==='he')explode(m,g.p,owner)
   for(const b of m.players){
@@ -576,7 +591,7 @@ function advanceGrenades(m){
   return false
  })
 }
-function hurt(m,a,b,weapon,amount,region,ratio,through=false,shell){
+function hurt(m,a,b,weapon,amount,region,ratio,through=false,shell,blindly=false){
  if(m.mode?.scale){
   amount=m.mode.scale(a.id,b.id,weapon,region,amount,through)
   if(!amount)return false
@@ -590,10 +605,11 @@ function hurt(m,a,b,weapon,amount,region,ratio,through=false,shell){
   if(carry)carry.slowed=true
   flinch(b,region,covered,amount,(Math.imul(m.frame*31+b.id,0x9e3779b1)>>>0)/4294967296)
  }
+ if(hp>b.hp&&!blindly)b.struckFrame=m.frame
  if(!foes(m,a,b)||hp<=b.hp)return
  const row=a.dealt[b.id]??={damage:0,hits:0}
  if(shell){
-  shell.damage+=hp-b.hp
+  if(!blindly)shell.damage+=hp-b.hp
   amount+=carry.raw
   carry.raw=amount-Math.floor(amount+1e-10)
  }
@@ -675,20 +691,23 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
   return
  }
  const head=!melee&&region==='head',through=!!path?.holes.length
+ // Whoever shoots through a wall or smoke is not told that they hit: it would give the place away.
+ const blindly=through||obscured(m,e,dir.map(v=>v*nearest))
  const dx=victim.p[0]-a.p[0],dy=victim.p[1]-a.p[1]
  const behind=melee&&dx*Math.cos(victim.yaw)+dy*Math.sin(victim.yaw)>.475*Math.hypot(dx,dy)
  const armor=victim.armor
  const amount=behind?(a.stab?blend(195,180,m.mix.damage):blend(a.slashDamage,90,m.mix.damage)):hitDamage(gun,region,nearest,a,path)
  shove(m,victim,dir,melee?knifeShove:ammunition[gun.id].force*shoveScale*(head?headShove:1),region,bone)
- if(hurt(m,a,victim,gun.id,amount,melee?'melee':region,melee?1.7:armorRatio(a,gun),through,shell)===false)return
+ if(hurt(m,a,victim,gun.id,amount,melee?'melee':region,melee?1.7:armorRatio(a,gun),through,shell,blindly)===false)return
  // Extend the wall impact format with victim, headshot and armor contact.
  const last=m.impacts.at(-1)
  if(last?.[1]!==m.frame||last[2]!==a.id||last[10]!==victim.id){
   const pos=e.map((v,j)=>Math.round((v+dir[j]*nearest)*16)/16)
   m.impacts.push([++m.mark,m.frame,a.id,+melee,...pos,...dir.map(v=>Math.round(-v*1000)/1000),victim.id,+head,+(armor>victim.armor)])
+  if(blindly)m.impacts.at(-1)[14]=1
   if(m.impacts.length>48)m.impacts.shift()
  }
- a.hits++
+ if(!blindly)a.hits++
  if(!victim.hp)kill(m,a,victim,gun.id,head,through)
 }
 // What a player points at: the nearest of wall, prop and player, for modes.
@@ -712,7 +731,7 @@ export class Match{
   Object.defineProperty(this,'physics',{get:()=>physics?.failed?null:physics})
   this.size=size;this.freeze=freeze;this.score=[0,0];this.round=0
   this.mode=range?null:bindMode(this,factory,{shop,map,respawn:id=>this.respawn(id),look:(id,reach)=>look(this,id,reach),
-   explode:(at,by,power)=>{syncCover(this);explode(this,at,this.players[by],power);this.effects.push({kind:'he',p:at,start:this.frame,life:12})}})
+   explode:(at,by,power)=>{syncCover(this);explode(this,at,this.players[by],power);this.effects.push({kind:'he',p:at,start:this.frame,life:24})}})
   this.mix=this.mode?.mix??stock
   this.reset()
  }
@@ -795,6 +814,22 @@ export class Match{
   }
   return purchase(a,key)
  }
+ // Between the guns.
+ swap(a,i){
+  const slot=i.weapon??0
+  if(!a.loadout[slot]||slot===a.weapon)return
+  const old=[a.ammo,a.reserve]
+  ;[a.ammo,a.reserve]=a.spare
+  a.spare=old;a.weapon=slot;a.reload=a.heat=0;a.attach=0;a.burstLeft=0
+  // A throw under way comes first.
+  a.delay=Math.max(0,a.throwDelay-24)+drawTicks(a.loadout[slot],a)
+ }
+ // A gun just picked up stays in hand until the player's commands know about it.
+ taking(a,i){
+  if(a.handed==null)return i
+  if(this.frame-a.handed>30||i.weapon===a.weapon&&!i.knife&&!i.c4&&!i.grenade){delete a.handed;return i}
+  return {...i,weapon:a.weapon,knife:false,c4:false,grenade:undefined}
+ }
  selectItem(a,i){
    if(a.throwDelay>24)return
    const held=a.selected
@@ -848,9 +883,9 @@ export class Match{
   if(!a?.hp||this.result||this.frame<=this.freeze||a.attach||a.throwDelay||!['he','flash','smoke'].includes(key)||!a.grenades[key])return
   // Holding completes the pin pull, never the fuse. The throw still needs
   // six ticks to reach the release pose even after a long hold.
-  const held=a.prime?.key===key?Math.min(PULL,this.frame-a.prime.start):0
+  const pull=pinTicks(a),held=a.prime?.key===key?Math.min(pull,this.frame-a.prime.start):0
   a.prime=null
-  a.selected=undefined;a.c4=false;a.windup=0;a.grenades[key]--;a.throwDelay=PULL+42-held;a.delay=PULL+18-held+drawTicks(a.loadout[a.weapon]??'knife',a);a.thrownKind=key;a.shortThrow=short;a.reload=0;a.burstLeft=0
+  a.selected=undefined;a.c4=false;a.windup=0;a.grenades[key]--;a.throwDelay=pull+42-held;a.delay=pull+18-held+drawTicks(a.loadout[a.weapon]??'knife',a);a.thrownKind=key;a.shortThrow=short;a.reload=0;a.burstLeft=0
  }
  release(a){
   const id=a.id,key=a.thrownKind
@@ -952,14 +987,17 @@ export class Match{
   if(!this.physics)advanceDrops(this,w)
   syncCover(this)
   if(this.result){
-   // Let survivors finish moving and land safely. No further damage, AI
-   // decisions, pickups or objective changes can affect the settled round.
+   // Let survivors finish moving, land safely and collect guns for the next round. No further
+   // damage, AI decisions or objective changes can affect the settled one.
    for(const a of this.players){
     if(!a.hp)continue
-    const i=turned(a,inputs[a.id]||{yaw:a.yaw,pitch:a.pitch})
+    let i=turned(a,inputs[a.id]||{yaw:a.yaw,pitch:a.pitch})
+    if(inputs[a.id])i=this.taking(a,i)
     a.yaw=i.yaw;a.pitch=i.pitch
     if(a.delay)a.delay--
+    if(inputs[a.id]){this.swap(a,i);this.selectItem(a,i)}
     this.locomotion(a,i)
+    if(!this.range&&!this.mode?.locked)checkPickup(this,w,a,!inputs[a.id])
    }
    this.effects=this.effects.filter(g=>--g.life>0)
    if(--this.time<=0)this.reset()
@@ -1005,6 +1043,7 @@ export class Match{
     i=ai(a,visible||enemies[0]||this.players[1-a.team],this,!!visible,heard,inputs)
    }
    i=turned(a,i)
+   if(inputs[a.id])i=this.taking(a,i)
    if(this.mode?.command)i=this.mode.command(a,i)
    if(a.preventFire){
     if(!i.fire)a.preventFire=false
@@ -1012,13 +1051,7 @@ export class Match{
    }
    a.yaw=i.yaw;a.pitch=i.pitch
    if(a.delay)a.delay--
-   if(a.loadout[i.weapon??0]&&(i.weapon??0)!==a.weapon){
-    const old=[a.ammo,a.reserve]
-    ;[a.ammo,a.reserve]=a.spare
-    a.spare=old;a.weapon=i.weapon??0;a.reload=a.heat=0;a.attach=0;a.burstLeft=0
-    // A throw under way comes first.
-    a.delay=Math.max(0,a.throwDelay-24)+drawTicks(a.loadout[a.weapon],a)
-   }
+   this.swap(a,i)
    const gun=shop[a.loadout[a.weapon]],cap=gun?.cap
    if(!i.fire||a.trigger!==gun?.id)a.trigger=null
    this.selectItem(a,i)
@@ -1114,6 +1147,9 @@ export class Match{
   }
   if(this.range)return this.range.finishTick(this)
   updateRadar(this)
-  if(--this.time<=0&&!this.mode?.timeout())this.win(this.bomb?0:1,this.bomb?'T  /  Detonation':'CT  /  Time expired')
+  if(--this.time<=0&&!this.mode?.timeout()){
+   if(this.bomb)detonate(this)
+   this.win(this.bomb?0:1,this.bomb?'T  /  Detonation':'CT  /  Time expired')
+  }
  }
 }

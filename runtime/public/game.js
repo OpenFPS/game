@@ -45,14 +45,11 @@ const budgets=handheld?[350000,520000,720000,920000]:[921600,1440000,2073600,276
 let tier=2,measureAt=0,frames=0,slow=0,steady=0,lobbyFrame=0
 const profiles={low:[.65,518400],medium:[.85,921600],high:[1,2073600],ultra:[2,8294400]}
 const quality=$('quality')
-{ // Speeds used to be percentages. Turn them into a Counter-Strike sensitivity.
- const old=Number(preferences.getItem('dust.sensitivity')),up=preferences.getItem('dust.verticalSpeed')
- if(old>20){
-  preferences.setItem('dust.sensitivity',(old*.0520871).toFixed(2))
-  if(up!=null)preferences.setItem('dust.verticalSpeed',String(Math.round(up/old*100)))
- }
+{ // One setting used to cover touch and mouse. The mouse starts anew, as its counts now mean something else.
+ const old=Number(preferences.getItem('dust.sensitivity'))
+ if(handheld&&old&&preferences.getItem('dust.touchSpeed')==null)preferences.setItem('dust.touchSpeed',String(Math.round(old>20?old:old/5.21*100)))
 }
-for(const name of ['quality','weaponSize','sensitivity','verticalSpeed','scopedSpeed','opacityTouch']){
+for(const name of ['quality','mouseSpeed','touchSpeed','verticalSpeed','scopedSpeed','opacityTouch']){
  const field=$(name)
  const saved=preferences.getItem('dust.'+name)
  if(saved!=null&&(name!=='quality'||Object.hasOwn(profiles,saved)||saved==='auto'))field.value=saved
@@ -65,16 +62,24 @@ for(const name of ['quality','weaponSize','sensitivity','verticalSpeed','scopedS
 document.body.style.setProperty('--touch-opacity',$('opacityTouch').value/100)
 // Sensitivity is Counter-Strike's: 0.022 degrees per mouse count, times this number.
 const countAngle=.022*Math.PI/180
-const plainSpeed=.002/countAngle // the speed touch and controllers are scaled from
+// Until you choose one, it is what makes the view follow the hand like the cursor does: move the
+// mouse as far as brings the cursor to something on the screen, and the aim lands on it.
+const viewFov=74,clamp=T.MathUtils.clamp
+function matchCursor(){
+ const angle=2*Math.tan(viewFov*Math.PI/360)/innerHeight
+ $('mouseSpeed').value=clamp(angle/countAngle,.5,20).toFixed(2)
+}
+$('mouseMatch').onclick=()=>{preferences.setItem('dust.mouseSpeed','');matchCursor()}
 let scopeFov=0
-function lookSpeed(axis='sensitivity'){
- const base=$('sensitivity').value*(axis==='verticalSpeed'?$(axis).value/100:1)/plainSpeed
+// Only your settings and the scope change how fast the view turns.
+function lookSpeed(up){
  // Counter-Strike slows a scoped mouse by the ratio of the horizontal fields of view.
- return base*(scopeFov?scopeFov/90*$('scopedSpeed').value/100:1)
+ return (up?$('verticalSpeed').value/100:1)*(scopeFov?scopeFov/90*$('scopedSpeed').value/100:1)
 }
 let lobbyDirty=true
 function resize(){
  lobbyDirty=true
+ if(!preferences.getItem('dust.mouseSpeed'))matchCursor()
  const [limit,pixels]=profiles[quality.value]||[handheld?1.5:1,budgets[tier]]
  const ratio=Math.min(limit,devicePixelRatio,Math.sqrt(pixels/(innerWidth*innerHeight)))
  const width=Math.round(innerWidth*ratio),height=Math.round(innerHeight*ratio)
@@ -431,23 +436,19 @@ async function loadWeapon(code){
  worldGuns[code]=await loadModel(parts)
 }
 const volumes=[]
-const sphere=new T.SphereGeometry(1,24,16)
-const effectMats={}
-for(const [k,c] of Object.entries({smoke:0x888884,he:0xff8323,flash:0xffffff,thrown:0x394134})){
- effectMats[k]=new T.MeshBasicMaterial({color:c,transparent:true,side:T.DoubleSide})
-}
+const sphere=new T.SphereGeometry(2,12,8)
+const thrown=new T.MeshBasicMaterial({color:0x394134})
 const projectiles=new Map()
-const puffs=[]
 function lightVisible(x,y,z){
  const eye=camera.position
  return sim.trace(eye.x,eye.y,eye.z,x-eye.x,y-eye.y,z-eye.z,0)>=.995
 }
 function effects(s,mix,prior){
- let puffCount=0
  for(const model of projectiles.values())model.visible=false
  let i=0
- for(const obj of [...s.effects,...s.thrown]){
-  if(obj.fuse&&worldGuns[obj.kind]){
+ drawClouds(s,camera.position,(p,light)=>{if(lightVisible(...p))pulse.set(...p,light)})
+ for(const obj of s.thrown){
+  if(worldGuns[obj.kind]){
    const key=obj.owner+'/'+obj.kind+'/'+(obj.born||0)
    let mesh=projectiles.get(key)
    if(!mesh){
@@ -468,39 +469,10 @@ function effects(s,mix,prior){
    }else mesh.rotation.y=Math.PI/2
    continue
   }
-  if(!obj.fuse){
-   const smoke=obj.kind==='smoke',age=s.frame-obj.start
-   const fade=smoke?Math.min(1,obj.life/50):obj.life/12
-   if(!smoke&&age<9&&lightVisible(...obj.p))pulse.set(...obj.p,fade*1.65)
-   const radius=smoke?152*Math.min(1,.42+age/31):40+age*4
-   const count=smoke?17:6
-   for(let j=0;j<count;j++){
-    if(!puffs[puffCount]){
-     const sprite=new T.Sprite(new T.SpriteMaterial({map:tex(library.dust),transparent:true,depthWrite:false}))
-     puffs.push(sprite);scene.add(sprite)
-    }
-    const sprite=puffs[puffCount++],angle=j*2.4+age*.001
-    const r=j<4?0:radius*.64
-    sprite.visible=true
-    sprite.material.color.set(smoke?0xc8c6be:obj.kind==='he'?0xff9634:0xffffff)
-    sprite.material.opacity=fade
-    sprite.material.rotation=angle
-    sprite.position.set(obj.p[0]+Math.cos(angle)*r,obj.p[1]+Math.sin(angle)*r,obj.p[2]+radius*.46*Math.sin(j*1.63))
-    sprite.scale.setScalar(radius*(j<4?2.25:1.62))
-   }
-  }
-  if(!volumes[i]){volumes[i]=new T.Mesh(sphere,effectMats.thrown);scene.add(volumes[i])}
-  const mesh=volumes[i++],type=obj.fuse?'thrown':obj.kind
+  if(!volumes[i]){volumes[i]=new T.Mesh(sphere,thrown);scene.add(volumes[i])}
+  const mesh=volumes[i++]
   mesh.visible=true;mesh.position.set(...obj.p)
-  if(mesh.userData.kind!==type){mesh.userData.materials??={}
-   mesh.material=mesh.userData.materials[type]??=effectMats[type].clone()
-   mesh.userData.kind=type}
-  mesh.material.opacity=type==='smoke'?Math.min(.99,obj.life/50):obj.fuse?1:obj.life/12
-  mesh.scale.setScalar(obj.fuse?2:type==='smoke'?118*Math.min(1,.42+(s.frame-obj.start)/31):36)
-  mesh.material.side=T.DoubleSide
-  mesh.material.depthWrite=!!obj.fuse
  }
- for(;puffCount<puffs.length;puffCount++)puffs[puffCount].visible=false
  for(const [key,mesh] of projectiles)if(!mesh.visible){scene.remove(mesh);projectiles.delete(key)}
  for(;i<volumes.length;i++)volumes[i].visible=false
 }
@@ -551,7 +523,7 @@ function groundItems(s,prior,mix){
   }else obj.rotation.set(0,0,yaw)
   obj.userData.frame=s.frame
  }
- if(s.bomb)show('bomb','c4_planted',s.bomb,0)
+ if(s.bomb&&!s.result.includes('Detonation'))show('bomb','c4_planted',s.bomb,0)
  if(s.looseBomb)show('loose','c4',s.looseBomb,0)
  for(const item of s.drops||[])show(item.id,item.quiet&&map.silenced[item.code]?item.code+'_sil':item.code,item.p,item.yaw,item.angles,item.finish)
  for(const [key,obj] of items)if(obj.userData.frame!==s.frame||!key.startsWith(s.round+'/')){
@@ -559,6 +531,8 @@ function groundItems(s,prior,mix){
  }
 }
 import {mixer} from './sound.js'
+import {clouds} from './smoke.js'
+import {told} from './mix.js'
 import {bulletHoles} from './impacts.js'
 let mute=false
 let team,id,state,prev,yaw=0,pitch=0,fire=false,kick=0,round=-1,weapon=0,seq=0,stamp=0
@@ -566,8 +540,8 @@ let drift=0,secondary=false,altTap=false,notice='',noticeUntil=0
 let tuckUntil=0,jumpUntil=0,reloadUntil=0,tapped=false,unlocked=false,hit=0,shellUntil=0,hurt=0,lobby,joining=false,offline=false
 const keys=new Set(),buttons=[...document.querySelectorAll('#lobby .row button:not([id])')]
 const key=k=>+keys.has(k)
-const clamp=T.MathUtils.clamp
 const sim=local.instance.exports
+const drawClouds=clouds(scene,sim,handheld)
 const hull=new Uint8Array(collision)
 new Uint8Array(sim.memory.buffer,sim.buffer(),hull.length).set(hull)
 sim.init(hull.length/4)
@@ -876,7 +850,8 @@ function receive(s){
   seenFrame=undefined;armed=false;yaw=me.yaw;turn=me.turn||0;pitch=me.pitch;round=s.round;c4=!!me.c4;knife=!!me.knife;zoom=false;kick=0;weapon=me.weapon;pending=[];state=null
  }
  // Poses and sounds both run on these times.
- if(s.mix)for(const a of s.players)a.mix=s.mix
+ const mix=told(s.mix)
+ for(const a of s.players)a.mix=mix
  if(!s.range)updateDeaths(s,id)
  solidHulls.update(s.debris||{})
  prev=state||s
@@ -922,12 +897,11 @@ function ownShot(){
  me.heard=n
  audio.shot(me);combat.shot(me,worldCode(me),n)
 }
-// Just after a release a saved copy of the page can still lack this setting.
+// Off, the mouse feels as it does everywhere else on this computer. On, the system's pointer speed
+// and acceleration are left out.
 const rawMouse=$('rawMouse')
-if(rawMouse){
- rawMouse.checked=preferences.getItem('dust.rawMouse')!=='false'
- rawMouse.onchange=()=>preferences.setItem('dust.rawMouse',rawMouse.checked)
-}
+rawMouse.checked=preferences.getItem('dust.rawMouse')==='true'
+rawMouse.onchange=()=>preferences.setItem('dust.rawMouse',rawMouse.checked)
 let wantsAim=false,aimRequest=null,firstMotion=false
 const surface=renderer.domElement
 function clearInput(){
@@ -950,7 +924,6 @@ function enter(){
  surface.style.cursor='none'
  if(!unlocked)return
  try{
-  // Without the system's mouse acceleration, the same hand movement always turns as far.
   const lock=raw=>{
    const request=raw?surface.requestPointerLock({unadjustedMovement:true}):surface.requestPointerLock()
    aimRequest=request
@@ -960,7 +933,7 @@ function enter(){
     if(raw&&error.name==='NotSupportedError')lock(false)
    })
   }
-  lock(rawMouse?.checked!==false)
+  lock(rawMouse.checked)
  }catch{aimRequest=null}
 }
 const either=name=>!!(key(name+'Left')||key(name+'Right'))
@@ -1242,8 +1215,9 @@ onmousemove=e=>{
   firstMotion=false
   if(Math.max(Math.abs(dx),Math.abs(dy))>64)return
  }
- yaw-=dx*.002*lookSpeed()
- pitch=clamp(pitch-dy*.002*lookSpeed('verticalSpeed'),-1.54,1.54)
+ const angle=$('mouseSpeed').value*countAngle
+ yaw-=dx*angle*lookSpeed()
+ pitch=clamp(pitch-dy*angle*lookSpeed(true),-1.54,1.54)
 }
 import {touchControls} from './touch.js'
 const touch=touchControls((name,down,cancelled)=>{
@@ -1264,8 +1238,8 @@ const touch=touchControls((name,down,cancelled)=>{
  if(down)pressAction(code)
  else keys.delete(code)
 },(dx,dy)=>{
- const rate=.005*lookSpeed()
- yaw-=dx*rate;pitch=clamp(pitch-dy*.005*lookSpeed('verticalSpeed'),-1.54,1.54)
+ const rate=.005*$('touchSpeed').value/100
+ yaw-=dx*rate*lookSpeed();pitch=clamp(pitch-dy*rate*lookSpeed(true),-1.54,1.54)
 },()=>state&&!offline&&!ui.active())
 import {controller} from './controller.js'
 const pad=controller({
@@ -1275,7 +1249,7 @@ const pad=controller({
  menu:()=>{if(ui.active())ui.close();else ui.toggle(state?'pause':'pad')},
  look:(dx,dy)=>{
   yaw-=dx*lookSpeed()
-  pitch=clamp(pitch-dy*lookSpeed('verticalSpeed'),-1.54,1.54)
+  pitch=clamp(pitch-dy*lookSpeed(true),-1.54,1.54)
  }
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAim();sendInput(false)}})
@@ -1518,7 +1492,7 @@ function frame(now){
   const pistol=watch.weapon,code=watch.loadout[pistol],spec=shop[code]
   const held=watch.throwDelay>24?watch.thrownKind:watch.selected?watch.selected:watch.c4||watch.progress&&!watch.team?'c4':watch.knife||!code?'knife':code
   scopeFov=held!==code||watch.bolt||watch.reload||watch!==me||!zoom?0:scopes[code]?.[Number(zoom)-1]||0
-  const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:74,sniping=!!scopeFov&&spec.group==='Snipers'
+  const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:viewFov,sniping=!!scopeFov&&spec.group==='Snipers'
   if(camera.fov!==fov){
    // Scopes take about .05 s to zoom.
    camera.fov=Math.abs(camera.fov-fov)<.2?fov:fov+(camera.fov-fov)*Math.exp(-dt/.017)
@@ -1528,7 +1502,7 @@ function frame(now){
   effects(motion.to,mix,motion.from)
   const fromCycle=motion.from.players[watch.id].cycle,toCycle=motion.to.players[watch.id].cycle
   const cycle=watch===me?me.cycle:(fromCycle+cycleDelta(fromCycle,toCycle)*mix+1)%1
-  const tip=firstPerson.update(watch,held,spec,now,dt,!!watch.hp&&!sniping,clamp((now-stamp)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle,(Number($('weaponSize').value)-100)/18)
+  const tip=firstPerson.update(watch,held,spec,now,dt,!!watch.hp&&!sniping,clamp((now-stamp)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle)
   combat.render(watch,held,tip,muzzleLight,now,dt,yaw,$('hitDirection'))
   if(tip&&muzzleLight.intensity>0&&pulse.w<1){
    camera.updateMatrixWorld()
@@ -1570,7 +1544,6 @@ function frame(now){
   }
   label($('gear'),!me.hp?mode:(mode&&held===code?mode+'    ':'')+(me.kit?'KIT    ':'')+(me.grenades[grenade]?(pad.active?pad.hint('Digit4')+'  ':touch.active?'':hint('KeyH')+'  ')+grenade.toUpperCase()+' ×'+me.grenades[grenade]+'    ':'')+(me.buy?(pad.active?pad.hint('KeyB')+'  BUY ':touch.active?'BUY ':hint('KeyB')+'  BUY ')+me.buy+'s     ':'')+'$'+me.cash)
   $('scope').hidden=!sniping
-  $('aim').hidden=sniping||held===code&&spec?.group==='Snipers'
   $('objectivebar').hidden=!watch.progress
   $('objectivebar').value=watch.progress/(team?(watch.kit?300:600):180)
   renderer.domElement.style.filter=night&&watch.nv?'grayscale(1) contrast(.68) brightness(.96) sepia(1) hue-rotate(65deg) saturate(2)':'none'
@@ -1583,7 +1556,7 @@ function frame(now){
   if(s.physics&&$('net').dataset.physics!==s.physics)$('net').dataset.physics=s.physics
   label($('net'),net.info()+(s.physics==='sweep'&&!s.range?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
   $('shellHit').hidden=now>=shellUntil||watch!==me
-  ui.draw(watch,watch===me&&now<hit,fov)
+  ui.draw(watch,watch===me&&now<hit,fov,sniping||held===code&&spec?.group==='Snipers')
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!!s.range||!key('Tab')
   if(!s.range&&key('Tab'))scoreboard($('board'),s,id)
@@ -1597,8 +1570,7 @@ function frame(now){
  renderer.clear();renderer.render(scene,camera)
  if(state){
   // Frame arms independently of the world projection and scope.
-  const size=Number($('weaponSize').value)/100
-  const handFov=2*Math.atan(Math.tan(59*Math.PI/360)/size)*180/Math.PI
+  const handFov=2*Math.atan(Math.tan(59*Math.PI/360)/1.18)*180/Math.PI
   if(view.aspect!==camera.aspect||view.fov!==handFov){
    view.aspect=camera.aspect;view.fov=handFov;view.updateProjectionMatrix()
   }

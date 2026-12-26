@@ -1,6 +1,5 @@
 import {equipped} from './public/collection.js'
 import {cyclingBolt} from './public/movement.js'
-import {unusual} from './public/mix.js'
 import {known} from './sight.mjs'
 // Every packet stands alone. Keep the exact WASM state for prediction replay.
 const fine=x=>Math.round(x*1e5)/1e5
@@ -50,9 +49,11 @@ export function snapshot(match,names,human,acks,team){
  const seen=team==null?null:known(match,team),sees=a=>team==null||!seen||a.team===team||!!match.result
  const secretBomb=seen&&team===1&&match.carrier!=null&&seen.since[1][match.carrier]==null
  const contacts=seen?Object.fromEntries(Object.entries(match.contacts).filter(([id])=>match.players[id].team!==team)):match.contacts
- const {size,freeze,score,round,frame,time,bomb,result,feed,thrown,effects,debris,impacts}=match
+ const {size,freeze,score,round,frame,time,bomb,result,feed,thrown,effects,debris}=match
+ // The mark of a hit through cover would show the shooter's side where the victim is.
+ const side=team??human.indexOf(true)%2,impacts=match.impacts.filter(i=>!i[14]||result||match.players[i[10]].team===side)
  // Recent deaths, and the last one of everybody still dead.
  const news=feed.length<9?feed:feed.filter((f,i)=>frame-f.frame<330||!match.players[f.to].hp&&!feed.some((g,j)=>j>i&&g.to===f.to))
- return JSON.stringify({physics:match.physics?'ophysics':'sweep',mod:match.mode?.state(),movement:match.mode?.movement,mix:unusual(match.mix),freeForAll:match.mode?.free||undefined,range:match.range?.info,contacts,carrier:secretBomb?null:match.carrier,looseBomb:seen&&team===1&&!seen.bomb[1]?undefined:match.looseBomb,drops:match.drops.map(({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})=>({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})),size,freeze,score,round,frame,time,bomb,result,feed:news,thrown,effects,
+ return JSON.stringify({physics:match.physics?'ophysics':'sweep',mod:match.mode?.state(),movement:match.mode?.movement,mix:match.mix,freeForAll:match.mode?.free||undefined,range:match.range?.info,contacts,carrier:secretBomb?null:match.carrier,looseBomb:seen&&team===1&&!seen.bomb[1]?undefined:match.looseBomb,drops:match.drops.map(({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})=>({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})),size,freeze,score,round,frame,time,bomb,result,feed:news,thrown,effects,
   debris,impacts,players:match.players.map(a=>sees(a)?player(a,frame,!!result):foe(a,frame,!!result,seen)),names,human,acks})
 }

@@ -32,7 +32,7 @@ like our engine. The real game runs at 64 or 128.
 | `grenades/` | Throws by aim and bounces off surfaces, in both games |
 | `hits/csgo.json` | Slowdown and tiredness after each hit, and the damage, armor wear and aim kick by body part |
 | `hits/css.json` | The same for Source, by gun, body part, armor and running speed, and how the slowdown wears off |
-| `blast/` | HE damage and time blinded by a flashbang for 240 positions, some behind boxes, in both games |
+| `blast/` | HE damage and time blinded by a flashbang for 240 positions, some behind boxes, in both games. `css-c4.json` is the bomb's damage by distance in Source, which walls do not change |
 | `penetration/csgo.csv` | Damage left after a wall: 5 guns, 18 materials, 6 thicknesses |
 | `penetration/css.csv` | The same for Source |
 | `penetration/css-walls.json` | Source bullets through several walls in a row |

@@ -88,7 +88,7 @@ function evaluate(mix,seed){
 if(process.send)process.on('message',({mix,seed})=>process.send(evaluate(mixture(mix),seed)))
 else{
  const asked=process.argv[2]&&JSON.parse(process.argv[2]),seeds=[1,2,3]
- const mixes=asked!==undefined?[asked]:[0,.5,1,{damage:.75,recoil:1},{damage:.5,recoil:1},{damage:1,recoil:.5}]
+ const mixes=asked!==undefined?[asked]:[0,.25,.5,1,{damage:.75,recoil:1},{damage:.5,recoil:1},{damage:1,recoil:.5}]
  mixes.forEach(m=>mixture(m))
  const jobs=mixes.flatMap((mix,row)=>seeds.map(seed=>({mix,seed,row}))),done=mixes.map(()=>[])
  await Promise.all(Array.from({length:Math.min(4,jobs.length)},()=>new Promise((finish,fail)=>{

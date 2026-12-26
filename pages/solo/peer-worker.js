@@ -121,7 +121,15 @@ function join(c,i){
     join(other,pending)
   }
 }
-self.onmessage=({data:{id,mode,add,leave,data,motion,restore,drill,rtt}})=>{
+self.onmessage=message=>{
+  try{take(message)}
+  catch(error){
+    // What a guest sends must not end the match for the others.
+    if(message.data.data==null||!message.data.id)throw error
+    console.error(error)
+  }
+}
+function take({data:{id,mode,add,leave,data,motion,restore,drill,rtt}}){
   if(restore)saved=restore
   if(mode==='quickdraw'){
     const primary=Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap)
@@ -163,7 +171,7 @@ self.onmessage=({data:{id,mode,add,leave,data,motion,restore,drill,rtt}})=>{
   const a=match.players[j]
   if(typeof i.chat==='string'&&(!c.chatAt||performance.now()-c.chatAt>700)){
     c.chatAt=performance.now()
-    const chat=i.chat.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,160)
+    const chat=i.chat.slice(0,160).replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').trim()
     if(chat&&match.say(j,chat))return
     for(const [k,s] of seats.entries()){
       if(!s||i.teamOnly&&j%2!==k%2||!a.hp&&match.players[k].hp&&!match.result)continue

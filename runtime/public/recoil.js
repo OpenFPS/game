@@ -49,11 +49,11 @@ export function pattern(profile,mode){
  return table
 }
 // The game sits between Counter-Strike: Source and CS:GO. Both halves run side by side
-// and are averaged by the `recoil` setting of mix.js.
+// and are averaged by the `recoil` setting of mix.js, then sized by `kick`.
 //
 // recoil/drift: where bullets go, up and left of the aim point, in radians.
 export const calm=()=>({recoil:0,drift:0,go:[0,0],push:[0,0],source:[0,0],flick:0})
-const mix=a=>{const much=share(a,'recoil');a.recoil=blend(a.source[0],a.go[0],much);a.drift=blend(a.source[1],a.go[1],much)}
+const mix=a=>{const much=share(a,'recoil'),size=share(a,'kick');a.recoil=size*blend(a.source[0],a.go[0],much);a.drift=size*blend(a.source[1],a.go[1],much)}
 export function kick(a,[up,left],source){
  const k=rad*feel.scale
  a.push=[a.push[0]+up*k,a.push[1]+left*k]
@@ -120,4 +120,4 @@ export function flinch(a,region,covered,damage,roll=.5){
  mix(a)
 }
 // What the player sees: half of Source's bullet offset, and a set share of CS:GO's.
-export const seen=a=>[0,1].map(j=>blend(a.source[j]/2,a.go[j]*feel.tracking,share(a,'recoil'))+(j?0:2*share(a,'recoil')*a.flick))
+export const seen=a=>[0,1].map(j=>share(a,'kick')*(blend(a.source[j]/2,a.go[j]*feel.tracking,share(a,'recoil'))+(j?0:2*share(a,'recoil')*a.flick)))

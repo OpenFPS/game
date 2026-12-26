@@ -17,6 +17,13 @@ const FADE=1.4
 // Source's flash is stronger, reaches half as far and does not get around corners.
 const CLASSIC_FLASH={reach:1500,strength:4},CLASSIC_FACING=[[.5,2.5],[-.5,1.75],[-1,1]]
 
+// The bomb. It goes through walls, and lies as the map leaves it: 500 damage. test/reference/blast/css-c4.json
+const BOMB={damage:500,range:1750}
+export function bombDamage(at,{p,eyes}){
+ const r=away(add(at,[0,0,LIFT]),add(p,[0,0,eyes*AIM]))
+ return r<BOMB.range?BOMB.damage*Math.exp(-4.5*(r/BOMB.range)**2):0
+}
+
 const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k]
 const away=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 // `reach(from,to)` is the share of the way that is free, 0 to 1.
