@@ -3,6 +3,7 @@ import {shop} from './catalog.js'
 import {live} from '../../deployment.js'
 import {endpoints,launch,isPresetRoom} from '../../live.js'
 import {browser,site} from '../../project.js'
+import * as serverless from './direct.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
 export let endpoint,peer
@@ -23,6 +24,20 @@ if(query.has('friends')){
     peer={key,drill,url:service.api.replace(/^http/,'ws')}
   }catch{issue='Invalid friends invite.'}
 }
+// Friends without a server: the code in the link is the host's, and there is none on the host's own page.
+if(query.has('direct')){
+  try{
+    if(query.get('direct')!=='1'||[...query.keys()].some(k=>k!=='direct'&&k!=='drill')||query.getAll('drill').length>1)throw Error()
+    let drill
+    if(query.has('drill')){
+      const data=query.get('drill')
+      if(mode!=='quickdraw'||data.length>2048)throw Error()
+      drill=preset(JSON.parse(data),Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap))
+    }
+    const code=location.hash.slice(1)
+    peer={key:code?'direct':'new',code,drill}
+  }catch{issue='Invalid invite.'}
+}
 const online=!!endpoint||!!peer
 const bar=document.createElement('nav')
 bar.id='session'
@@ -41,7 +56,7 @@ const top=root.pathname===location.pathname.replace(/index\.html$/,'')
 link(live==='off'&&!top?'‹ Games':'‹ Servers',top?site+'/':'../../')
 const service=endpoints(live,location.origin)
 const solo=new URLSearchParams(query)
-for(const key of ['live','friends','drill','room','host','session','private'])solo.delete(key)
+for(const key of ['live','friends','direct','drill','room','host','session','private'])solo.delete(key)
 if(peer?.drill)solo.set('preset',JSON.stringify(peer.drill))
 if(query.has('preset')&&query.has('room'))solo.set('shared',query.get('room'))
 const soloPath=location.pathname+(solo.size?'?'+solo:'')
@@ -49,7 +64,7 @@ const soloLink=link('Solo',soloPath,!online)
 let attach
 const connected=new Promise(resolve=>{attach=resolve})
 export function enableHosting(start){attach(start)}
-if(service){
+{
   if(online)link('Multiplayer',null,true)
   else{
     const button=document.createElement('button')
@@ -59,8 +74,10 @@ if(service){
     button.onclick=()=>setup(button)
     bar.append(button)
   }
-}else{
+}
+if(!service){
   const help=link('Host guide ↗','https://github.com/'+browser+'/blob/main/docs/live-matches.md')
+  help.id='hostGuide'
   help.target='_blank'
   help.rel='noreferrer'
 }
@@ -75,10 +92,11 @@ function setup(button){
   dialog.innerHTML=`<form class="hostForm">
     <small>MULTIPLAYER</small><h2 id="roomTitle"></h2>
     <div class="roomTypes" role="group" aria-label="Room type">
-      ${drill?(shared?'<button type="button" data-kind="shared">Public</button>':''):`
+      ${!service?'':drill?(shared?'<button type="button" data-kind="shared">Public</button>':''):`
       <button type="button" data-kind="public">Public</button>
       <button type="button" data-kind="private">Private</button>`}
-      <button type="button" data-kind="friends">Friends · P2P</button>
+      ${service?'<button type="button" data-kind="friends">Friends · P2P</button>':''}
+      <button type="button" data-kind="codes">Friends · No server</button>
     </div>
     <p id="roomHelp"></p>
     <label>Room name<input id="roomName" required maxlength="32" autocomplete="off" placeholder="Friday night"></label>
@@ -87,6 +105,7 @@ function setup(button){
       <button type="submit" id="createMatch">Create room</button>
       <button type="button" id="direct">Try direct</button>
       <button type="button" id="relay">Relay only</button>
+      <button type="button" id="hostDirect">Host here</button>
       <button type="button" id="cancelHost">Cancel</button>
     </div>
   </form>`
@@ -99,18 +118,20 @@ function setup(button){
   function select(next){
     kind=next
     for(const option of kinds)option.setAttribute('aria-pressed',option.dataset.kind===kind)
-    const friends=kind==='friends'
+    const friends=kind==='friends'||kind==='codes'
     name.closest('label').hidden=name.disabled=friends||kind==='shared'
     pass.closest('label').hidden=pass.disabled=kind!=='private'
     if(pass.disabled)pass.value=''
     find('createMatch').hidden=friends
     find('createMatch').textContent=kind==='shared'?'Open shared room':'Create room'
-    find('direct').hidden=find('relay').hidden=!friends
+    find('direct').hidden=find('relay').hidden=kind!=='friends'
+    find('hostDirect').hidden=kind!=='codes'
     find('roomHelp').textContent={
       public:'Players can find this room in Multiplayer once you join a team.',
       private:'Hidden from the server browser. Share the invite and password separately.',
       shared:'Join the community room for this game. If it’s empty, you’ll start the match.',
-      friends:'Host in this tab for trusted friends. Anyone with the invite can join. Direct play can reveal your IP address to peers. Relay only keeps it private from peers. Classic unlocks save in this browser.'
+      friends:'Host in this tab for trusted friends. Anyone with the invite can join. Direct play can reveal your IP address to peers. Relay only keeps it private from peers. Classic unlocks save in this browser.',
+      codes:'Host in this tab for friends you can message. They open your link and send you a short code back. No server takes part, so it works even when ours are down. You see each other’s IP address, and some networks do not allow it.'
     }[kind]
   }
   for(const option of kinds)option.onclick=()=>select(option.dataset.kind)
@@ -123,7 +144,7 @@ function setup(button){
   form.onsubmit=e=>{
     e.preventDefault()
     if(pending)return
-    if(kind==='friends')return
+    if(kind==='friends'||kind==='codes')return
     if(kind==='shared'){
       const params=new URLSearchParams(solo)
       params.delete('shared')
@@ -143,6 +164,11 @@ function setup(button){
   }
   find('direct').onclick=()=>hostPeer(true)
   find('relay').onclick=()=>hostPeer(false)
+  find('hostDirect').onclick=()=>{
+    const params=new URLSearchParams({direct:1})
+    if(drill)params.set('drill',JSON.stringify(drill))
+    begin(params,undefined,{key:'new',drill,room:inviting(drill)})
+  }
   async function begin(params,credentials,friend){
     const socket=friend?null:launch(live,location.origin,mode,params)
     pass.value=''
@@ -150,7 +176,7 @@ function setup(button){
     for(const el of form.elements)if(el.id!=='cancelHost')el.disabled=true
     find('roomHelp').textContent='Connecting to the room…'
     const start=await connected
-    if(!dialog.open)return
+    if(!dialog.open)return friend?.room?.close?.()
     dialog.oncancel=e=>e.preventDefault()
     find('cancelHost').onclick=()=>location.replace(soloPath)
     history.replaceState(null,'',location.pathname+'?'+params)
@@ -160,7 +186,7 @@ function setup(button){
       button.setAttribute('aria-current','page')
       soloLink.removeAttribute('aria-current')
     }
-    start(socket,credentials,friend,done)
+    start(socket,credentials,friend,()=>{done();friend?.room?.show()})
   }
   document.body.append(dialog)
   dialog.showModal()
@@ -171,7 +197,94 @@ if(issue){
   document.querySelector('#load').textContent=issue+' Choose Solo or return to Servers.'
   throw Error(issue)
 }
-if(peer){
+// The host's room without a server, and the dialog that lets friends in one by one.
+function inviting(drill){
+  const room=serverless.host()
+  let dialog
+  room.show=()=>{
+    if(dialog){if(!dialog.open)dialog.showModal();return}
+    dialog=document.createElement('dialog')
+    dialog.id='admission'
+    dialog.setAttribute('aria-labelledby','inviteTitle')
+    dialog.innerHTML=`<div class="hostForm"><h2 id="inviteTitle">Invite a friend</h2>
+      <label>1. Send this link to one friend<input id="directLink" readonly placeholder="Preparing…"></label>
+      <div class="roomActions"><button type="button" id="copyDirect" disabled>Copy link</button></div>
+      <label>2. Paste the code they send back<input id="directReply" autocomplete="off" spellcheck="false"></label>
+      <p id="directStatus" role="status">Each friend needs a link of their own. Keep this tab open.</p>
+      <div class="roomActions"><button type="button" id="admitDirect">Connect</button><button type="button" id="closeDirect">Done</button></div></div>`
+    const find=id=>dialog.querySelector('#'+id),say=text=>{find('directStatus').textContent=text}
+    async function fresh(){
+      find('directLink').value='';find('copyDirect').disabled=true
+      try{
+        const url=new URL(location.pathname+'?direct=1',location.href)
+        if(drill)url.searchParams.set('drill',JSON.stringify(drill))
+        url.hash=await room.invite()
+        find('directLink').value=url.href;find('copyDirect').disabled=false
+      }catch{say('This browser cannot connect directly.')}
+    }
+    find('copyDirect').onclick=()=>copy(find('directLink'),find('copyDirect'))
+    find('admitDirect').onclick=async()=>{
+      const reply=find('directReply')
+      if(!reply.value.trim())return reply.focus()
+      find('admitDirect').disabled=true;say('Connecting…')
+      try{
+        await room.accept(reply.value)
+        say('Connected. '+room.guests+(room.guests===1?' friend is':' friends are')+' in. The link above is new, for the next one.')
+        reply.value='';fresh()
+      }catch(error){say(error.message);if(!/complete reply/.test(error.message))fresh()}
+      find('admitDirect').disabled=false
+    }
+    find('closeDirect').onclick=()=>dialog.close()
+    document.body.append(dialog);dialog.showModal();fresh()
+  }
+  const button=document.createElement('button')
+  bar.querySelector('#hostGuide')?.remove()
+  button.id='inviteDirect';button.type='button';button.textContent='Invite a friend';button.onclick=room.show
+  bar.append(button)
+  return room
+}
+async function copy(field,button){
+  const label=button.dataset.label??=button.textContent
+  try{await navigator.clipboard.writeText(field.value);button.textContent='Copied'}
+  catch{field.select();button.textContent='Copy the selected text'}
+  setTimeout(()=>button.textContent=label,2000)
+}
+if(peer?.code!=null){
+  if(peer.key==='new')peer.room=inviting(peer.drill)
+  else{
+    const dialog=document.createElement('dialog')
+    dialog.id='admission'
+    dialog.innerHTML=`<h2>Join a friend</h2>
+      <p>Only play with people you trust. You connect to each other directly, without a server, so you see each other’s IP address. The host controls the match.</p>
+      <button type="button" id="answerDirect">Continue</button>
+      <label hidden>Send this code to your friend, then keep this page open<input id="replyCode" readonly></label>
+      <button type="button" id="copyReply" hidden>Copy code</button>
+      <p id="directStatus" role="status"></p><a href="../../">Cancel</a>`
+    if(peer.drill)dialog.querySelector('h2').textContent+=' · '+peer.drill.title
+    document.body.append(dialog)
+    dialog.querySelector('a').href=soloPath
+    dialog.oncancel=()=>location.assign(soloPath)
+    dialog.showModal()
+    const find=id=>dialog.querySelector('#'+id)
+    await new Promise(resolve=>{find('answerDirect').onclick=resolve})
+    find('answerDirect').disabled=true
+    find('directStatus').textContent='Preparing your code…'
+    try{
+      peer.room=await serverless.join(peer.code)
+      find('answerDirect').hidden=true
+      find('replyCode').value=peer.room.reply
+      find('replyCode').closest('label').hidden=find('copyReply').hidden=false
+      find('copyReply').onclick=()=>copy(find('replyCode'),find('copyReply'))
+      find('directStatus').textContent='The match opens by itself once your friend has pasted it.'
+      await peer.room.opened
+    }catch(error){
+      find('directStatus').textContent=error.message
+      find('answerDirect').hidden=true
+      await new Promise(()=>{})
+    }
+    dialog.remove()
+  }
+}else if(peer){
   const dialog=document.createElement('dialog')
   dialog.id='admission'
   dialog.innerHTML=`<h2>${peer.key==='new'?'Host in this browser':'Join a friend'}</h2>

@@ -63,6 +63,8 @@ jobs:
       - run: xvfb-run -a npm run test:update
         env:
           PAGES_BROWSER: ${{ matrix.browser }}
+      - run: xvfb-run -a npm run test:direct
+        if: matrix.browser == 'chromium'
       - run: xvfb-run -a npm run test:devices
         env:
           DEVICE_BROWSER: ${{ matrix.browser }}

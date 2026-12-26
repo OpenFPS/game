@@ -8,6 +8,12 @@ Play a browser FPS with bots, host a multiplayer room or build custom mods with 
 
 **Play with friends** — Select **Play** on a game, choose **Multiplayer → Friends · P2P** in its lobby and copy the invite. A friend can opt in to take over if you leave. [How hosting works](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting)
 
+## Play with a friend without any server
+
+In a game's lobby choose **Multiplayer → Friends · No server → Host here**. Send the link to one friend, for example in a chat. They open it, press **Continue** and send you the code they get. Paste it and press **Connect**. Take your time, but both keep the page open. Make a new link for each friend.
+
+Your browsers then talk to each other only, so this works on every fork's own page, and also while the server browser or its relay is down. You see each other's IP address. Some networks, mostly mobile and office ones, do not let two browsers connect directly. The game says so, and one of you needs another network. If the host leaves, the match ends.
+
 ## Publish on GitHub Pages
 
 1. [**Fork this repo**](https://github.com/counter-strike-community/game/fork) as a public project. Keep the default GitHub Pages address.

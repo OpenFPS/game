@@ -3,7 +3,7 @@
 import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
-export function friends({url,key,direct,drill,handoff=false},mode,receive,notice,rejoin=i=>i){
+export function friends({url,key,direct,drill,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
   const version=drill?digest(new TextEncoder().encode(release+JSON.stringify(drill))).then(hash=>hash.slice(0,40)):Promise.resolve(release)
   const links=new Map()
@@ -186,8 +186,8 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
     const leave=document.querySelector('#leave')
     if(!leave)return
     const copy=document.createElement('button')
-    copy.textContent='Copy friends invite'
-    copy.onclick=async()=>{
+    copy.textContent=room?'Invite a friend':'Copy friends invite'
+    copy.onclick=room?()=>room.show():async()=>{
       try{
         await navigator.clipboard.writeText(invite)
         copy.textContent='Invite copied'
@@ -221,7 +221,8 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
     }
   }
   function dial(){
-    const socket=ws=new WebSocket(url,'friends-v1')
+    // Without a server, `room` stands in for it (direct.js).
+    const socket=ws=room?room.open():new WebSocket(url,'friends-v1')
     socket.onopen=async()=>{
       const build=await version
       if(socket===ws)send({mode,key,handoff,direct:direct&&!reconnecting,recover:true,resume:ticket,build})
@@ -290,11 +291,14 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
       ticket=m.ticket;key=m.created
       waitIce=m.waitIce
       ready=true
-      const url=new URL(location.href)
-      url.hash=m.created
-      invite=url.href
+      if(!room){
+        const url=new URL(location.href)
+        url.hash=m.created
+        invite=url.href
+      }
       controls()
       toWorker({mode,drill,id:0,add:true})
+      if(room)return
       const box=document.querySelector('#invite')
       document.querySelector('#roomLink').setAttribute('aria-label','Friends invite link')
       box.open=true
@@ -350,5 +354,5 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
       if(waitingForHost)notice('Waiting for the host to pick a team…')
     },input:i=>command(i,true),command,customize:change=>command({customize:change}),
     quality:()=>closed||joined&&performance.now()-last>4000?'stalled':ping>180?'poor':ping>90?'fair':'good',
-    info:()=>reconnecting?'Reconnecting…':owner?(epoch?'Hosting after handoff · ':'Hosting · ')+links.size+' guests':(links.get(0)?.channel?.readyState==='open'?(links.get(0).turn?'TURN':'P2P'):'Relay')+' · '+ping+' ms'}
+    info:()=>reconnecting?'Reconnecting…':owner?(epoch?'Hosting after handoff · ':'Hosting · ')+links.size+' guests':(room?'P2P':links.get(0)?.channel?.readyState==='open'?(links.get(0).turn?'TURN':'P2P'):'Relay')+' · '+ping+' ms'}
 }

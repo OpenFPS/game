@@ -62,7 +62,8 @@ const paths={
  lan:()=>node('rtc'),
  'lan-ws':()=>node('ws'),
  friends:()=>friends(true),
- relay:()=>friends(false)
+ relay:()=>friends(false),
+ codes:()=>friends(false,true)
 }
 // The browser's side of the network, in Node.
 async function browser(host,origin){
@@ -110,10 +111,10 @@ async function node(kind,live){
   for(const m of messages)m.seq==null?c.link.command(m):c.link.input(m)
  },check:usual}
 }
-async function friends(direct){
+async function friends(direct,codes){
  await wires()
  const {broker}=await import(process.env.PARITY_BROKER??new URL('broker.mjs',import.meta.url).href)
- const hub=await broker();await browser('parity.test',hub.origin??'https://parity.test')
+ const hub=codes?{}:await broker();await browser('parity.test',hub.origin??'https://parity.test')
  // One worker at most lives in this process, as itself.
  globalThis.Worker=class{
   constructor(){
@@ -125,20 +126,26 @@ async function friends(direct){
  }
  const {friends:meet}=await import(new URL('pages/solo/peers.js',root))
  const sides=[];let invite
+ const serverless=codes&&await import(new URL('pages/solo/direct.js',root)),room=codes&&serverless.host()
  for(let id=0;id<players;id++){
   const c={};sides.push(c)
-  c.link=meet({url:hub.url,key:id?new URL(invite).hash.slice(1):'new',direct},'classic',m=>{
+  let own=room
+  if(codes&&id){
+   own=await serverless.join(await room.invite());const admitted=room.accept(own.reply);await own.opened
+   admitted.catch(error=>{c.over=error.message})
+  }
+  c.link=meet(codes?{key:id?'direct':'new',room:own}:{url:hub.url,key:id?new URL(invite).hash.slice(1):'new',direct},'classic',m=>{
    if(m.lobby){c.lobby=true;invite=m.invite??invite}
    if(m.team!=null)c.seat=m.id
   },(text,over)=>{if(over)c.over=text})
-  await until(()=>{if(c.over)throw Error(c.over);return c.lobby&&(id===0||c.link.info().startsWith(direct?'P2P':'Relay'))},'friend '+id)
+  await until(()=>{if(c.over)throw Error(c.over);return c.lobby&&(id===0||c.link.info().startsWith(direct||codes?'P2P':'Relay'))},'friend '+id)
  }
  freezeClock()
  for(const [id,c] of sides.entries()){c.link.join(hello(id));await until(()=>c.seat===id,'seat '+id)}
  return {post(id,messages){
   const c=sides[id];if(c.over)throw Error(c.over)
   for(const m of messages)m.seq==null?c.link.command(m):c.link.input(m)
- },check:()=>players<2||sides[1].link.info().startsWith(direct?'P2P':'Relay')}
+ },check:()=>players<2||sides[1].link.info().startsWith(direct||codes?'P2P':'Relay')}
 }
 const link=await paths[path]()
 // Solo plays its first tick on joining. Let everybody do that one without commands.
