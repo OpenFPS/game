@@ -1,6 +1,6 @@
 # Reference measurements
 
-Numbers from the original games, for issue #14. Tests compare our engine with them.
+Numbers from the original games, for [issue #5](https://github.com/counter-strike-community/game/issues/5). Tests compare our engine with them.
 
 **CS:GO:** 1.35.8.0 (18 May 2017), from a WebAssembly build known as csgo-web. It is not an
 official release and we have not compared it with one. Its data files carry Valve's version stamp;
