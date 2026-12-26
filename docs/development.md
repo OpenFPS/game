@@ -52,6 +52,13 @@ For Wi-Fi testing set `LAN_IP` in .env to this machine’s private IPv4 address 
 - `npx playwright-core install chromium firefox webkit` installs the browsers used for compatibility checks. After building, run `npm run test:pages`, `PAGES_BROWSER=firefox npm run test:pages` and `PAGES_BROWSER=webkit npm run test:pages`. These exercise worker startup, profiles and both game modes. Setting `PAGES_BROWSER` also runs a rendered Classic match and checks the clock on a WebGL-capable machine. Use `PAGES_BROWSER=chromium` for that check in Chromium.
 - `npm run test:touch` uses a Chromium touch viewport and a test-only opponent. It verifies manual idle behavior, auto-shoot, a solo unlock, the next kill in a friends worker and settings with blocked storage. The fixture stays outside the deployed bundle.
 
+## Changing the engine without changing the game
+
+The same commands must give the same match in solo practice, public matches, LAN games and friends rooms. `test/parity.test.mjs`, part of `npm test`, plays one recorded match through the real code of each and compares everything the match knows after every tick. The commands are in [test/parity/script.mjs](../test/parity/script.mjs). WebRTC needs `npm ci --prefix runtime`.
+
+- `npm run parity -- origin/main` plays that match, and ten bots, on another commit and on your working copy, at a `GAME_MIX` of 0, the usual one and 1. A change that is only about speed must be identical. For any other change it shows the first tick that differs, and how.
+- `npm run bench` measures corrections on a poor connection, the match host with ten players, and the browser. Run it on a quiet computer after `npm run build`. Add `--save before.json` first and `--against before.json` after your change. Name `connection`, `host` or `browser` to run only that one.
+
 ## Host controls and 5v5
 
 With LAN_IP configured, open Classic at its loopback address on the host computer. In an empty room select **Public · Make invite only**. This closes waiting LAN connections, removes the room from discovery on the next poll and shows the invite link. Share that link only with intended players. The host can always enter through loopback. The private setting persists in the runtime's .community-private file. Restarting creates a fresh invite. A fixed ROOM_INVITE locks the switch. These controls govern a single Wi-Fi room. Local listing metadata can still appear as offline when the game process is stopped.
