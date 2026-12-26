@@ -23,6 +23,8 @@ jobs:
       - run: npm run check:assets
       - run: npm run inspect:assets
       - run: npm ci --ignore-scripts
+      # The parity test also plays over WebRTC.
+      - run: npm ci --ignore-scripts --prefix runtime
       - run: npm test
       - run: npx playwright-core install --with-deps chromium
       - run: npm run build

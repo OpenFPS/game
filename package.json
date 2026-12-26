@@ -10,6 +10,8 @@
     "inspect:assets": "node pages/inspect.mjs",
     "check:assets": "node --input-type=module -e \"import {checkAssets} from './pages/assets.mjs';checkAssets()\"",
     "test": "node --test test/*.test.mjs",
+    "bench": "node bench/run.mjs",
+    "parity": "node test/parity/compare.mjs",
     "balance": "node test/balance.mjs",
     "classic": "node --env-file-if-exists=.env classic.mjs",
     "test:game": "node --env-file-if-exists=.env verify-game.mjs",
