@@ -4873,6 +4873,7 @@
   "runtime/public/classic.css": "source",
   "runtime/public/collection.js": "source",
   "runtime/public/combat-fx.js": "source",
+  "runtime/public/lens.js": "source",
   "runtime/public/controller.js": "source",
   "runtime/public/cs-logo.png": {
     "size": 4713,

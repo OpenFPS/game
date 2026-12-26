@@ -1503,7 +1503,7 @@ function frame(now){
   const fromCycle=motion.from.players[watch.id].cycle,toCycle=motion.to.players[watch.id].cycle
   const cycle=watch===me?me.cycle:(fromCycle+cycleDelta(fromCycle,toCycle)*mix+1)%1
   const tip=firstPerson.update(watch,held,spec,now,dt,!!watch.hp&&!sniping,clamp((now-stamp)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle)
-  combat.render(watch,held,tip,muzzleLight,now,dt,yaw,$('hitDirection'))
+  combat.render(watch,held,tip,muzzleLight,now,dt,yaw,$('hitDirection'),camera,view)
   if(tip&&muzzleLight.intensity>0&&pulse.w<1){
    camera.updateMatrixWorld()
    lightPoint.copy(tip).applyMatrix4(camera.matrixWorld).sub(camera.position)
