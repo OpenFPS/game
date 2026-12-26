@@ -47,6 +47,7 @@ For Wi-Fi testing set `LAN_IP` in .env to this machine’s private IPv4 address 
 
 - `npm run build && npm run test:pages` checks the start page, static launches and both browser simulations.
 
+- `npm run test:update` opens a page from before an update on the updated site and plays from it. Pages lets browsers keep files for ten minutes, so everything that must match is in one folder per release, `r/<id>/`, and `npm run keep` adds the last three published releases to a new build. Media named by its content is shared. See [pages/releases.mjs](../pages/releases.mjs).
 - `npm test` checks the rules, assets, saves, room links and SDK metadata.
 - `npm run test:quickdraw` runs the full weapon rotation with the included game runtime.
 - `npx playwright-core install chromium firefox webkit` installs the browsers used for compatibility checks. After building, run `npm run test:pages`, `PAGES_BROWSER=firefox npm run test:pages` and `PAGES_BROWSER=webkit npm run test:pages`. These exercise worker startup, profiles and both game modes. Setting `PAGES_BROWSER` also runs a rendered Classic match and checks the clock on a WebGL-capable machine. Use `PAGES_BROWSER=chromium` for that check in Chromium.

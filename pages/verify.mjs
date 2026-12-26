@@ -15,7 +15,8 @@ export async function serve(root){
   }
   for(const name of files.keys())assert(!/(^|\/)(\.env.*|CNAME|server\.mjs|game\.txt)$/.test(name),'Unexpected file '+name)
   // Runs under the same worker policy as a match.
-  files.set('probe.js',probePhysics.toString()+"\npostMessage(await probePhysics({base:'./engine/',ext:'js'}))")
+  const release='r/'+JSON.parse(files.get('releases.json'))[0].id+'/'
+  files.set('probe.js',probePhysics.toString()+`\npostMessage(await probePhysics({base:'./${release}engine/',ext:'js'}))`)
   const srv=createServer((req,res)=>{
     let key=req.url.split('?')[0].slice('/project/'.length)
     if(!key||key.endsWith('/'))key+='index.html'
@@ -25,11 +26,11 @@ export async function serve(root){
   })
   srv.listen(0,'127.0.0.1')
   await once(srv,'listening')
-  return {base:'http://127.0.0.1:'+srv.address().port+'/project/',files,close:()=>srv.close()}
+  return {base:'http://127.0.0.1:'+srv.address().port+'/project/',files,release,close:()=>srv.close()}
 }
 
 // p is an open page of the site with scripts allowed.
-export async function checkGames({b,browser,p,base,directory,errors}){
+export async function checkGames({b,browser,p,base,release,directory,errors}){
   // Before any engine code runs, the static lobby should already match the mode.
   const firstPaint=await b.newPage({javaScriptEnabled:false})
   for(const slug of ['dust2/','quickdraw/',...(directory.standalone?['']:[])]){
@@ -50,15 +51,15 @@ export async function checkGames({b,browser,p,base,directory,errors}){
       /failed/i.test(document.getElementById('load').textContent))
     assert(await game.isEnabled('#teamChoices button >> nth=0'),await game.textContent('#load'))
     await game.click('#teamChoices button >> nth=0')
-    await game.waitForSelector('#net[data-physics=vphysics]',{state:'attached'})
+    await game.waitForSelector('#net[data-physics=ophysics]',{state:'attached'})
     const score=await game.textContent('#score')
     await game.waitForFunction(old=>document.getElementById('score').textContent!==old,score,{timeout:12000})
     await game.close()
     assert.deepEqual(errors,[])
     console.log(browser.name(),'rendered Classic with an advancing clock')
   }
-  await p.evaluate(async()=>{
-    const {progress}=await import('./engine/progress.js')
+  await p.evaluate(async release=>{
+    const {progress}=await import(new URL(release+'engine/progress.js',location.href))
     const game=progress('/test/','classic')
     game.solo({ladder:44,kills:{usp:9}})
     game.join({model:2})
@@ -77,10 +78,10 @@ export async function checkGames({b,browser,p,base,directory,errors}){
       Storage.prototype.setItem=()=>{throw Error('Storage disabled')}
       if(!game.change({team:0,model:1})||game.data.models[0]!==1)throw Error('Session-only progress unavailable')
     }finally{Storage.prototype.setItem=original}
-  })
+  },release)
   for(const mode of ['classic','quickdraw']){
-    const first=await p.evaluate(mode=>new Promise((resolve,reject)=>{
-      const worker=new Worker('./engine/worker.js?mode='+mode,{type:'module'})
+    const first=await p.evaluate(({mode,release})=>new Promise((resolve,reject)=>{
+      const worker=new Worker(release+'engine/worker.js?mode='+mode,{type:'module'})
       const timeout=setTimeout(()=>{worker.terminate();reject(Error('Worker timeout'))},20000)
       worker.onerror=e=>{clearTimeout(timeout);reject(Error(e.message))}
       worker.onmessage=({data})=>{
@@ -92,7 +93,7 @@ export async function checkGames({b,browser,p,base,directory,errors}){
           resolve(JSON.parse(data))
         }
       }
-    }),mode)
+    }),{mode,release})
     assert.equal(first.physics,mode==='classic'?'ophysics':'sweep')
     assert.equal(first.players.length,mode==='classic'?4:10)
     assert.equal(first.human.filter(Boolean).length,1)

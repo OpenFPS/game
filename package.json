@@ -11,6 +11,7 @@
     "check:assets": "node --input-type=module -e \"import {checkAssets} from './pages/assets.mjs';checkAssets()\"",
     "test": "node --test test/*.test.mjs",
     "bench": "node bench/run.mjs",
+    "keep": "node pages/keep.mjs",
     "parity": "node test/parity/compare.mjs",
     "balance": "node test/balance.mjs",
     "classic": "node --env-file-if-exists=.env classic.mjs",
@@ -22,6 +23,7 @@
     "build": "node pages/build.mjs",
     "test:pages": "node pages/check.mjs",
     "test:touch": "node verify-touch.mjs",
+    "test:update": "node verify-update.mjs",
     "test:devices": "node verify-devices.mjs",
     "test:rtc": "cd runtime && node rtc-test.mjs"
   },

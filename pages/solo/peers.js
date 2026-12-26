@@ -191,7 +191,7 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
       if(window.confirm('Disconnect everyone and expire this invite?'))send({end:true})
     }
     leave.textContent='Leave match'
-    leave.onclick=()=>location.assign(new URL('../../?tab=live',import.meta.url))
+    leave.onclick=()=>location.assign(new URL('../../?tab=live',document.baseURI))
     leave.before(copy,end)
   }
   function startWorker(){

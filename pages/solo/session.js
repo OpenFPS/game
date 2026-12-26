@@ -35,7 +35,8 @@ function link(title,href,active){
   bar.append(a)
   return a
 }
-const root=new URL('../../',import.meta.url)
+// The page's base is engine/public/ of the site.
+const root=new URL('../../',document.baseURI)
 const top=root.pathname===location.pathname.replace(/index\.html$/,'')
 link(live==='off'&&!top?'‹ Games':'‹ Servers',top?site+'/':'../../')
 const service=endpoints(live,location.origin)

@@ -13,7 +13,7 @@ try{
   const site='https://127.0.0.1/'
   await page.route(site+'**',r=>{
     const path=new URL(r.request().url()).pathname
-    if(path==='/engine/match.js'){
+    if(/^\/r\/[0-9a-f]+\/engine\/match\.js$/.test(path)){
       const body=readFileSync(root+path,'utf8').replace('export class Match{','class Base{')+`
         export class Match extends Base{
           reset(){
@@ -63,11 +63,12 @@ try{
   // Join a fresh peer simulation as the guest. A real Glock kill should
   // advance the same save without replacing it with the host's inventory.
   const total=await page.evaluate(async()=>{
-    const {progress}=await import('../progress.js')
-    const {open}=await import('../public/packing.js')
+    const scripts=document.querySelector('script[src]').src
+    const {progress}=await import(new URL('../progress.js',scripts))
+    const {open}=await import(new URL('packing.js',scripts))
     const store=progress('/','classic')
     if(!store.change({code:'glock18',skin:1}))throw Error('Solo unlock missing')
-    const worker=new Worker('../peer-worker.js?mode=classic',{type:'module'})
+    const worker=new Worker(new URL('../peer-worker.js?mode=classic',scripts),{type:'module'})
     try{
       return await new Promise((resolve,reject)=>{
         const timeout=setTimeout(()=>reject(Error('No guest award')),12000)

@@ -23,7 +23,7 @@ const hitboxData=manifest('hitboxes.json')
 const [map,paths,windowLight,voices,banks,views,patterns]=await Promise.all(['map.json','radar.json','windows.json','radio.json','match-audio.json','views.json','patterns.json'].map(manifest))
 $('load').textContent='Loading map, models and physics…'
 const core=Promise.all([binary(map.images).then(data=>new Blob([data])),binary(map.bundle),
- map.propBundle&&binary(map.propBundle),binary(map.collision),WebAssembly.instantiateStreaming(fetch('motion.wasm'))])
+ map.propBundle&&binary(map.propBundle),binary(map.collision),WebAssembly.instantiateStreaming(fetch(new URL('motion.wasm',import.meta.url)))])
 async function asset(file,Type){
  const span=map.offsets[file]
  return span?new Type(bundle,span[0],span[1]/Type.BYTES_PER_ELEMENT):new Type(await binary(file))
