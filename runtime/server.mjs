@@ -9,7 +9,7 @@ import {promisify} from 'node:util'
 import fs from 'node:fs'
 import os from 'node:os'
 import {WebSocketServer} from 'ws'
-const wrtc=process.env.LIVE_MODE?null:(await import('@roamhq/wrtc')).default
+let wrtc=process.env.LIVE_MODE?null:(await import('@roamhq/wrtc')).default
 import {snapshot} from './snapshot.mjs'
 import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
@@ -91,6 +91,26 @@ async function serve(req,res,host){
  stream.on('error',()=>res.destroy())
  stream.pipe(res)
 }
+// Live rooms start on the WebSocket. Once seated, a browser can move its commands and snapshots to
+// a data channel, which does not stall on lost packets. The parent says how to reach it, if at all.
+let relay=null,fast=0
+// Each takes the native library two or three threads.
+const mostFast=40
+if(live)process.on('message',async({ice})=>{
+ if(!ice)return
+ try{wrtc??=(await import('@roamhq/wrtc')).default;relay=ice}
+ catch(error){console.error('WebSocket only',error.message)}
+})
+// Resolves once the peer has an address worth sending: a relayed one, or all there are.
+const addressed=(pc,relayed)=>new Promise(resolve=>{
+ const check=()=>{if(pc.iceGatheringState==='complete'||relayed&&/ typ relay/.test(pc.localDescription?.sdp))resolve()}
+ pc.addEventListener('icecandidate',check)
+ pc.addEventListener('icegatheringstatechange',check)
+ setTimeout(resolve,3000).unref()
+ check()
+})
+// Browsers may hide their own address behind a local name. Looking that up here is of no use.
+const numbered=sdp=>sdp.split('\r\n').filter(l=>!l.startsWith('a=candidate:')||/^[\d.]+$|:/.test(l.split(' ')[4])).join('\r\n')
 // Both listeners share the same simulation. Host and invite checks belong
 // to the accepting interface, never to a host name supplied by a client.
 const extraRooms=new Map()
@@ -171,7 +191,7 @@ function occupancy(){
 function lobby(){
  occupancy()
  for(const s of clients)if(s.auth&&s.readyState===1&&!seats.includes(s))
-  send(s,{lobby:true,session,live:!!live,range:mod?.lobby,privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
+  send(s,{lobby:true,session,live:!!live,fast:!!relay||undefined,range:mod?.lobby,privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
 }
 // Freeze only personal weapon finishes. Picked-up guns keep their own finish.
 function startLoadout(a,s){
@@ -312,9 +332,11 @@ function consume(s,data,motion=false){
  if(!validCommand(obj))return
  if(obj.got>(s.got||0)&&obj.got<=updates.latest)s.got=obj.got
  if(motion){
+  if(Number.isFinite(obj.ping)&&s.motion.readyState==='open')return send(s.motion,{pong:obj.ping})
   intent(obj,s,match.round)
   return
  }
+ if(obj.slow===true)return slow(s)
  receive(s,obj)
 }
 async function negotiate(s,offer){
@@ -337,6 +359,38 @@ async function negotiate(s,offer){
  for(let n=0;n<40&&s.pc===pc&&pc.iceGatheringState!=='complete';n++)await new Promise(r=>setTimeout(r,40))
  if(s.readyState===1&&s.pc===pc)send(s,{answer:pc.localDescription})
 }
+// Back to the WebSocket. The seat and the match go on.
+function slow(s){
+ if(!live||!s.pc)return
+ const pc=s.pc;s.pc=null
+ s.motion=s;fast--
+ pc.close()
+}
+async function hasten(s,offer){
+ if(!relay||s.pc||!seats.includes(s)||fast>=mostFast||(s.offers=(s.offers||0)+1)>4||offer?.type!=='offer'||typeof offer.sdp!=='string')return
+ const pc=s.pc=new wrtc.RTCPeerConnection(relay),mine=()=>s.pc===pc
+ fast++
+ const end=()=>{if(mine())slow(s)}
+ const late=setTimeout(()=>{if(s.motion===s)end()},10000).unref()
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))end()}
+ pc.ondatachannel=({channel:c})=>{
+  if(!mine()||c.label!=='motion'||s.motion!==s)return c.close()
+  clearTimeout(late)
+  s.motion=c
+  c.onmessage=e=>{if(mine()&&s.readyState===1&&seats.includes(s))consume(s,e.data,true)}
+  c.onclose=end
+ }
+ try{
+  await pc.setRemoteDescription({type:'offer',sdp:numbered(offer.sdp)})
+  await pc.setLocalDescription(await pc.createAnswer())
+  await addressed(pc,relay.iceTransportPolicy==='relay')
+  if(!mine()||s.readyState!==1)return
+  const {sdp}=pc.localDescription
+  // The relay did not reply. The browser may ask again.
+  if(!sdp.includes('a=candidate:'))throw Error('No address')
+  send(s,{answer:{type:'answer',sdp}})
+ }catch{if(mine()){end();if(s.readyState===1)send(s,{refused:true})}}
+}
 function accept(s,req,host,wifi){
  if(req.headers.host!==host||req.headers.origin!==(live?process.env.LIVE_ORIGIN:'http://'+host)||clients.size>=24)return s.close()
  if(wifi&&!sameSubnet(req.socket.remoteAddress))return s.close()
@@ -357,7 +411,12 @@ function accept(s,req,host,wifi){
   }
  })
  s.on('message',raw=>{
-  if(s.control===s)return consume(s,String(raw))
+  if(s.control===s){
+   const text=String(raw)
+   if(!live||!text.startsWith('{"offer":'))return consume(s,text)
+   try{hasten(s,JSON.parse(text).offer)}catch{}
+   return
+  }
   if(++s.count>150)return s.close()
   let obj
   try{obj=JSON.parse(raw)}catch{return}
@@ -384,6 +443,7 @@ function accept(s,req,host,wifi){
  s.on('close',code=>{
   clients.delete(s)
   if(!clients.size&&retire)retire()
+  if(live)slow(s)
   const pc=s.pc;s.pc=null;pc?.close()
   if(broken(code)&&seats.includes(s)&&!retire){
    s.held=setTimeout(()=>{s.held=null;s.profile.release();vacate(s)},patience)
@@ -422,7 +482,7 @@ function tick(){
   if(channel&&(channel===s||channel.readyState==='open')&&channel.bufferedAmount<65536){
    const view=views[j%2]??=snapshot(match,names(),human,acks,j%2)
    const text=s.delta?updates.wire(j%2,view,s.got):view
-   try{channel.send(s.pack?press(text):text)}catch{s.close(4100)}
+   try{channel.send(s.pack?press(text):text)}catch{live&&s.pc?slow(s):s.close(4100)}
   }
  }
 }
@@ -462,6 +522,7 @@ if(live==='quickdraw'){
  const {shop}=await import('./public/catalog.js')
  let queue=Promise.resolve()
  process.on('message',message=>{
+  if(!message.presets)return
   queue=queue.then(async()=>{
    const next=new Map()
    for(const {room,preset:config} of message.presets.slice(0,presetLimit)){

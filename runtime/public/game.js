@@ -711,7 +711,7 @@ buttons.forEach((b,t)=>b.onclick=()=>{
  joining=true;updateLobby();enter()
  const mode=$('mode').value
  $('load').textContent='Joining team…'
- net.join({team:t,model:modelFields[t].selectedIndex,name:$('name').value,mode:mode==='auto'&&!lobby.lan?'ws':mode,size:+$('size').value})
+ net.join({team:t,model:modelFields[t].selectedIndex,name:$('name').value,mode:mode==='auto'&&!lobby.lan&&!lobby.live?'ws':mode,size:+$('size').value})
 })
 let action=0,c4=false,radio=null,radioUntil=0
 let following=null

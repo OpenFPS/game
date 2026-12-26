@@ -10,6 +10,8 @@ export function connect(geo,receive,notice,endpoint,admission){
  let told=0
  let lastPong=0,jitter=0,missed=0
  let deadline,over=false
+ // Live rooms: whether the server offers a data channel, and the one in use.
+ let fast=false,swift=null,attempts=0,again
  // Set once seated. It claims the same seat again after a break.
  let seat=null,lostAt=0,tries=0,redial
  function watch(message,ms=5000){
@@ -18,7 +20,8 @@ export function connect(geo,receive,notice,endpoint,admission){
  }
  // Close quietly. The code tells the server whether to keep the seat.
  function hush(code){
-  clearTimeout(deadline);clearTimeout(timer);clearTimeout(redial)
+  clearTimeout(deadline);clearTimeout(timer);clearTimeout(redial);clearTimeout(again)
+  clearInterval(swift?.watch);swift=null
   updates.clear()
   const oldSocket=ws,oldPeer=pc
   ws=pc=null
@@ -53,13 +56,13 @@ export function connect(geo,receive,notice,endpoint,admission){
  // Packed snapshots take a moment to open. Keep them in order.
  let queue=Promise.resolve()
  function take({data},from){
-  if(typeof data==='string')return handle(JSON.parse(data))
+  if(typeof data==='string')return handle(JSON.parse(data),from)
   queue=queue.then(async()=>{
    const text=await open(data)
-   if(from===ws||from===pc)handle(JSON.parse(text))
+   if(from===ws||from===pc)handle(JSON.parse(text),from)
   }).catch(()=>{})
  }
- function handle(obj){
+ function handle(obj,from=ws){
   if(obj.n){
    obj=updates.read(obj)
    if(!obj)return
@@ -69,12 +72,15 @@ export function connect(geo,receive,notice,endpoint,admission){
   if(obj.lobby&&!join||obj.players||obj.busy)clearTimeout(deadline)
   if(obj.pong){
    lastPong=performance.now();missed=0
+   if(from===pc&&swift)swift.missed=0
+   else if(swift?.open)return
    const sample=Math.round(lastPong-obj.pong)
    if(ping!=null)jitter=.7*jitter+.3*Math.abs(sample-ping)
    ping=sample
    return
   }
   if(obj.lobby){
+   fast=obj.fast===true
    // A room made just now goes by its own address from here on.
    if(obj.session?.id&&endpoint){
     const url=new URL(address)
@@ -87,6 +93,7 @@ export function connect(geo,receive,notice,endpoint,admission){
    watch('No match data received. Retry with WebSocket.')
    joined=true;missed=0;lastPong=performance.now();seat=obj.resume??null
   }
+  if(obj.team!=null&&fast&&endpoint&&join.mode!=='ws')hasten()
   if(obj.players)lostAt=tries=0
   receive(obj)
  }
@@ -109,6 +116,48 @@ export function connect(geo,receive,notice,endpoint,admission){
   for(let i=0;i<40&&peer===pc&&peer.iceGatheringState!=='complete';i++)await new Promise(r=>setTimeout(r,40))
   if(peer===pc&&ws?.readyState===1)send(ws,{offer:peer.localDescription})
  }
+ // Seated on the WebSocket, which stalls when a packet is lost. Try for a data channel meanwhile,
+ // for commands and snapshots only, and come back here if it falls silent either way.
+ async function hasten(){
+  if(swift||typeof RTCPeerConnection!=='function')return
+  const mine=swift={open:false,missed:0},current=()=>swift===mine
+  const slow=()=>{
+   if(!current())return
+   clearInterval(mine.watch);swift=null
+   const old=pc;pc=null;motion=ws;transport='WebSocket'
+   old?.close()
+   if(ws?.readyState!==1)return
+   send(ws,{slow:true})
+   // Often one lost packet. After that, less and less eager.
+   if(++attempts<4)again=setTimeout(hasten,[2000,10000,30000][attempts-1])
+  }
+  try{
+   const peer=pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.cloudflare.com:3478'}]})
+   const channel=peer.createDataChannel('motion',{ordered:false,maxRetransmits:0})
+   channel.binaryType='arraybuffer'
+   channel.onmessage=e=>{if(current())take(e,peer)}
+   channel.onclose=slow
+   channel.onopen=()=>{
+    if(!current())return
+    mine.open=true;motion=channel;transport='WebRTC';ping=undefined;jitter=0
+    mine.watch=setInterval(()=>{
+     if(++mine.missed>5||channel.readyState!=='open')return slow()
+     channel.send(JSON.stringify({ping:performance.now()}))
+    },250)
+   }
+   mine.slow=slow;setTimeout(()=>{if(!mine.open)slow()},8000)
+   const addressed=new Promise(resolve=>{
+    const check=()=>{if(peer.iceGatheringState==='complete'||/ typ srflx/.test(peer.localDescription?.sdp))resolve()}
+    peer.addEventListener('icecandidate',check)
+    peer.addEventListener('icegatheringstatechange',check)
+    mine.check=check;setTimeout(resolve,2000)
+   })
+   await peer.setLocalDescription(await peer.createOffer())
+   mine.check()
+   await addressed
+   if(current()&&ws?.readyState===1)send(ws,{offer:{type:'offer',sdp:peer.localDescription.sdp}})
+  }catch{slow()}
+ }
  function failed(){
   if(transport||over)return
   if(join.mode==='auto'){notice('Trying WebSocket…');direct()}
@@ -129,7 +178,8 @@ export function connect(geo,receive,notice,endpoint,admission){
    if(typeof e.data!=='string')return take(e,socket)
    const obj=JSON.parse(e.data)
    if(obj.failed)return failed()
-   if(obj.answer){pc?.setRemoteDescription(obj.answer).catch(failed);return}
+   if(obj.refused)return swift?.slow()
+   if(obj.answer){pc?.setRemoteDescription(obj.answer).catch(()=>swift?0:failed());return}
    if(obj.direct){control=motion=ws;ready('WebSocket');return}
    handle(obj)
   }
