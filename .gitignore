@@ -1,0 +1,18 @@
+node_modules/
+.env
+.DS_Store
+*.log
+
+git-app.env
+*.private-key.pem
+dist/
+runtime/.profiles/
+runtime/.community-private
+runtime/.range-private-*
+runtime/*.bin.gz
+
+# Private connector credentials and operator overrides
+.cloudflared/
+cert.pem
+*.private.yml
+.env.local

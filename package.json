@@ -1,0 +1,31 @@
+{
+  "name": "counter-strike-community-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "inspect:assets": "node pages/inspect.mjs",
+    "check:assets": "node --input-type=module -e \"import {checkAssets} from './pages/assets.mjs';checkAssets()\"",
+    "test": "node --test test/*.test.mjs",
+    "balance": "node test/balance.mjs",
+    "classic": "node --env-file-if-exists=.env classic.mjs",
+    "test:game": "node --env-file-if-exists=.env verify-game.mjs",
+    "quickdraw": "node --env-file-if-exists=.env classic.mjs --quickdraw",
+    "mod": "node --env-file-if-exists=.env classic.mjs --mod",
+    "mod:create": "node create-mod.mjs",
+    "test:quickdraw": "node --env-file-if-exists=.env verify-quickdraw.mjs",
+    "build": "node pages/build.mjs",
+    "test:pages": "node pages/check.mjs",
+    "test:touch": "node verify-touch.mjs",
+    "test:devices": "node verify-devices.mjs",
+    "test:rtc": "cd runtime && node rtc-test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.58.2",
+    "ws": "8.23.4"
+  },
+  "license": "MIT"
+}

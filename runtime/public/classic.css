@@ -1,0 +1,113 @@
+/* Shared desktop chrome, used by Pages, the LAN directory and both games. */
+:root{--brass:#e2cf6b;--olive:#444f40;--well:#232b24;--rim:#707a66;--shade:#171d19;--paper:#f0f1df;--edge:inset 1px 1px #ffffff24,inset -1px -1px #131a15ab;--ui:Tahoma,Verdana,Arial,sans-serif}
+body:has(.wrap){--lime:var(--brass);--line:#56614f;--muted:#c2c8b8;color:var(--paper);font-family:var(--ui);background:radial-gradient(ellipse at 55% 0%,#414c3c,#1a211c 80%)}
+body:has(.wrap)>header{background:#161c17;border-bottom:1px solid #727a65}
+.wrap.bar{height:62px}
+.wrap .heading{margin:32px 0 20px}
+.wrap h1{font-size:clamp(26px,4vw,36px);letter-spacing:-1.1px}
+.wrap h2{letter-spacing:-.035em}
+.wrap :is(.hosting,dialog,pre,.resources a,#filters select,#publish,input,.play),.wrap #hub{border-radius:2px}
+.wrap .hosting,.wrap #hub,body:has(.wrap)>dialog{background:#364133;border:1px solid #65715b;box-shadow:var(--edge)}
+.wrap .hosting{padding:18px 22px}
+.wrap .hosting h2{font-size:23px;margin:0}
+.wrap :is(.hosting p,.hosting ol){font-size:14px;line-height:1.45}
+.wrap .play,#lobby button,#panel:where(:has(#armory[hidden])) button{box-shadow:var(--edge)}
+.wrap .play[href]:hover,.wrap button.play:hover{background:#f0df83;color:#191d16}
+.wrap input,.wrap #filters select,.wrap #hub pre{background:var(--well);border-color:var(--rim);color:var(--paper)}
+#games article{border-radius:2px;border-color:#5a6656;background:#333e34;box-shadow:var(--edge);margin-bottom:12px}
+#games .cover strong{background:#20271fed;border-radius:2px;color:var(--paper)}
+#games .cover code{color:white;text-shadow:0 1px 3px black}
+#games:not(.liveList) h2{font-size:clamp(26px,3vw,35px)}
+#games:not(.liveList) article{grid-template-columns:43% 57%}
+#games:not(.liveList) .info{padding:14px 22px 20px}
+#games:not(.liveList) .info p{font-size:15px;margin:8px 0 12px}
+#games .play{padding:13px 11px}
+.wrap:has(#games) nav{gap:4px;flex-wrap:wrap;border-bottom:3px solid #66765c;margin-bottom:16px}
+.wrap:has(#games) nav button{background:#333e32;height:42px;border:1px solid #626e57;border-bottom:none;font-size:14px;padding:0 14px}
+.wrap:has(#games) nav button[aria-pressed=true]{background:#505f48;border-top:2px solid var(--brass)}
+.wrap:has(#games) nav input{margin-bottom:5px;min-height:36px}
+.wrap:has(#games) nav button:hover{background:#4a5545}
+@media(max-width:800px){
+ #games:not(.liveList) article{grid-template-columns:1fr}
+ #games:not(.liveList) .cover{aspect-ratio:2.55}
+ .wrap:has(#games) nav input{order:-1;width:100%}
+ .wrap:has(#games) nav button{font-size:13px;padding:0 7px;flex:auto}
+}
+#lobby,#panel:where(:has(#armory[hidden])),#lobby :is(button,select,input),#panel:where(:has(#armory[hidden])) :is(button,input,select){font-family:var(--ui)}
+body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:clamp(12px,3vh,36px) 5vw}
+#lobby main,#panel:where(:has(#armory[hidden])){background:#3a4539f7;color:var(--paper);box-shadow:var(--edge),0 12px 38px #0006;border:1px solid #697360;border-radius:2px}
+#lobby main{min-height:0;max-width:444px;padding:18px;gap:11px}
+#lobby main #kind,#lobby #load,#lobby label,#panel:where(:has(#armory[hidden])) h2{color:var(--brass)}
+#lobby main h1{font-size:clamp(38px,7vh,70px);letter-spacing:-.04em}
+#lobby :is(input,select),#panel:where(:has(#armory[hidden])) select{background:var(--well);border:1px solid var(--rim);border-top-color:#1a201b;color:var(--paper);border-radius:1px}
+#lobby :is(input,select){padding:8px}
+#lobby :is(p,footer),#panel:where(:has(#armory[hidden])) p{color:#d5d9ca}
+#lobby button,#lobby .tools button,#lobby #openArmory,#panel:where(:has(#armory[hidden])) button{background-color:var(--olive);color:var(--paper);border-radius:2px;border-color:#738269}
+#lobby #teamChoices button,#lobby main #rangeJoin,#panel:where(:has(#armory[hidden])) button.selected,#panel:where(:has(#armory[hidden])) button:enabled:hover,#lobby button:enabled:hover{background:var(--brass);color:#192017;border-radius:1px}
+#lobby #teamChoices button:enabled:hover,#lobby main #rangeJoin:enabled:hover{background:#f0df83}
+#lobby .tools button{padding:9px}
+#lobby #openArmory span{color:#d9dfce}
+#session{display:flex;gap:4px;border-bottom:1px solid var(--rim);padding-bottom:9px}
+#session a{font:600 13px var(--ui);padding:10px 12px;color:var(--paper);text-decoration:none;background:var(--olive);box-shadow:var(--edge)}
+#session a:first-child{margin-right:auto}
+#session a[aria-current],#session a[href]:hover{background:var(--brass);color:#161c17}
+#session a[aria-disabled]{color:#afb5a6;cursor:help}
+@media(max-width:550px),(max-height:520px){
+ #lobby main,.mobile #lobby main{padding:11px;gap:9px}
+ #session a{font-size:12px;padding:10px 8px}
+}
+.wrap .hosting{overflow-wrap:anywhere}
+.wrap .hosting>div{min-width:0}
+@media(max-width:560px){
+ .wrap:has(#games) nav,.wrap:has(#games) nav:has(#live:not([hidden])){gap:4px}
+ .wrap:has(#games) nav button,.wrap:has(#games) nav:has(#live:not([hidden])) button{flex:1 0 auto;padding:0 8px;font-size:13px}
+ .wrap .hosting ol{padding-left:18px}
+}
+#admission{width:min(92vw,420px);padding:22px;background:#354132;color:var(--paper);border:1px solid var(--rim);box-shadow:var(--edge)}
+#admission::backdrop{background:#0b120de3}
+#admission h2{margin:0;font:700 24px var(--ui)}
+#admission label,#admission p{margin:16px 0;color:var(--paper);letter-spacing:0;font:14px/1.45 var(--ui)}
+#admission input{width:100%;display:block;margin-top:5px;padding:10px;background:var(--well);color:white;border:1px solid var(--rim);font-size:16px;user-select:text;-webkit-user-select:text}
+#admission button{display:inline-block;background:var(--brass);color:#182116;padding:12px 16px;margin-right:15px}
+#admission a{color:var(--paper)}
+#invite button{margin-top:6px;padding:8px;width:100%}
+/* The range lobby is visible even before the engine and map have loaded. */
+#lobby.rangeLobby :is(#teamChoices,#openArmory,#helpKeys,label:has(#size),label:has(#mode)){display:none}
+#lobby.rangeLobby main h1{font:bold clamp(34px,8vw,58px)/1 Arial;letter-spacing:-.055em;text-transform:uppercase;white-space:normal;overflow-wrap:anywhere}
+#lobby.rangeLobby #rangeJoin{display:flex;justify-content:space-between;padding:14px}
+#session #multiplayer{width:auto;align-items:center;font:600 13px var(--ui);padding:10px 12px;background:var(--olive);color:var(--paper);border:0;box-shadow:var(--edge)}
+#session #multiplayer[aria-current],#session #multiplayer:enabled:hover{background:var(--brass);color:#161c17;opacity:1}
+#admission{max-height:92dvh;overflow:auto}
+#admission [hidden]{display:none!important}
+#admission .hostForm small{font:700 11px var(--ui);color:var(--brass);letter-spacing:.16em}
+#admission .hostForm h2{margin:4px 0 18px;overflow-wrap:anywhere}
+#admission .hostForm label{display:block}
+#admission .hostForm p{color:#dde2d5;min-height:40px}
+#admission :is(.roomActions,.roomTypes){display:flex;flex-wrap:wrap;gap:5px}
+#admission .hostForm button{width:auto;flex:auto;min-height:44px;margin:0;padding:9px 10px;border:0;border-radius:2px;box-shadow:var(--edge);font:600 14px var(--ui)}
+#admission .roomTypes button[aria-pressed=false],#admission #cancelHost{background:var(--olive);color:var(--paper)}
+#admission .roomActions{margin-top:20px;padding-top:14px;border-top:1px solid var(--rim)}
+#admission button:focus-visible,#session :focus-visible{outline:2px solid #f0df83;outline-offset:2px}
+@media(max-width:550px){
+ #session #multiplayer{font-size:12px;padding:10px 8px}
+ #admission{padding:15px}
+ #admission .hostForm button{font-size:13px;padding:7px}
+}
+/* Lobby alignment. Tabs share one height and both team cards share one baseline. */
+#session>*,#session #multiplayer{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:2px;white-space:nowrap}
+#lobby #teamChoices label{flex:none}
+#lobby #teamChoices>div>button{margin-top:auto;white-space:nowrap}
+#lobby #teamChoices select{text-overflow:ellipsis}
+@media(max-width:1150px),(pointer:coarse){
+ #lobby #teamChoices>div{gap:6px}
+ #lobby #teamChoices select{padding:8px 4px;font-size:14px}
+}
+@media(max-width:380px){
+ #lobby #teamChoices select{font-size:13px}
+ #lobby #teamChoices button img{width:22px;height:22px}
+ #lobby #teamChoices>div>button{gap:4px;font-size:14px}
+}
+#lobby ::placeholder,.wrap ::placeholder{color:#b3bba9;opacity:1}
+@media(pointer:coarse),(max-width:550px){
+ #lobby :is(button,select,input:not([type=checkbox])){min-height:42px}
+}

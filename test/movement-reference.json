@@ -1,0 +1,13 @@
+{
+ "runSpeed": 214.40362548828125,
+ "strafeSpeed": 198.22174072265625,
+ "jumpHeight": 54.50868225097656,
+ "jumpAir": 44,
+ "crouchJumpHeight": 65.48635864257812,
+ "bhopSpeed": 134.991455078125,
+ "airStrafeMax": 150.78392028808594,
+ "walkSpeed": 107.5220947265625,
+ "spawnGrounded": true,
+ "crouchSpeed": 60.02703857421875,
+ "stopTicks": 33
+}

@@ -1,0 +1,22 @@
+{
+  "name": "dust2-web",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "cd .. && node verify-quickdraw.mjs",
+    "start": "node server.mjs",
+    "lan": "node server.mjs --lan"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@roamhq/wrtc": "^0.10.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.58.2"
+  },
+  "private": true,
+  "type": "module"
+}

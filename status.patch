@@ -1,0 +1,13 @@
+--- a/server.mjs
++++ b/server.mjs
+@@ -76,6 +76,10 @@
+  const host=address+':'+port
+  const server=http.createServer((req,res)=>{
+  if(wifi&&!invite&&!sameSubnet(req.socket.remoteAddress)){res.writeHead(403);return res.end()}
++ if(!wifi&&req.headers.host===host&&req.method==='GET'&&req.url==='/community/status'){
++  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
++  return res.end(JSON.stringify({players:seats.filter(Boolean).length,capacity:seats.length||6,active:!!match,listed:!code}))
++ }
+  serve(req,res,host).catch(error=>{
+   console.error('Asset delivery failed',error)
+   if(res.headersSent)return res.destroy()

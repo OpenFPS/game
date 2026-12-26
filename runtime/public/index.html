@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<meta charset=utf-8>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dust II">
+<link rel="apple-touch-icon" href="cs-logo.png">
+<title>Dust II • Bomb defusal</title>
+<link rel="icon" href="cs-logo.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10191f;font:600 15px Arial;color:#fff;overflow:hidden}canvas{display:block}canvas[hidden]{display:none}
+#visibility[hidden]{display:none}
+#lobby{position:absolute;inset:0;background:linear-gradient(90deg,#0d171efa 0%,#14202ae3 28%,#111a2133 70%,transparent);padding:5vh 7vw;overflow:auto}
+main{max-width:405px;min-height:90vh;display:flex;flex-direction:column;justify-content:center;gap:16px}
+small,label{font:bold 12px Arial;letter-spacing:2px;color:#ffd18b}h1{font:italic 1000 clamp(68px,13vh,128px)/.84 Arial;letter-spacing:-.075em;margin:0}
+p{line-height:1.6;margin:0;color:#d1d8dd;font-weight:400}#load{color:#ffd18b;font-size:13px;min-height:22px}
+.row{display:flex;gap:10px}label{display:block;flex:0 0 auto;min-width:0;color:#b9c5d0;font-size:12px}
+.row label{flex:1}input,select,button{color:white;border:1px solid #ffffff36;background:#15232e;font:600 15px Arial;padding:12px;width:100%;outline-offset:2px}
+input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}button{display:flex;justify-content:space-between;border:0;background:#ffc064;color:#141b20;padding:16px;font-weight:800}button+button{background:#9ad8fa}button:hover{background:white}button:disabled{opacity:.44}footer{padding-top:12px;border-top:1px solid #ffffff30;font:13px/2 Arial;color:#bec7ce}b{color:white}
+#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 4px #111;font:bold 17px monospace;user-select:none}
+#aim,#message,#score,#board,#objective{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center}
+#shellHit{position:absolute;top:calc(50% + 28px);left:calc(50% + 24px);font:700 13px Arial;color:#fff;white-space:nowrap;padding:4px 7px;border-radius:4px;background:#091520cd;border-left:2px solid #95e4ff}
+#aim{top:50%;color:#bfff61;font:26px Arial;text-shadow:0 0 3px black}
+#board{background:#0c171fe6;border-radius:3px}
+#score{top:6%;padding:10px 20px;white-space:pre}#objective{top:12%;font-size:13px;color:#ffe6b2}
+#message{top:70%;padding:12px 18px;white-space:pre-line}#message:empty,#feed:empty{display:none}
+#status,#ammo{position:absolute;bottom:5%;padding:13px 20px;font-size:22px}
+#status{left:4%;border-left:4px solid #87ceff}#ammo{right:4%;border-right:4px solid #ffca74}
+#radar{position:absolute;left:3%;top:5%;background:#101922c9;border-radius:50%;border:1px solid #ffffff55}
+#board{top:48%;padding:24px;text-align:left;white-space:pre;line-height:1.8}
+#feed,#net{position:absolute;right:3%;font:600 13px/1.7 Arial;white-space:pre;text-align:right}
+#net{top:3%}#feed{top:9%;padding:6px 12px}#hitDirection{position:absolute;left:50%;top:50%;width:clamp(122px,28vmin,280px);aspect-ratio:1;border-radius:50%;background:conic-gradient(#ff3826,transparent 32deg,transparent 328deg,#ff3826);mask:radial-gradient(closest-side,transparent 89%,black 96%);opacity:0;pointer-events:none}
+#damage{position:absolute;inset:0;box-shadow:inset 0 0 100px #c51d13;opacity:0}
+@media(max-height:680px){main{gap:10px}#radar{width:120px;height:120px}#objective{top:14%}}
+#customize{background:transparent;border:1px solid #ffffff50;color:white;justify-content:center;padding:10px}
+#customize:hover{background:#ffffff20}
+#panel{width:min(740px,94vw);max-height:94vh;padding:24px;background:#111e28;color:white;border:1px solid #456073;border-radius:8px;box-shadow:0 22px 80px #060e13aa}
+#panel::backdrop{background:#060c12ac}
+#panel header,#panel footer,.wallet{display:flex;align-items:center;justify-content:space-between;gap:15px}
+#panel header{margin-bottom:18px}
+#panel #fullscreenHint{font-size:14px;color:#ffda95;margin:6px 0 10px;opacity:1}
+#panel h2{font:800 30px Arial;letter-spacing:-1px;margin:0}
+#panel button{background:#243847;color:white;padding:12px;border-radius:4px;width:auto;font-size:14px}
+#panel button:hover:enabled,#panel button.selected{background:#ffc064;color:#111e28}
+#money{color:#96e7b4;font:bold 24px monospace}
+#equipped,#receipt{font:14px/2 Arial;color:#ffcd82;min-height:30px}
+#categories{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
+#categories button{padding:10px}
+#items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-height:146px;align-content:start}
+#items button{align-items:center;text-align:left;font-size:16px;line-height:1.6}
+#items em{display:block;font:12px/1.4 Arial;opacity:.85}
+#panel p,#remaining{font:13px Arial;color:#bad0db}
+.customgrid{display:grid;grid-template-columns:1fr 1.3fr;gap:26px}
+#fields label,.test{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:0;height:36px;color:#d7e3ee}
+#fields input{margin:0 0 0 auto;width:43%;padding:0;accent-color:#ffc064}
+#fields span{width:26px;font:13px monospace}
+#fields input[type=checkbox],.test input{width:16px;height:16px;margin-top:0;accent-color:#ffc064}
+#panel footer{margin-top:16px}
+.sample{height:270px;display:grid;place-items:center;background:linear-gradient(115deg,#916f51aa,#14202a44),#7f8e9b center/cover;border-radius:6px}
+#gear{position:absolute;left:4%;bottom:calc(5% + 60px);font-size:15px;color:#ffdb9e}
+#flash{position:absolute;inset:0;background:white;opacity:0}
+@media(max-width:640px){.customgrid,#items{grid-template-columns:1fr}.sample{height:165px}}
+#hud{--ink:#ffcf72;color:var(--ink);font-family:Arial,sans-serif;text-shadow:0 1px 2px #120f09,0 0 5px #120f09ce}
+#radar{width:clamp(112px,14vw,196px);height:auto;left:2.2%;top:3.5%;border-radius:10px;background:#142219ae;border:1px solid #ccd2a344}
+#score,#status,#ammo,#gear,#objective{font:700 clamp(18px,2vw,32px)/1.1 'Arial Narrow',Arial,sans-serif;font-variant-numeric:tabular-nums;background:none;padding:0;letter-spacing:.4px;border:none;white-space:pre}
+#status,#ammo,#gear{bottom:3%;left:2.2%;right:auto}
+#ammo,#gear{right:2.2%;left:auto;text-align:right}
+#gear{bottom:8.5%;font-size:clamp(14px,1.4vw,22px)}
+#score{top:auto;bottom:3%;transform:translateX(-50%);font-size:clamp(16px,1.8vw,28px)}
+#objective{top:4%;font-size:14px;padding:6px 14px;border-radius:2px}
+#net{font-size:12px;color:#bcf2a4}
+#net[data-quality=fair]{color:#ffcf72}
+#net:is([data-quality=poor],[data-quality=stalled]){color:#ff9280}
+#net[data-quality=solo]{color:inherit}
+#message{font-size:16px;color:white;padding:8px 15px;top:74%}
+#board{font:600 16px/1.8 monospace;color:#fff1cd}
+#feed{color:#fff1cd}
+#scope{position:absolute;inset:0;background:radial-gradient(circle closest-side,#0000 70%,#0002 88%,#000d 97%,#000 98%)}
+#scope:before,#scope:after{position:absolute;content:'';top:50%;left:50%;transform:translate(-50%,-50%);background:#090909}
+#scope:before{width:100%;height:1.5px}
+#scope:after{width:1.5px;height:100%}
+#objectivebar{position:absolute;left:50%;bottom:19%;width:200px;transform:translateX(-50%);accent-color:var(--ink)}
+@media(max-width:720px){#net{font-size:10px;top:1%;right:1%}#net[data-quality=solo]{display:none}#gear{font-size:12px}#status,#ammo{font-size:14px}}
+</style><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="classic.css">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="badge"><feComponentTransfer><feFuncA type="linear" slope="4"/></feComponentTransfer></filter></defs></svg>
+<div id=lobby><main>
+<small id=kind>LOCAL ROOM　 /　 BOMB DEFUSAL</small><h1><img src=cs-logo.png alt="">DUST II</h1>
+<p id=roster>First to 10 round wins. Bots fill open seats.</p>
+<label>CALLSIGN<input id=name maxlength=16 placeholder="Player name" autocomplete=off></label>
+<div class=row>
+<label>TEAM SIZE<select id=size><option value=1>1 vs 1</option><option value=2 selected>2 vs 2</option><option value=3>3 vs 3</option><option value=4>4 vs 4</option><option value=5>5 vs 5</option></select></label>
+<label>CONNECTION<select id=mode><option value=auto>Auto</option><option value=rtc>WebRTC only</option><option value=ws>WebSocket</option></select></label>
+</div>
+<div class=row id=teamChoices>
+<div><label for=tModel>T MODEL</label><img id=tPortrait src=outfit-0-0.jpg alt=""><select id=tModel disabled></select>
+<button disabled><img src=tr-logo.png alt="">Join T <span id=tcount></span></button></div>
+<div><label for=ctModel>CT MODEL</label><img id=ctPortrait src=outfit-1-0.jpg alt=""><select id=ctModel disabled></select>
+<button disabled><img src=ct-logo.png alt="">Join CT <span id=ctcount></span></button></div>
+</div>
+<p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
+<button hidden id=visibility></button>
+<details id=invite hidden><summary>Invite a player on Wi-Fi</summary><input id=roomLink readonly aria-label="Private Wi-Fi invite"></details>
+<button id=openArmory data-open=armory disabled>Loadout <span>Weapon finishes &amp; player models</span></button>
+<div class=tools><button id=lobbyFull disabled>Fullscreen</button><button id=lobbyPad disabled data-open=pad>Controller</button></div>
+<footer id=helpKeys></footer>
+<div class=row><button id=customize disabled>Aim &amp; display</button><button id=controls disabled>Controls</button><button id=mix disabled>Audio</button></div></main></div>
+<div id=hud hidden><div id=scope hidden></div><progress id=objectivebar hidden></progress><div id=damage></div><div id=hitDirection></div><canvas id=radar width=164 height=164></canvas><canvas id=aim width=160 height=160></canvas><div id=shellHit hidden></div><nav id=radioMenu hidden aria-label="Team radio"></nav><div id=radioLine role=log hidden></div><input id=chat hidden maxlength=160 autocomplete=off aria-label="Chat"><div id=task></div><div id=gear></div><div id=score></div><div id=objective></div><div id=message></div><div id=status></div><div id=ammoRow><i id=weaponGlyph aria-hidden=true></i><div id=ammo></div></div><div id=net></div><div id=feed></div><div id=death role=status></div><div id=recap role=status></div><div id=board aria-label="Scoreboard" hidden></div><div id=flash></div></div><dialog id=panel>
+<header><h2 id=caption></h2><button id=dismiss>Close　×</button></header>
+<p id=fullscreenHint hidden></p>
+<section id=store hidden>
+<div class=wallet><strong id=money></strong><span id=remaining></span></div>
+<div id=equipped></div>
+<div class=row><button id=auto><span>A / F1　</span>Auto-buy</button><button id=rebuy><span>R / F2　</span>Rebuy</button></div>
+<p id=hint></p><nav id=categories></nav><div id=items></div>
+<div id=receipt></div>
+<p id=shopKeys></p>
+</section>
+<section id=pauseMenu hidden>
+<p>The match continues while this menu is open.</p>
+<button id=resume>Resume match</button>
+<button data-open=armory>Loadout</button>
+<button data-open=custom>Aim &amp; display</button>
+<button data-open=keys>Controls</button>
+<button data-open=audio>Audio</button>
+<button data-open=pad>Controller</button>
+<button id=fullButton>Fullscreen</button>
+<button id=nightButton hidden>Night vision</button>
+<button id=leave>Return to lobby</button>
+</section>
+<section id=armory hidden>
+<nav id=styleTabs><button data-side="-1">Weapons</button><button data-side="0">T models</button><button data-side="1">CT models</button><button data-side="2">Gloves</button></nav>
+<div class=collection>
+<div class=showcase>
+<div id=weaponChoice>
+<div class=weaponCaption><strong id=weaponTitle aria-live=polite></strong><button id=previewSilencer type=button aria-pressed=false hidden>Show silencer</button><span id=weaponNumber></span></div>
+<div class=weaponBrowser>
+<button id=prevWeapon aria-label="Previous weapon">‹</button>
+<div id=weaponRail role=group aria-label="Weapons"></div>
+<button id=nextWeapon aria-label="Next weapon">›</button>
+</div>
+<select id=skinWeapon hidden></select>
+</div>
+<div id=gloveModel role=group aria-label="Preview model and weapon" hidden>
+<div><button id=prevGloveModel aria-label="Previous model">‹</button>
+<strong id=gloveModelName aria-live=polite></strong>
+<button id=nextGloveModel aria-label="Next model">›</button></div>
+<div><button id=prevGloveGun aria-label="Previous preview weapon">‹</button>
+<strong id=gloveGunName aria-live=polite></strong>
+<button id=nextGloveGun aria-label="Next preview weapon">›</button></div>
+</div>
+<canvas id=inspect tabindex=0 aria-label="3D preview. Drag to rotate, pinch or scroll to zoom. Shift and drag to pan. Enter flips the model."></canvas>
+<div id=viewTools role=group aria-label="Inspect model">
+<button id=flipView>Flip</button><button id=panView aria-pressed=false>Pan</button>
+<button id=zoomOut aria-label="Zoom out">−</button><button id=zoomIn aria-label="Zoom in">+</button>
+<button id=homeView>Reset</button>
+</div>
+<label id=motionChoice><input type=checkbox id=skinMotion><span id=motionLabel>Animate finishes</span></label>
+</div>
+<div class=choices>
+<h3 id=skinName></h3><p id=skinProgress role=status></p>
+<progress id=skinMeter aria-label="Weapon unlock progress"></progress>
+<details id=partOptions open>
+<summary>Customize parts</summary>
+<div id=partsEditor>
+<button type=button id=baseTab aria-controls=partSwatches><span id=baseName></span><strong id=baseValue></strong></button>
+<button type=button id=primaryTab aria-controls=partSwatches><span id=primaryName></span><strong id=primaryValue></strong></button>
+<button type=button id=trimTab aria-controls=partSwatches><span id=trimName></span><strong id=trimValue></strong></button>
+<button type=button id=barrelTab aria-controls=partSwatches><span id=barrelName></span><strong id=barrelValue></strong></button>
+<button type=button id=silencerTab aria-controls=partSwatches><span id=silencerName></span><strong id=silencerValue></strong></button>
+<button type=button id=handguardTab aria-controls=partSwatches><span id=handguardName></span><strong id=handguardValue></strong></button>
+<div id=partSwatches class=swatches role=group></div>
+<button id=matchMetal type=button>Match finish</button><button id=resetParts type=button>Reset parts</button>
+</div>
+</details>
+<div id=variants></div><button id=equipStyle>Equip</button>
+</div>
+</div>
+<p class=profileNote>Preview any finish. Earn kills with this weapon to unlock finishes and parts. Bot kills count.</p>
+</section>
+<section id=padPanel hidden>
+<p id=padStatus role=status></p>
+<div class=padPrefs>
+<label>INPUT<select id=padMode><option value=auto>Auto switch</option><option value=pad>Prefer controller</option><option value=off>Keyboard / touch</option></select></label>
+<label>LOOK SPEED<input type=range min=25 max=200 step=5 value=100 id=padSpeed></label>
+<label>STICK DEAD ZONE<input type=range min=5 max=35 value=16 id=padZone></label>
+</div>
+<div class=padPrefs>
+<label>STICKS<select id=padSticks><option value=normal>Move left · Aim right</option><option value=swap>Move right · Aim left</option></select></label>
+<label>VERTICAL AIM<select id=padY><option value=normal>Normal</option><option value=invert>Inverted</option></select></label>
+</div>
+<p class=padHelp>Up / down to navigate · Left / right to adjust · A / ✕ to select · B / ○ to close. Start / Options always opens the match menu.</p>
+<div class=padHeading><h3>Gameplay buttons</h3><button id=padReset>Reset layout</button></div>
+<p id=padFeedback role=status>Choosing an assigned button swaps the two actions. Saved on this browser.</p>
+<div id=padGuide class=padGuide></div></section>
+<section id=keypanel hidden>
+<nav id=bindTabs></nav>
+<p id=bindStatus aria-live=polite></p>
+<div id=bindRows></div>
+<footer><span>Saved on this browser</span><button id=bindReset>Reset bindings</button></footer>
+</section>
+<section id=soundpanel hidden>
+<label>Master <input id=masterVolume type=range value=100><span></span></label>
+<label>Weapons <input id=weapons type=range value=80><span></span></label>
+<label>Footsteps <input id=footsteps type=range value=80><span></span></label>
+<label>Radio <input id=radioVolume type=range value=80><span></span></label>
+<label>Effects <input id=effects type=range value=80><span></span></label>
+<label>Ambience <input id=ambience type=range value=55><span></span></label>
+<label>Music <input id=music type=range value=40><span></span></label>
+<label>Headphone HRTF <input type=checkbox id=hrtf></label>
+<p id=audioKeys></p>
+</section>
+<section id=reticle hidden>
+<button id=matchSettings data-open=pause>Match menu</button>
+<button data-open=armory>Loadout</button> <button data-open=pad>Controller</button> <button id=touchFull>Fullscreen</button>
+<button id=editKeys data-open=keys>Keyboard &amp; mouse</button>
+<div id=displayPrefs>
+<label>Render quality<select id=quality><option value=auto>Automatic</option><option value=low>Low</option><option value=medium>Medium</option><option value=high>High</option><option value=ultra>Ultra</option></select></label>
+<label>Weapon size<input id=weaponSize type=range min=100 max=132 step=1 value=118></label>
+<label>Mouse sensitivity (same as Counter-Strike)<input type=number inputmode=decimal min=0.1 max=20 step=0.01 value=5.21 id=sensitivity></label>
+<label>Vertical speed<input type=range min=25 max=200 step=5 value=100 id=verticalSpeed></label>
+<label>Scoped speed<input type=range min=25 max=200 step=5 value=100 id=scopedSpeed></label>
+<label class=touchSetting>Control opacity<input type=range min=35 max=100 value=90 id=opacityTouch></label>
+</div>
+<div class=touchSetting id=touchOptions>
+<label>Joystick radius<input id=stickRadius type=range min=30 max=80 value=42></label>
+<label><input id=autoShoot type=checkbox>Auto-shoot on enemy</label>
+<label><input id=toggleCrouch type=checkbox>Toggle crouch</label>
+<label><input id=fixedStick type=checkbox>Fixed joystick</label>
+<label><input id=leftHand type=checkbox>Left-handed</label>
+<label><input id=holdScope type=checkbox>Hold to scope</label>
+<button id=layoutEdit>Edit layout</button>
+</div>
+<div class=customgrid>
+<div><div class=sample><canvas id=preview width=160 height=160></canvas></div>
+<label class=test><input id=tryMove type=checkbox> Preview movement</label></div>
+<div id=fields></div>
+</div>
+<footer><span>Saved on this browser</span><button id=defaults>Restore defaults</button></footer>
+</section>
+</dialog>
+
+<dialog id=installGuide aria-labelledby=installTitle>
+<h2 id=installTitle>Play full screen on iPhone or iPad</h2>
+<ol>
+<li>Open this game in <b>Safari</b> on the same Wi-Fi.</li>
+<li>Tap <b>Share</b> (the square with an up arrow). You may need to open the page menu first.</li>
+<li>Scroll to <b>Add to Home Screen</b>. Turn on <b>Open as Web App</b> if shown, then tap <b>Add</b>.</li>
+<li>Launch <b>Dust II</b> from your Home Screen.</li>
+</ol>
+<form method=dialog><button>Got it</button></form>
+</dialog>
+<script type=module>
+import './display.js'
+document.getElementById('retry').onclick=()=>location.reload()
+// Check before downloading the game. Retrying cannot fix missing graphics support.
+const canvas=document.createElement('canvas')
+canvas.addEventListener('webglcontextcreationerror',e=>console.warn('3D graphics unavailable · '+e.statusMessage))
+const probe=canvas.getContext('webgl2')
+probe?.getExtension('WEBGL_lose_context')?.loseContext()
+if(!probe){
+ document.getElementById('load').textContent='This browser can’t show 3D graphics. Update it or turn on hardware acceleration in its settings, then try again. Another browser may also work.'
+ document.getElementById('retry').textContent='Try again'
+ document.getElementById('retry').hidden=false
+}else import('./game.js').catch(error=>{
+ console.error(error)
+ document.getElementById('load').textContent='Game initialization failed. '+error.message
+ document.getElementById('retry').textContent='Retry download'
+ document.getElementById('retry').hidden=false
+})
+</script>

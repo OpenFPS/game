@@ -1,0 +1,319 @@
+{
+ "build": "CS:GO 1.35.8.0 (18 May 2017), csgo-web WebAssembly build",
+ "weapons": {
+  "deagle": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 2,
+   "topSpeed": 230,
+   "cycle": 0.225
+  },
+  "elite": {
+   "tracerEvery": 0,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.12
+  },
+  "fiveseven": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.15
+  },
+  "glock": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.15
+  },
+  "hkp2000": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.17
+  },
+  "p250": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.15
+  },
+  "tec9": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.12
+  },
+  "bizon": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.08
+  },
+  "mac10": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.075
+  },
+  "mp7": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 220,
+   "cycle": 0.08
+  },
+  "mp9": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.07
+  },
+  "p90": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 230,
+   "cycle": 0.07
+  },
+  "ump45": {
+   "tracerEvery": 3,
+   "slowLarge": 0.53,
+   "slowSmall": 0.3,
+   "penetration": 1,
+   "topSpeed": 230,
+   "cycle": 0.09
+  },
+  "ak47": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 215,
+   "cycle": 0.1
+  },
+  "aug": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 220,
+   "topSpeedScoped": 150,
+   "cycle": 0.09,
+   "scopeFov": 45,
+   "scopeSeconds": 0.06
+  },
+  "famas": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 220,
+   "cycle": 0.09
+  },
+  "galilar": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 215,
+   "cycle": 0.09
+  },
+  "m4a1": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 225,
+   "cycle": 0.09
+  },
+  "sg556": {
+   "tracerEvery": 3,
+   "slowLarge": 0.44,
+   "slowSmall": 0.1,
+   "penetration": 2,
+   "topSpeed": 210,
+   "topSpeedScoped": 150,
+   "cycle": 0.09,
+   "scopeFov": 45,
+   "scopeSeconds": 0.06
+  },
+  "awp": {
+   "tracerEvery": 0,
+   "slowLarge": 0.39,
+   "slowSmall": 0.5,
+   "penetration": 2.5,
+   "topSpeed": 200,
+   "topSpeedScoped": 100,
+   "cycle": 1.455,
+   "scopeFov": 40,
+   "scopeSeconds": 0.05
+  },
+  "g3sg1": {
+   "tracerEvery": 0,
+   "slowLarge": 0.39,
+   "slowSmall": 0.5,
+   "penetration": 2.5,
+   "topSpeed": 215,
+   "topSpeedScoped": 120,
+   "cycle": 0.25,
+   "scopeFov": 40,
+   "scopeSeconds": 0.05
+  },
+  "scar20": {
+   "tracerEvery": 0,
+   "slowLarge": 0.39,
+   "slowSmall": 0.5,
+   "penetration": 2.5,
+   "topSpeed": 215,
+   "topSpeedScoped": 120,
+   "cycle": 0.25,
+   "scopeFov": 40,
+   "scopeSeconds": 0.05
+  },
+  "ssg08": {
+   "tracerEvery": 0,
+   "slowLarge": 0.39,
+   "slowSmall": 0.5,
+   "penetration": 2.5,
+   "topSpeed": 230,
+   "topSpeedScoped": 230,
+   "cycle": 1.25,
+   "scopeFov": 40,
+   "scopeSeconds": 0.05
+  },
+  "mag7": {
+   "tracerEvery": 1,
+   "slowLarge": 0.35,
+   "slowSmall": 0.1,
+   "penetration": 1,
+   "topSpeed": 225,
+   "cycle": 0.85
+  },
+  "nova": {
+   "tracerEvery": 1,
+   "slowLarge": 0.35,
+   "slowSmall": 0.1,
+   "penetration": 0,
+   "topSpeed": 220,
+   "cycle": 0.88
+  },
+  "sawedoff": {
+   "tracerEvery": 1,
+   "slowLarge": 0.35,
+   "slowSmall": 0.1,
+   "penetration": 1,
+   "topSpeed": 210,
+   "cycle": 0.85
+  },
+  "xm1014": {
+   "tracerEvery": 1,
+   "slowLarge": 0.35,
+   "slowSmall": 0.1,
+   "penetration": 1,
+   "topSpeed": 215,
+   "cycle": 0.35
+  },
+  "m249": {
+   "tracerEvery": 1,
+   "slowLarge": 0.4,
+   "slowSmall": 0.22,
+   "penetration": 2,
+   "topSpeed": 195,
+   "cycle": 0.08
+  },
+  "negev": {
+   "tracerEvery": 1,
+   "slowLarge": 0.4,
+   "slowSmall": 0.22,
+   "penetration": 2,
+   "topSpeed": 150,
+   "cycle": 0.075
+  },
+  "decoy": {
+   "penetration": 1,
+   "topSpeed": 245
+  },
+  "flashbang": {
+   "penetration": 1,
+   "topSpeed": 245
+  },
+  "hegrenade": {
+   "slowLarge": 0.3,
+   "slowSmall": 0.1,
+   "penetration": 1,
+   "topSpeed": 245
+  },
+  "incgrenade": {
+   "slowLarge": 0.7,
+   "slowSmall": 0.8,
+   "penetration": 1,
+   "topSpeed": 245
+  },
+  "molotov": {
+   "slowLarge": 1,
+   "slowSmall": 1,
+   "penetration": 1,
+   "topSpeed": 245
+  },
+  "smokegrenade": {
+   "penetration": 0,
+   "topSpeed": 245
+  },
+  "m4a1_silencer": {
+   "tracerEvery": 3,
+   "slowLarge": 0.4,
+   "slowSmall": 0.4,
+   "penetration": 2,
+   "topSpeed": 225,
+   "topSpeedScoped": 225,
+   "cycle": 0.1
+  },
+  "usp_silencer": {
+   "tracerEvery": 1,
+   "slowLarge": 0.56,
+   "slowSmall": 0.05,
+   "penetration": 1,
+   "topSpeed": 240,
+   "cycle": 0.17
+  },
+  "revolver": {
+   "tracerEvery": 1,
+   "slowLarge": 0.4,
+   "slowSmall": 0.4,
+   "penetration": 2,
+   "topSpeed": 180,
+   "topSpeedScoped": 220,
+   "cycle": 0.5
+  },
+  "taser": {
+   "tracerEvery": 1,
+   "slowLarge": 0.5,
+   "slowSmall": 0.65,
+   "penetration": 0,
+   "topSpeed": 220,
+   "cycle": 0.15
+  }
+ }
+}

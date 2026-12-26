@@ -1,0 +1,161 @@
+--- a/server.mjs
++++ b/server.mjs
+@@ -20,3 +20,4 @@
+ if(lan&&!addresses.includes(ip))throw Error('Set LAN_IP to a local private IPv4 address')
+-const code=lan?(process.env.ROOM_INVITE||''):''
++const privateFlag='.community-private'
++let code=lan?(process.env.ROOM_INVITE||(fs.existsSync(privateFlag)?randomBytes(16).toString('hex'):'')):''
+ const mask=interfaces.find(a=>a.address===ip)?.netmask.split('.')
+@@ -73,3 +74,3 @@
+ const clients=new Set()
+-function listen(address,invite){
++function listen(address){
+  const wifi=address===ip&&lan
+@@ -77,6 +78,21 @@
+  const server=http.createServer((req,res)=>{
+- if(wifi&&!invite&&!sameSubnet(req.socket.remoteAddress)){res.writeHead(403);return res.end()}
++ if(wifi&&!sameSubnet(req.socket.remoteAddress)){res.writeHead(403);return res.end()}
++ if(!wifi&&lan&&req.headers.host===host&&req.method==='POST'&&req.headers.origin==='http://'+host&&
++    ['/community/private','/community/public'].includes(req.url)){
++  if(process.env.ROOM_INVITE||seats.some(Boolean)){res.writeHead(409);return res.end()}
++  const hide=req.url==='/community/private'
++  if(hide!==!!code){
++   try{
++    if(hide)fs.writeFileSync(privateFlag,'private')
++    else if(fs.existsSync(privateFlag))fs.unlinkSync(privateFlag)
++   }catch{res.writeHead(500);return res.end()}
++   code=hide?randomBytes(16).toString('hex'):''
++   if(hide)for(const client of clients)if(client.lan)client.terminate()
++   lobby()
++  }
++  res.writeHead(204);return res.end()
++ }
+  if(!wifi&&req.headers.host===host&&req.method==='GET'&&req.url==='/community/status'){
+   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+-  return res.end(JSON.stringify({players:seats.filter(Boolean).length,capacity:seats.length||6,active:!!match,listed:!code}))
++  return res.end(JSON.stringify({players:seats.filter(Boolean).length,capacity:seats.length||10,active:!!match,listed:!code}))
+  }
+@@ -89,4 +105,4 @@
+  const sockets=new WebSocketServer({server,maxPayload:16384})
+- sockets.on('connection',(s,req)=>accept(s,req,host,invite,wifi))
+- server.listen(port,address,()=>console.log('http://'+host+'/'+(invite?'#'+invite:'')))
++ sockets.on('connection',(s,req)=>accept(s,req,host,wifi))
++ server.listen(port,address,()=>console.log('http://'+host+'/'))
+ }
+@@ -119,3 +135,3 @@
+  for(const s of clients)if(s.auth&&s.readyState===1&&!seats.includes(s))
+-  send(s,{lobby:true,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
++  send(s,{lobby:true,privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
+ }
+@@ -183,3 +199,3 @@
+  if(!seats.length){
+-  const size=[1,2,3].includes(i.size)?i.size:2
++  const size=[1,2,3,4,5].includes(i.size)?i.size:2
+   seats=Array(size*2).fill(null)
+@@ -229,5 +245,5 @@
+ }
+-function accept(s,req,host,invite,wifi){
++function accept(s,req,host,wifi){
+  if(req.headers.host!==host||req.headers.origin!=='http://'+host||clients.size>=24)return s.close()
+- if(wifi&&!invite&&!sameSubnet(req.socket.remoteAddress))return s.close()
++ if(wifi&&!sameSubnet(req.socket.remoteAddress))return s.close()
+  clients.add(s);s.lan=wifi
+@@ -248,3 +264,3 @@
+   if(!s.auth){
+-   if((invite&&obj?.code!==invite)||obj?.geo!==map.geo)return s.close(4001)
++   if((wifi&&code&&obj?.code!==code)||obj?.geo!==map.geo)return s.close(4001)
+    if(s.loading)return
+@@ -314,3 +330,3 @@
+ }
+-listen('127.0.0.1','')
+-if(lan)listen(ip,code)
++listen('127.0.0.1')
++if(lan)listen(ip)
+--- a/public/game.js
++++ b/public/game.js
+@@ -488,3 +488,3 @@
+ 
+-const avatars=makeActors(scene,tex,allyIcon)
++const avatars=makeActors(scene,tex,allyIcon,feet.length)
+ const combat=combatFX(scene,hands,avatars,tex)
+@@ -590,2 +590,12 @@
+ $('size').onchange=updateLobby
++$('visibility').onclick=async()=>{
++ const button=$('visibility')
++ button.disabled=true
++ try{
++  const res=await fetch('/community/'+(lobby.privateRoom?'public':'private'),{method:'POST'})
++  if(!res.ok)throw Error()
++  $('invite').open=true
++ }catch{$('load').textContent='Could not switch visibility. Wait for an empty room.'}
++ finally{button.disabled=!!lobby.size}
++}
+ const weapons=new Set([...Object.keys(views),...Object.keys(map.objective),...Object.keys(map.silenced).map(k=>k+'_sil')])
+@@ -789,2 +799,5 @@
+   $('mode').options[0].textContent=handheld?'Automatic':s.lan?'Auto · WebRTC first':'Auto · Local'
++  $('visibility').hidden=!s.canManage
++  $('visibility').disabled=!!s.size
++  $('visibility').textContent=s.privateRoom?'Invite only · Make public':'Public · Make invite only'
+   $('invite').hidden=!s.invite
+@@ -803,3 +816,3 @@
+  if(s.team!=null){team=s.team;id=s.id;$('load').textContent='Starting match…';return}
+- if(id==null||s.round<round||s.round===round&&s.frame<=state.frame)return
++ if(id==null||s.round<round||state&&s.round===round&&s.frame<=state.frame)return
+  if(!state){audio.join();$('lobby').style.display='none';$('hud').hidden=false}
+--- a/public/lighting.js
++++ b/public/lighting.js
+@@ -5,3 +5,3 @@
+ export const pulse=new T.Vector4(0,0,0,0)
+-export const feet=Array.from({length:6},()=>new T.Vector3(0,0,-5000))
++export const feet=Array.from({length:10},()=>new T.Vector3(0,0,-5000))
+ export const contact=feet.map(v=>v.clone())
+@@ -31,4 +31,4 @@
+ const shadows=`
+-uniform vec3 feet[6],contact[6],muzzles[6];
+-uniform vec4 heads[6],castStart[10],castEnd[10];
++uniform vec3 feet[10],contact[10],muzzles[10];
++uniform vec4 heads[10],castStart[10],castEnd[10];
+ float segment(vec2 a,vec2 b){
+@@ -42,3 +42,3 @@
+   float shadow=0.;
+-  for(int i=0;i<6;i++){
++  for(int i=0;i<10;i++){
+    vec3 r=pos-feet[i];
+--- a/public/index.html
++++ b/public/index.html
+@@ -12,2 +12,3 @@
+ *{box-sizing:border-box}body{margin:0;background:#10191f;font:600 15px Arial;color:#fff;overflow:hidden}canvas{display:block}canvas[hidden]{display:none}
++#visibility[hidden]{display:none}
+ #lobby{position:absolute;inset:0;background:linear-gradient(90deg,#0d171efa 0%,#14202ae3 28%,#111a2133 70%,transparent);padding:5vh 7vw;overflow:auto}
+@@ -87,3 +88,3 @@
+ <div class=row>
+-<label>TEAM SIZE<select id=size><option value=1>1 vs 1</option><option value=2 selected>2 vs 2</option><option value=3>3 vs 3</option></select></label>
++<label>TEAM SIZE<select id=size><option value=1>1 vs 1</option><option value=2 selected>2 vs 2</option><option value=3>3 vs 3</option><option value=4>4 vs 4</option><option value=5>5 vs 5</option></select></label>
+ <label>CONNECTION<select id=mode><option value=auto>Auto</option><option value=rtc>WebRTC only</option><option value=ws>WebSocket</option></select></label>
+@@ -97,2 +98,3 @@
+ <p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
++<button hidden id=visibility></button>
+ <details id=invite hidden><summary>Invite a player on Wi-Fi</summary><input id=roomLink readonly aria-label="Private Wi-Fi invite"></details>
+--- a/rtc-test.mjs
++++ b/rtc-test.mjs
+@@ -7,3 +7,4 @@
+ try{
+- const url=String((await once(server.stdout,'data'))[0]).trim()
++ const url='http://127.0.0.1:8898/'
++ while(!String((await once(server.stdout,'data'))[0]).includes(url)){}
+  browser=await chromium.launch({args:['--disable-background-timer-throttling']})
+@@ -21,3 +22,3 @@
+     if(s.lobby&&!requested){
+-     requested=true;link.join({team:index%2,size:3,name:'User'+index,mode})
++     requested=true;link.join({team:index%2,size:5,name:'User'+index,mode})
+     }
+@@ -34,3 +35,3 @@
+  }
+- const pages=await Promise.all(Array.from({length:6},(_,j)=>join(j)))
++ const pages=await Promise.all(Array.from({length:10},(_,j)=>join(j)))
+  const p=pages[0]
+@@ -38,3 +39,3 @@
+  const frame=await p.evaluate(()=>snap.frame)
+- console.log('Six WebRTC seats sending commands at frame',frame)
++ console.log('Ten WebRTC seats sending commands at frame',frame)
+  const seat=await pages[3].evaluate(()=>slot)

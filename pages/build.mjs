@@ -1,0 +1,37 @@
+// Publishes the games with a plain start page. The server browser lives in its own repository.
+import {existsSync,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
+import {buildGame,primary,read,readRelease} from './game.mjs'
+import {project} from './policy.js'
+import * as names from './project.js'
+const name=process.env.GITHUB_REPOSITORY||names.game
+const sha=process.env.GITHUB_SHA||'0'.repeat(40)
+const site=project(name)
+if(existsSync('CNAME')||existsSync('pages/CNAME'))throw Error('Custom domains are disabled')
+const {release,standalone}=await readRelease(name,sha)
+if(standalone&&name.toLowerCase()===names.game)throw Error('Use a fork for a standalone deployment')
+// Always create a new artifact. Never publish a checkout or an old build directory.
+mkdirSync('dist',{recursive:true})
+const out=mkdtempSync('dist/site-')
+buildGame(out,{sha,standalone:standalone?release:null})
+const escape=text=>String(text).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';')
+const card=(cover,title,detail,text,href)=>`<article>
+    <img src="./${cover}.jpg" alt="">
+    <div><h2>${escape(title)}</h2><small>${escape(detail)}</small><p>${escape(text)}</p><a class="play" href="${escape(href)}">Play ${escape(title)}</a></div>
+  </article>`
+// A published drill opens in this copy's own engine, with the settings the official browser would load.
+const drill=release&&'./quickdraw/?'+new URLSearchParams({fork:release.name.toLowerCase(),preset:JSON.stringify(release.config)})
+const cards=[
+  ...(release?[card('quickdraw',release.TITLE,release.MODE+' · '+release.MAP,release.DESCRIPTION,standalone?'./':drill)]:[]),
+  card('classic-team4','Classic Dust2','Bomb defusal · Solo with bots','Choose a team, customize your loadout and attack or defend two bomb sites.','./dust2/'),
+  card('quickdraw','Quickdraw','Target race · Solo with bots','Win ten targets with rotating weapons. Compare your accuracy and response time after each round.','./quickdraw/')]
+const page=read('pages/index.html').toString()
+  .replace('<!--games-->',()=>cards.join('\n  '))
+  .replaceAll('__REPO__',name).replaceAll('__SITE__',names.site)
+// A standalone drill owns the root, so the list of games moves aside.
+writeFileSync(out+(standalone?'/games.html':'/index.html'),page)
+writeFileSync(out+'/start.css',read('pages/start.css'))
+writeFileSync(out+'/release.json',JSON.stringify(release||{public:false}))
+writeFileSync(out+'/directory.json',JSON.stringify({name,sha,release,solo:true,standalone,primary}))
+writeFileSync('dist/current',out)
+console.log('Pages artifact:',out,site)
+if(process.env.GITHUB_OUTPUT)writeFileSync(process.env.GITHUB_OUTPUT,'path='+out+'\n',{flag:'a'})

@@ -1,0 +1,62 @@
+name: Inspect submitted assets
+# Runs the inspector from main whenever a pull request starts its checks, and reports back as a commit status.
+# workflow_run always uses this file from main, so a pull request cannot change its own inspection. The submission is
+# only ever read as data: never install its packages, run its scripts or add secrets to this workflow.
+on:
+  workflow_run:
+    workflows: [Check and publish Pages]
+    types: [requested]
+
+permissions: {}
+
+concurrency:
+  group: assets-${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  inspect:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Get the trusted inspector
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Fetch the submission as data
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git -C trusted fetch --quiet origin "$HEAD_SHA"
+          git -C trusted worktree add --quiet --detach "$GITHUB_WORKSPACE/submission" "$HEAD_SHA"
+          # Compare with the commit on main it started from, so newer work on main isn't blamed on the submission.
+          start=$(git -C trusted merge-base HEAD "$HEAD_SHA")
+          git -C trusted worktree add --quiet --detach "$GITHUB_WORKSPACE/start" "$start"
+      - name: Inspect
+        run: node trusted/pages/inspect.mjs submission --base start
+
+  # Kept apart so the job that reads the submission never holds a token that can write.
+  report:
+    needs: inspect
+    if: always() && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RESULT: ${{ needs.inspect.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = success ]; then state=success; text="No disguised files or malware signs found"; else state=failure; text="Problems found, or the check did not finish"; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$state" -f context="Submitted assets" -f description="$text" -f target_url="$RUN" --silent

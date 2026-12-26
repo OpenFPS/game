@@ -1,0 +1,8 @@
+{
+  "title": "Quickdraw",
+  "goal": 10,
+  "seconds": 90,
+  "radius": 22,
+  "distances": [435, 250, 640, 800],
+  "guns": ["ak47", "m4a1", "mp5", "scout", "xm1014", "aug"]
+}
