@@ -263,7 +263,7 @@ function receive(s,i){
  match.mode?.join(id)
  match.range?.join(match.players[id])
  startLoadout(match.players[id],s)
- s.seq=0;s.tx=0;s.action=0
+ s.seq=s.done=0;s.tx=0;s.action=0
  s.name=(typeof i.name==='string'?i.name:'').trim().replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,16)||'Player '+(id+1)
  send(s.control,{team:id%2,id,resume:s.token})
  lobby()
@@ -274,7 +274,7 @@ function resume(s,{resume:token,pack}){
  const old=holder(token)
  if(!old)return s.close(4006)
  const id=seats.indexOf(old)
- for(const key of ['token','name','serial','seq','tx','action'])s[key]=old[key]
+ for(const key of ['token','name','serial','seq','done','tx','action'])s[key]=old[key]
  s.pack=pack===true
  if(live)s.profile.data=old.profile.data
  seats[id]=s
@@ -294,13 +294,13 @@ function vacate(s){
  }
  if(session&&!clients.size&&!seats.some(Boolean)){
   clearInterval(pulse)
-  clearInterval(clock)
+  clearTimeout(clock)
   remove()
   if(!session.private&&process.connected)process.send({room,removed:true})
   return
  }
  if(id<0)return
- if(!seats.some(Boolean)){match?.physics?.reset();seats=[];match=null;clearInterval(clock)}
+ if(!seats.some(Boolean)){match?.physics?.reset();seats=[];match=null;clearTimeout(clock)}
  lobby()
 }
 function consume(s,data,motion=false){
@@ -409,24 +409,30 @@ function tick(){
  match.step(seats.map((s,j)=>consumeInput(s,match.players[j],match.round,now)))
  if(match.frame===0)for(const a of match.players)if(seats[a.id])startLoadout(a,seats[a.id])
  if(match.frame%2!==0)return
- const data=snapshot(match,names(),seats.map(Boolean),seats.map(s=>s?.seq||0))
- let packed
- for(const s of seats){
+ // Each side gets its own, without the enemies it cannot know about.
+ const human=seats.map(Boolean),acks=seats.map(s=>s?.done||0),views=[]
+ for(const [j,s] of seats.entries()){
   if(!s||s.readyState!==1)continue
   const channel=match.result||match.frame===0?s.control:s.motion
   if(channel&&(channel===s||channel.readyState==='open')&&channel.bufferedAmount<65536){
-   try{channel.send(s.pack?packed??=gzipSync(data,{level:1}):data)}catch{s.close(4100)}
+   const view=views[j%2]??={data:snapshot(match,names(),human,acks,j%2)}
+   try{channel.send(s.pack?view.packed??=gzipSync(view.data,{level:1}):view.data)}catch{s.close(4100)}
   }
  }
 }
 let clock
 function startClock(){
- let previous=performance.now(),debt=0
- clock=setInterval(()=>{
- const now=performance.now()
- debt+=Math.min(100,now-previous);previous=now
- while(debt>=1000/60){tick();debt-=1000/60}
- },8)
+ clearTimeout(clock)
+ let next=performance.now()
+ const mine=match
+ const run=()=>{
+  const now=performance.now()
+  // Skip time lost to a pause.
+  if(now-next>100)next=now
+  while(next<=now&&match===mine){tick();next+=1000/60}
+  if(match===mine)clock=setTimeout(run,Math.max(0,next-performance.now()))
+ }
+ clock=setTimeout(run)
 }
 if(!room){
  listen('127.0.0.1')
@@ -437,7 +443,7 @@ return {accept,holds:token=>!!holder(token),available:()=>!retire&&clients.size<
  if(!clients.size)done()
 },resume(){retire=null},dispose(){
  clearInterval(pulse)
- clearInterval(clock)
+ clearTimeout(clock)
  for(const s of seats)if(s?.held)clearTimeout(s.held)
  seats=[]
  for(const client of clients)client.terminate()

@@ -225,7 +225,7 @@ Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy it
 
 ### Publication and asset review
 
-The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Keep trusted mode code under review and isolate experimental hosts. Every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
+The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Keep trusted mode code under review and isolate experimental hosts. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
 
 Run `npm run check:assets` before building. CI and the Pages builder check the bundled assets against [the inventory](../pages/assets.lock.json). Binary and data files are pinned by size and SHA-256. Entries marked source allow edits to existing client code and need normal code review. Mod folders accept only the existing config, rules, view, README and engine patch filenames. Loose media, directories and symlinks fail the check.
 
