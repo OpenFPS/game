@@ -2,11 +2,11 @@ import {chromium,firefox,webkit} from 'playwright-core'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {serve,checkGames} from './verify.mjs'
-const site=await serve(readFileSync('dist/current','utf8').trim())
+const root=readFileSync('dist/current','utf8').trim(),site=await serve(root)
 const directory=JSON.parse(site.files.get('directory.json'))
 assert(!directory.release||directory.release.kind==='range-v1')
 assert(!site.files.has('site.js')&&!site.files.has('forks.js'),'The server browser belongs in its own repository')
-assert.equal(site.files.get('deployment.js').toString(),'export const live="off"\n')
+assert.equal(readFileSync(root+'/'+site.release+'deployment.js','utf8'),'export const live="off"\n')
 let b
 try{
   const browser={chromium,firefox,webkit}[process.env.PAGES_BROWSER||'chromium']
@@ -31,7 +31,7 @@ try{
   // The start page allows no scripts, so run the engine checks from a blank page on the same site.
   await p.route(site.base+'blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Checks</title>'}))
   await p.goto(site.base+'blank')
-  await checkGames({b,browser,p,base:site.base,directory,errors})
+  await checkGames({b,browser,p,base:site.base,release:site.release,directory,errors})
   assert.deepEqual(errors,[])
   console.log('Start page, project paths and worker simulations passed')
 }finally{await b?.close();site.close()}

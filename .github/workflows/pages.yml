@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# One release at a time: each build carries over the last ones from the published site.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && github.run_id || 'release' }}
+  cancel-in-progress: false
+
 jobs:
   checks:
     runs-on: ubuntu-24.04
@@ -29,6 +34,7 @@ jobs:
       - run: npx playwright-core install --with-deps chromium
       - run: npm run build
         id: site
+      - run: npm run keep
       - run: npm run test:pages
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -54,6 +60,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright-core install --with-deps ${{ matrix.browser }}
       - run: npm run build
+      - run: xvfb-run -a npm run test:update
+        env:
+          PAGES_BROWSER: ${{ matrix.browser }}
       - run: xvfb-run -a npm run test:devices
         env:
           DEVICE_BROWSER: ${{ matrix.browser }}

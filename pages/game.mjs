@@ -1,6 +1,6 @@
 // Builds the playable games into a folder. The server browser imports this from its pinned copy of the game,
 // so both sites publish the same engine. Paths are relative to this repository, not the caller's folder.
-import {copyFileSync,existsSync,lstatSync,readFileSync,writeFileSync} from 'node:fs'
+import {copyFileSync,existsSync,lstatSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {parseEnv} from 'node:util'
 import {checkAssets} from './assets.mjs'
@@ -8,6 +8,7 @@ import {pin,metadata,digest} from './policy.js'
 import {preset} from './preset.js'
 import {shop} from '../runtime/public/catalog.js'
 import {buildSolo} from './solo/build.mjs'
+import {pending} from './releases.mjs'
 export const root=fileURLToPath(new URL('../',import.meta.url))
 export const primary=Object.keys(shop).filter(id=>shop[id].slot===0&&shop[id].cap)
 export const covers=['classic-team4','classic-ak47','quickdraw']
@@ -31,12 +32,13 @@ export async function readRelease(name,sha){
   return {standalone:data.STANDALONE==='true',
     release:{multiplayer:data.MULTIPLAYER==='true',...metadata(data),...pin({name,sha,digest:hash}),public:true,kind:data.TYPE,config}}
 }
-// Modules the game pages import from the site root.
+// Modules the game pages share with the site around them. Finish every build with seal() from releases.mjs.
 export function buildShared(out,live){
   checkAssets()
-  for(const file of ['project.js','policy.js','live.js','preset.js'])writeFileSync(out+'/'+file,read('pages/'+file))
+  mkdirSync(out+'/'+pending,{recursive:true})
+  for(const file of ['project.js','policy.js','live.js','preset.js'])writeFileSync(out+'/'+pending+'/'+file,read('pages/'+file))
   for(const shot of covers)copyFileSync(root+'docs/screenshots/'+shot+'.jpg',out+'/'+shot+'.jpg')
-  writeFileSync(out+'/deployment.js','export const live='+JSON.stringify(live)+'\n')
+  writeFileSync(out+'/'+pending+'/deployment.js','export const live='+JSON.stringify(live)+'\n')
 }
 export function buildGame(out,{live='off',sha,standalone=null}={}){
   buildShared(out,live)

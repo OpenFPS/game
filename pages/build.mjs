@@ -3,6 +3,7 @@ import {existsSync,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 import {buildGame,primary,read,readRelease} from './game.mjs'
 import {project} from './policy.js'
 import * as names from './project.js'
+import {pending,seal} from './releases.mjs'
 const name=process.env.GITHUB_REPOSITORY||names.game
 const sha=process.env.GITHUB_SHA||'0'.repeat(40)
 const site=project(name)
@@ -29,9 +30,10 @@ const page=read('pages/index.html').toString()
   .replaceAll('__REPO__',name).replaceAll('__SITE__',names.site)
 // A standalone drill owns the root, so the list of games moves aside.
 writeFileSync(out+(standalone?'/games.html':'/index.html'),page)
-writeFileSync(out+'/start.css',read('pages/start.css'))
+writeFileSync(out+'/'+pending+'/start.css',read('pages/start.css'))
 writeFileSync(out+'/release.json',JSON.stringify(release||{public:false}))
 writeFileSync(out+'/directory.json',JSON.stringify({name,sha,release,solo:true,standalone,primary}))
+seal(out)
 writeFileSync('dist/current',out)
 console.log('Pages artifact:',out,site)
 if(process.env.GITHUB_OUTPUT)writeFileSync(process.env.GITHUB_OUTPUT,'path='+out+'\n',{flag:'a'})

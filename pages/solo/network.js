@@ -7,7 +7,7 @@ import {peer,mode,endpoint,takeAdmission,invite,enableHosting} from './session.j
 export function connect(geo,receive,notice){
   document.getElementById('mode').closest('label').style.display='none'
   const params=new URLSearchParams(location.search)
-  const prefix=new URL('../../',import.meta.url).pathname
+  const prefix=new URL('../../',document.baseURI).pathname
   const store=progress(prefix,mode,mode==='quickdraw'&&params.has('preset')?':'+params.get('fork'):'')
   function online(socket,credentials,friend,done){
     function onMessage(message){

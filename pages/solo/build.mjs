@@ -4,6 +4,7 @@ import {copyFileSync as copy, readFileSync,writeFileSync as write,mkdirSync,read
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {packed} from '../../runtime/public/unpack.js'
+import {pending} from '../releases.mjs'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 // Static hosts do not compress these. Pack those that shrink by a tenth or more.
 function pack(from,to){
@@ -17,14 +18,17 @@ function pack(from,to){
 // Bundle only the checked-in game client and the modules needed for simulation.
 export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}){
   const src=root+'runtime'
-  const dest=out+'/engine'
-  mkdirSync(dest+'/public',{recursive:true})
+  const dest=out+'/'+pending+'/engine',media=out+'/engine/public'
+  for(const dir of [dest+'/public',media])mkdirSync(dir,{recursive:true})
   const read=file=>readFileSync(src+'/'+file,'utf8')
   for(const file of readdirSync(src+'/public',{withFileTypes:true})){
     if(!file.isFile()||file.name!=='LICENSE'&&!/^[-\w.]+\.(bin|css|html|jpg|js|json|mp3|otf|png|ttf|wasm|wav|LICENSE)$/.test(file.name))
       throw Error('Review unexpected runtime asset '+file.name)
     if(file.name==='index.html')continue
-    ;(file.name.endsWith('.bin')?pack:copy)(src+'/public/'+file.name,dest+'/public/'+file.name)
+    // Pages look for media in one place, whatever their release.
+    const to=/\.(js|json|css|wasm)$/.test(file.name)?dest+'/public/':media+'/'
+    if(file.name.endsWith('.css'))write(to+file.name,read('public/'+file.name).replace(/url\((?!["']?(data:|#))/g,'url(../../../../engine/public/'))
+    else (file.name.endsWith('.bin')?pack:copy)(src+'/public/'+file.name,to+file.name)
   }
   for(const name of ['hitboxes.json','nav.json','wood.json'])copy(src+'/'+name,dest+'/'+name)
   copy(src+'/hitboxes.json',dest+'/public/hitboxes.json')
@@ -57,7 +61,8 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
     const folder=slug?out+'/'+slug:out
     mkdirSync(folder,{recursive:true})
     const base=(slug?'../':'./')+'engine/public/'
-    let page=entry.replace('<meta charset=utf-8>',`<meta charset=utf-8><base href="${base}"><meta name="game" content="${range?'quickdraw':'classic'}">`)
+    let page=entry.replace(/(href="|src=")([-\w]+\.(?:css|js))"/g,'$1../../'+pending+'/engine/public/$2"')
+      .replace('<meta charset=utf-8>',`<meta charset=utf-8><base href="${base}"><meta name="game" content="${range?'quickdraw':'classic'}">`)
     if(range){
       const title=escape(config.title)
       page=page.replace(/<title>.*?<\/title>/,()=>'<title>'+title+' · Target race</title>')

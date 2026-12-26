@@ -1,13 +1,14 @@
 import {unpack} from './unpack.js'
-// Share manifests across modules and reject HTTP errors before parsing.
+// Share manifests across modules and reject HTTP errors before parsing. They describe this version
+// of the game, so they are found next to its scripts. Media is found next to the page.
 const manifests=new Map()
 async function request(name){
  const response=await fetch(name)
- if(!response.ok)throw Error(name+' · HTTP '+response.status)
+ if(!response.ok)throw Error(String(name).split('/').pop()+' · HTTP '+response.status)
  return response
 }
 export function manifest(name){
- if(!manifests.has(name))manifests.set(name,request(name).then(r=>r.json()))
+ if(!manifests.has(name))manifests.set(name,request(new URL(name,import.meta.url)).then(r=>r.json()))
  return manifests.get(name)
 }
 export async function binary(name){
