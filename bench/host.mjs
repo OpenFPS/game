@@ -5,6 +5,7 @@ import {once} from 'node:events'
 import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import WebSocket from 'ws'
+import {gunzipSync} from 'node:zlib'
 import {at} from './numbers.mjs'
 const runtime=fileURLToPath(new URL('../runtime/',import.meta.url)),origin='https://bench.test'
 const {geo}=JSON.parse(readFileSync(runtime+'public/map.json'))
@@ -23,7 +24,12 @@ export default async({seconds=20,players=10}={})=>{
    const seat={s,seq:0,round:1};seats.push(seat)
    s.on('message',(data,binary)=>{
     if(counting&&binary){bytes+=data.length;updates++}
-    if(!binary){const m=JSON.parse(data);if(m.team!=null)seat.in=true;if(m.lobby&&!seat.asked){seat.asked=true;s.send('{"direct":true}')}if(m.direct)s.send(JSON.stringify({team:id%2,size:5,name:'P'+id,pack:true}))}
+    if(binary){
+     // Newer hosts number their updates, and want to hear which arrived.
+     const n=/^\{"n":(\d+)/.exec(gunzipSync(data))
+     if(n)seat.got=Number(n[1])
+    }
+    if(!binary){const m=JSON.parse(data);if(m.team!=null)seat.in=true;if(m.lobby&&!seat.asked){seat.asked=true;s.send('{"direct":true}')}if(m.direct)s.send(JSON.stringify({team:id%2,size:5,name:'P'+id,pack:true,delta:true}))}
    })
    s.send(JSON.stringify({geo}))
    for(let k=0;!seat.in;k++){if(k>200)throw Error('No seat '+id);await wait(20)}
@@ -31,7 +37,7 @@ export default async({seconds=20,players=10}={})=>{
   let k=0
   const move=setInterval(()=>{
    k++
-   for(const [id,p] of seats.entries())p.s.send(JSON.stringify({seq:++p.seq,round:1,yaw:id+k*.01,pitch:0,f:k%200<150?1:-1,r:k%50<25?1:-1,jump:k%90===0,weapon:1,fire:(k+id*7)%60<4,seenFrame:k}))
+   for(const [id,p] of seats.entries())p.s.send(JSON.stringify({seq:++p.seq,round:1,yaw:id+k*.01,pitch:0,f:k%200<150?1:-1,r:k%50<25?1:-1,jump:k%90===0,weapon:1,fire:(k+id*7)%60<4,seenFrame:k,got:p.got}))
   },1000/60)
   // Skip the buying time.
   await wait(4000);counting=true;child.send('start')

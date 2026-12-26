@@ -1,10 +1,13 @@
 import {open} from './packing.js'
+import {receiver} from './delta.js'
 // The server keeps a seat this long after its connection breaks. See server.mjs.
 const patience=20000,retries=[250,750,1500,3000]
 export function connect(geo,receive,notice,endpoint,admission){
  let address=endpoint||'ws://'+location.host
  const send=(c,o)=>c.send(JSON.stringify(o))
  let ws,pc,control,motion,timer,join,joined=false,transport='',ping
+ const updates=receiver()
+ let told=0
  let lastPong=0,jitter=0,missed=0
  let deadline,over=false
  // Set once seated. It claims the same seat again after a break.
@@ -16,6 +19,7 @@ export function connect(geo,receive,notice,endpoint,admission){
  // Close quietly. The code tells the server whether to keep the seat.
  function hush(code){
   clearTimeout(deadline);clearTimeout(timer);clearTimeout(redial)
+  updates.clear()
   const oldSocket=ws,oldPeer=pc
   ws=pc=null
   if(oldSocket&&oldSocket.readyState<2)code?oldSocket.close(code):oldSocket.close()
@@ -44,7 +48,7 @@ export function connect(geo,receive,notice,endpoint,admission){
   clearTimeout(timer);transport=kind
   watch('Team selection timed out. Retry the connection.')
   if(!seat)notice('Joining via '+kind+'…')
-  send(control,seat?{resume:seat,pack:true}:{...join,pack:true})
+  send(control,seat?{resume:seat,pack:true,delta:true}:{...join,pack:true,delta:true})
  }
  // Packed snapshots take a moment to open. Keep them in order.
  let queue=Promise.resolve()
@@ -56,6 +60,12 @@ export function connect(geo,receive,notice,endpoint,admission){
   }).catch(()=>{})
  }
  function handle(obj){
+  if(obj.n){
+   obj=updates.read(obj)
+   if(!obj)return
+   // Commands confirm it along the way. Without any, say so.
+   if(performance.now()-told>100)confirm({})
+  }
   if(obj.lobby&&!join||obj.players||obj.busy)clearTimeout(deadline)
   if(obj.pong){
    lastPong=performance.now();missed=0
@@ -79,6 +89,11 @@ export function connect(geo,receive,notice,endpoint,admission){
   }
   if(obj.players)lostAt=tries=0
   receive(obj)
+ }
+ function confirm(i){
+  if(![1,'open'].includes(motion?.readyState)||motion.bufferedAmount>=8192)return
+  if(updates.newest){i={...i,got:updates.newest};told=performance.now()}
+  send(motion,i)
  }
  async function rtc(){
   const peer=pc=new RTCPeerConnection({iceServers:[]})
@@ -149,7 +164,7 @@ export function connect(geo,receive,notice,endpoint,admission){
    rtc().catch(failed)
   },
   command(i){if(joined&&[1,"open"].includes(control.readyState))send(control,i)},
-  input(i){if(joined&&[1,'open'].includes(motion.readyState)&&motion.bufferedAmount<8192)send(motion,i)},
+  input(i){if(joined)confirm(i)},
   quality(){
    if(lostAt||joined&&performance.now()-lastPong>4500)return 'stalled'
    if(ping>=180||jitter>=65)return 'poor'

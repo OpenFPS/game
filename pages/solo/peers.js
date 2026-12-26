@@ -2,6 +2,7 @@
 // carries disposable snapshots and motion. Never save a peer's profile.
 import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
+import {receiver} from './delta.js'
 export function friends({url,key,direct,drill,handoff=false},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
   const version=drill?digest(new TextEncoder().encode(release+JSON.stringify(drill))).then(hash=>hash.slice(0,40)):Promise.resolve(release)
@@ -63,11 +64,19 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
     send({to,data,frame})
   }
   let lastPacked,lastText=''
+  const updates=receiver()
+  let told=0
   // Packed snapshots take a moment to open. Keep them in order.
   let queue=Promise.resolve()
   function deliver(data,frame){
     try{
-      const m=JSON.parse(data)
+      let m=JSON.parse(data)
+      if(frame&&m.n){
+        m=updates.read(m)
+        if(!m)return
+        // Commands confirm it along the way. Without any, say so.
+        if(performance.now()-told>100)command({},true)
+      }
       if(frame){
         if(m.award||m.profile||m.team!=null||m.lobby)return
         if(!Array.isArray(m.players)||m.players.length>10||!Number.isSafeInteger(m.frame))return
@@ -261,6 +270,7 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
     if(m.moved||m.promoted){
       for(const link of links.values())dispose(link)
       links.clear()
+      updates.clear()
       epoch=m.epoch
       last=lastReply=performance.now()
       ping=0
@@ -329,12 +339,13 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
   addEventListener('pagehide',()=>stop(),{once:true})
   function command(i,motion=false){
     if(closed)return
+    if(motion&&updates.newest){i={...i,got:updates.newest};told=performance.now()}
     const data=JSON.stringify(i)
     if(owner)toWorker({id:0,data,motion})
     else transmit(0,data,motion)
   }
   return {close:()=>stop(),join:i=>{
-      lastJoin=i
+      lastJoin=i={...i,delta:true}
       command(i)
       if(waitingForHost)notice('Waiting for the host to pick a team…')
     },input:i=>command(i,true),command,customize:change=>command({customize:change}),

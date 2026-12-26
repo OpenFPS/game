@@ -9,6 +9,7 @@ import config from './config.js'
 import {preset} from '../preset.js'
 import {shop} from './public/catalog.js'
 import {canPack,pack} from './public/packing.js'
+import {sender} from './public/delta.js'
 
 const world=await loadWorld(import.meta.url,map)
 
@@ -27,11 +28,20 @@ function lobby(){
 }
 // Guests get it packed. Packing takes a moment, so keep the order.
 let queue=Promise.resolve()
+const updates=sender()
 function broadcast(data,team){
   const to=seats.filter((s,j)=>s&&j%2===team).map(s=>s.id)
   if(to.includes(0))postMessage({frame:true,to:[0],data})
-  const guests=to.filter(id=>id!==0)
-  if(!guests.length)return
+  const wires=new Map()
+  for(const id of to){
+    if(id===0)continue
+    const c=clients.get(id),text=c.delta?updates.wire(team,data,c.got):data
+    if(!wires.has(text))wires.set(text,[])
+    wires.get(text).push(id)
+  }
+  for(const [text,guests] of wires)dispatch(text,guests)
+}
+function dispatch(data,guests){
   if(!canPack)return postMessage({frame:true,to:guests,data})
   queue=queue.then(async()=>{
     const packed=await pack(data)
@@ -47,6 +57,7 @@ function tick(){
     if(match.frame%120===0||match.result&&match.frame%15===0)checkpoint()
     if(!match.frame)for(const [id,c] of clients)if(c.slot!=null)equip(id,c)
     if(match.frame%2===0){
+      updates.next()
       const names=seats.map((s,j)=>s?.name||'Bot '+(j+1))
       // Each side gets its own, without the enemies it cannot know about.
       for(const team of [0,1])if(seats.some((s,j)=>s&&j%2===team))
@@ -90,6 +101,7 @@ function join(c,i){
   const slot=preferred>=0&&!seats[preferred]?preferred:seats.findIndex((s,j)=>!s&&(rules||j%2===i.team)&&
     (match.frame>600||saved?.seats[j]==null))
   if(slot<0)return send(c.id,{busy:true})
+  c.delta=i.delta===true
   c.name=(typeof i.name==='string'?i.name:'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,16)||'Player '+(slot+1)
   if(!rules){
     c.profile=unpackLoadout(i.loadout)
@@ -136,6 +148,7 @@ self.onmessage=({data:{id,mode,add,leave,data,motion,restore,drill,rtt}})=>{
   let i
   try{i=JSON.parse(data)}catch{return}
   if(!validCommand(i))return
+  if(i.got>(c.got||0)&&i.got<=updates.latest)c.got=i.got
   if(motion){
     if(j!=null)intent(i,c,match.round)
     return

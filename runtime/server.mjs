@@ -11,6 +11,7 @@ import os from 'node:os'
 import {WebSocketServer} from 'ws'
 const wrtc=process.env.LIVE_MODE?null:(await import('@roamhq/wrtc')).default
 import {snapshot} from './snapshot.mjs'
+import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
 
 import {pathToFileURL} from 'node:url'
@@ -144,6 +145,7 @@ function listen(address){
  server.listen(port,address,()=>console.log('http://'+host+'/'))
 }
 let seats=[],match,world
+const updates=sender()
 // Allocate one solver per classic arena. A fresh match can recover from a trap.
 let safeWorld
 function arenaPhysics(){
@@ -252,7 +254,7 @@ function receive(s,i){
   startClock()
   match.spreadSeed=randomBytes(4).readUInt32LE()
  }
- s.pack=i.pack===true;s.token=randomBytes(16).toString('hex')
+ s.pack=i.pack===true;s.delta=i.delta===true;s.token=randomBytes(16).toString('hex')
  const id=Range?seats.indexOf(null):seats.findIndex((other,j)=>!other&&j%2===i.team)
  if(id===-1)return send(s.control,{busy:true})
  // Apply the selection only after securing a seat, before the first snapshot.
@@ -270,12 +272,12 @@ function receive(s,i){
 }
 const holder=token=>typeof token==='string'?seats.find(s=>s?.token===token):undefined
 // The same player on a new connection. The old one may not have noticed the break yet.
-function resume(s,{resume:token,pack}){
+function resume(s,{resume:token,pack,delta}){
  const old=holder(token)
  if(!old)return s.close(4006)
  const id=seats.indexOf(old)
  for(const key of ['token','name','serial','seq','done','tx','action'])s[key]=old[key]
- s.pack=pack===true
+ s.pack=pack===true;s.delta=delta===true
  if(live)s.profile.data=old.profile.data
  seats[id]=s
  if(old.held){clearTimeout(old.held);old.profile.release()}else old.terminate()
@@ -308,6 +310,7 @@ function consume(s,data,motion=false){
  let obj
  try{obj=JSON.parse(data)}catch{return}
  if(!validCommand(obj))return
+ if(obj.got>(s.got||0)&&obj.got<=updates.latest)s.got=obj.got
  if(motion){
   intent(obj,s,match.round)
   return
@@ -410,13 +413,16 @@ function tick(){
  if(match.frame===0)for(const a of match.players)if(seats[a.id])startLoadout(a,seats[a.id])
  if(match.frame%2!==0)return
  // Each side gets its own, without the enemies it cannot know about.
- const human=seats.map(Boolean),acks=seats.map(s=>s?.done||0),views=[]
+ const human=seats.map(Boolean),acks=seats.map(s=>s?.done||0),views=[],packed=new Map()
+ const press=text=>{if(!packed.has(text))packed.set(text,gzipSync(text,{level:1}));return packed.get(text)}
+ updates.next()
  for(const [j,s] of seats.entries()){
   if(!s||s.readyState!==1)continue
   const channel=match.result||match.frame===0?s.control:s.motion
   if(channel&&(channel===s||channel.readyState==='open')&&channel.bufferedAmount<65536){
-   const view=views[j%2]??={data:snapshot(match,names(),human,acks,j%2)}
-   try{channel.send(s.pack?view.packed??=gzipSync(view.data,{level:1}):view.data)}catch{s.close(4100)}
+   const view=views[j%2]??=snapshot(match,names(),human,acks,j%2)
+   const text=s.delta?updates.wire(j%2,view,s.got):view
+   try{channel.send(s.pack?press(text):text)}catch{s.close(4100)}
   }
  }
 }
