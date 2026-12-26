@@ -13,6 +13,8 @@ export function friends({url,key,direct,drill,handoff=false},mode,receive,notice
   let pending=[]
   function toWorker(message){
     if(!pending)worker.postMessage(message)
+    // The engine may take seconds to download. Movement from before it is ready is of no use.
+    else if(message.motion||message.rtt!=null)return
     else if(pending.length<128)pending.push(message)
     else stop('Host startup timed out.')
   }
