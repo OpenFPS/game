@@ -922,8 +922,12 @@ function ownShot(){
  me.heard=n
  audio.shot(me);combat.shot(me,worldCode(me),n)
 }
-$('rawMouse').checked=preferences.getItem('dust.rawMouse')!=='false'
-$('rawMouse').onchange=e=>preferences.setItem('dust.rawMouse',e.target.checked)
+// Just after a release a saved copy of the page can still lack this setting.
+const rawMouse=$('rawMouse')
+if(rawMouse){
+ rawMouse.checked=preferences.getItem('dust.rawMouse')!=='false'
+ rawMouse.onchange=()=>preferences.setItem('dust.rawMouse',rawMouse.checked)
+}
 let wantsAim=false,aimRequest=null,firstMotion=false
 const surface=renderer.domElement
 function clearInput(){
@@ -956,7 +960,7 @@ function enter(){
     if(raw&&error.name==='NotSupportedError')lock(false)
    })
   }
-  lock($('rawMouse').checked)
+  lock(rawMouse?.checked!==false)
  }catch{aimRequest=null}
 }
 const either=name=>!!(key(name+'Left')||key(name+'Right'))
