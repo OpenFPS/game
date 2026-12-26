@@ -24,9 +24,16 @@ try{
     if(r.status()>=400&&!r.url().endsWith('/favicon.ico'))errors.push(r.status()+' '+r.url())
     const release=r.url().match(/\/r\/([0-9a-f]+)\//);if(release)used.add(release[1])
   })
+  // What was still going on, should the lobby never open.
+  const waiting=new Set(),notes=[]
+  p.context().on('request',r=>waiting.add(r));for(const end of ['requestfinished','requestfailed'])p.context().on(end,r=>waiting.delete(r))
+  p.on('console',m=>['error','warning'].includes(m.type())&&notes.push(m.text().slice(0,300)));p.on('worker',w=>notes.push('worker '+w.url()))
   await p.route('**/dust2/',route=>route.fulfill({contentType:'text/html',body:readFileSync(old+'/dust2/index.html')}))
   await p.goto(site.base+'dust2/')
-  await p.waitForSelector('#teamChoices button:not([disabled])',{timeout:30000})
+  await p.waitForSelector('#teamChoices button:not([disabled])',{timeout:30000}).catch(async e=>{
+    console.error({errors,notes,waiting:[...waiting].map(r=>r.url()),status:await p.evaluate(()=>[...document.querySelectorAll('[role=status]')].map(x=>x.id+': '+x.textContent))})
+    throw e
+  })
   await p.click('#teamChoices button >> nth=0')
   await p.waitForSelector('#net[data-physics=ophysics]',{state:'attached',timeout:30000})
   assert.deepEqual(errors,[]);assert.deepEqual([...used],[id])
