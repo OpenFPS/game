@@ -35,6 +35,16 @@ Set `GAME_MIX` from 0 (Counter-Strike: Source) to 1 (CS:GO) to choose [how the g
 
 For a Wi-Fi match, set LAN_IP to the host’s private IPv4 address in .env. Restart the game and share the printed LAN URL with friends on the same trusted network. The game host runs Node and cannot run on GitHub Pages alone.
 
+## Friends without a server
+
+`pages/solo/direct.js` connects two browsers with two codes that people send each other. To `peers.js` it looks like the socket of the room service, so host, commands and updates are the same as in every friends room. A code holds the parts of a WebRTC session description that differ: names, key fingerprint and addresses.
+
+- Browsers ask a public STUN server, Cloudflare's or Google's, for their own address. Without either it still works on one local network.
+- Routers forget a connection after about 30 seconds, and browsers stop trying after 15. The guest keeps knocking until the host has pasted the code. Tested between two simulated home routers with 80 seconds in between, for Chromium and Firefox on either side.
+- There is no relay. Two routers that use another port for every destination cannot connect.
+
+`npm run test:direct` plays it in real browsers on a built site, and fails if a page asks any server for anything.
+
 ## Classic runtime
 
 The launcher defaults to [runtime/](../runtime/), including the room and mod adapters. Use `CLASSIC_DIR` in the private .env to select an alternate compatible install for Node matches. The Pages build always uses the checkout. The older patch files are kept for external installs.

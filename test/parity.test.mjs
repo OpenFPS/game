@@ -26,6 +26,7 @@ for(const mix of ['','0','1'])test('public match over WebRTC, mix '+(mix||'as us
 test('LAN over WebSocket',{skip},()=>same('lan-ws',2,''))
 test('friends room, direct',{skip},()=>same('friends',2,''))
 test('friends room, relayed',{skip},()=>same('relay',2,''))
+test('friends room without a server',{skip},()=>same('codes',2,''))
 test('friends room, the host alone',{skip},()=>same('friends',1,''))
 test('Source, CS:GO and the mix between them are three different games',async()=>{
  const last=await Promise.all(['','0','1'].map(async GAME_MIX=>(await play('direct',2,{GAME_MIX})).hashes.at(-1)))
