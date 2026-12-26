@@ -24,9 +24,11 @@
     "test:pages": "node pages/check.mjs",
     "test:touch": "node verify-touch.mjs",
     "test:update": "node verify-update.mjs",
+    "test:mod": "node verify-mod.mjs",
     "test:direct": "node verify-direct.mjs",
     "test:devices": "node verify-devices.mjs",
-    "test:rtc": "cd runtime && node rtc-test.mjs"
+    "test:rtc": "cd runtime && node rtc-test.mjs",
+    "mod:check": "node sdk/check.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.58.2",

@@ -3,7 +3,7 @@
 import {until,breathe,freezeClock,watch,trace,tick,reached,receive} from './world.mjs'
 import {register} from 'node:module'
 import {pathToFileURL} from 'node:url'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
@@ -15,6 +15,9 @@ const root=new URL(process.env.PARITY_ROOT??'../../',import.meta.url)
 // Turn player 0 a hair at this tick, to show that the comparison notices.
 const slip=Number(process.env.PARITY_SLIP??-1)
 register(new URL('resolve.mjs',import.meta.url))
+// Browser workers fetch their files. Node only does that over HTTP.
+const web=globalThis.fetch
+globalThis.fetch=async(url,...more)=>new URL(url).protocol==='file:'?new Response(readFileSync(new URL(url))):web(url,...more)
 process.chdir(new URL('runtime/',root).pathname)
 const {Match,map}=await import(new URL('runtime/match.mjs',root))
 watch(Match,!!file,players>0)

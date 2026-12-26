@@ -3,6 +3,7 @@
 import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
+import {modFault} from './mod-info.js'
 export function friends({url,key,direct,drill,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
   const version=drill?digest(new TextEncoder().encode(release+JSON.stringify(drill))).then(hash=>hash.slice(0,40)):Promise.resolve(release)
@@ -208,7 +209,7 @@ export function friends({url,key,direct,drill,handoff=false,room},mode,receive,n
   function startWorker(){
     pending=[]
     worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode),import.meta.url),{type:'module'})
-    worker.onerror=()=>stop('Host simulation stopped. Start a new room.')
+    worker.onerror=e=>stop(modFault(e.message)?'This site\'s mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
     worker.onmessage=({data:{to,data,frame,ready,saved}})=>{
       if(saved)return send({saved})
       if(ready){

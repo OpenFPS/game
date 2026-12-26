@@ -6294,5 +6294,12 @@
   "docs/screenshots/quickdraw.jpg": {
     "size": 340259,
     "sha256": "00ea1b9a76c2da8a1543a6c906f2a4bd1b1bfa5bf33b34ce976f5bbea3d86608"
+  },
+  "runtime/public/quickjs.js": "source",
+  "runtime/public/hud.js": "source",
+  "runtime/public/mod-info.js": "source",
+  "runtime/public/quickjs.wasm": {
+    "size": 541625,
+    "sha256": "69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a"
   }
 }

@@ -97,8 +97,9 @@ test('floods and nonsense close one connection, not the match',{timeout:40000},a
 test('a broken mod ends its match with a reason, and the host plays on',{timeout:30000},async t=>{
  const dir=mkdtempSync(join(tmpdir(),'mod-'));t.after(()=>rmSync(dir,{recursive:true}))
  const file=join(dir,'mode.mjs')
- writeFileSync(file,`export const createMode=api=>({version:1,
-  tick(){if(api.match.frame===40)api.match.players[0].p[0]=NaN},
+ writeFileSync(file,`export const info={name:'Broken',version:'1.0.0',uses:['chat']}
+export const createMode=api=>({
+  tick(){if(api.match.frame===40)for(;;);},
   leave(){throw Error('leaving')},
   say(player,text){if(text==='break')throw Error('chat trouble')}})`)
  const h=await host(t,{GAME_MODE:pathToFileURL(file).pathname})
@@ -106,11 +107,11 @@ test('a broken mod ends its match with a reason, and the host plays on',{timeout
   const s=await h.play()
   assert.equal(await s.over,4007)
  }
- assert.match(h.log,/Mode hook leave|valid position/)
+ assert.match(h.log,/Mode hook tick\(\) failed: The mod used more time/)
  const s=await h.play()
  s.send(JSON.stringify({round:1,chat:'break'}))
  assert.equal(await s.over,1011)
- assert.match(h.log,/Mode hook say\(\) failed: chat trouble/)
+ assert.match(h.log,/Mode hook say\(\) failed: chat trouble/);assert.match(h.log,/Mod Broken 1.0.0 may read chat/)
  await h.play()
  assert.equal(h.child.exitCode,null)
 })

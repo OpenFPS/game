@@ -1,4 +1,5 @@
 import {loadWorld} from './world.js'
+import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
 import {snapshot} from './snapshot.js'
 import {intent,consumeInput} from './input.js'
@@ -8,7 +9,8 @@ import config from './config.js'
 import {preset} from '../preset.js'
 import {shop} from './public/catalog.js'
 
-const world=await loadWorld(import.meta.url,map)
+const quick=new URL(import.meta.url).searchParams.get('mode')==='quickdraw'
+const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod()])
 
 let Range,range,profile,match,id,names,human,acks,next
 const seat={seq:0}
@@ -35,7 +37,7 @@ function tick(){
 function join(i){
   const size=range?5:[1,2,3,4,5].includes(i.size)?i.size:2
   id=range?0:Number(i.team===1)
-  match=new Match(size,range?90:180,range?null:world,range?new Range():null)
+  match=new Match(size,range?90:180,range?null:world,range?new Range():null,mod?.createMode)
   match.spreadSeed=crypto.getRandomValues(new Uint32Array(1))[0]
   match.onKill=(player,code)=>{
     if(player===id&&!range)postMessage({profile,award:grant(profile,code)})
@@ -62,7 +64,7 @@ self.onmessage=({data:i})=>{
       lobby=rules.lobby
     }
     profile=restore(i.profile)
-    postMessage({lobby:true,solo:true,range:range?{...lobby,solo:true}:undefined,profile,size:0,roster:[]})
+    postMessage({lobby:true,solo:true,range:range?{...lobby,solo:true}:undefined,profile,mod:told(mod),size:0,roster:[]})
     return
   }
   if(i.change){

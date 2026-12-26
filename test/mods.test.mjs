@@ -9,9 +9,10 @@ import {snapshot} from '../runtime/snapshot.mjs'
 import {intent,consumeInput} from '../runtime/input.mjs'
 import {historical} from '../runtime/rewind.mjs'
 import {box,ramp,buildCollision} from '../runtime/collision.mjs'
-import {createMode as gravityGun} from '../sdk/gravity-gun.mjs'
+import {sandbox} from '../runtime/sandbox.mjs'
 import {advance,movementRules} from '../runtime/public/movement.js'
 
+const example=name=>sandbox(readFileSync(new URL('../sdk/'+name+'.mjs',import.meta.url),'utf8'),{wasm:readFileSync(new URL('../runtime/public/quickjs.wasm',import.meta.url))})
 function world(solids){
  const {exports:w}=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('../runtime/public/motion.wasm',import.meta.url))))
  const data=buildCollision({solids,props:[]})
@@ -155,8 +156,9 @@ test('a mode can ask what a player points at',()=>{
  a.pitch=Math.atan2(barrel.at[2]-a.p[2]-64,60);a.yaw=0;assert.equal(api.look(0).prop,barrel.id)
  b.hp=0;assert.equal(api.look(1),null)
 })
-test('the gravity gun example carries and throws a barrel',()=>{
- let api;const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return gravityGun(a)}),[a]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
+test('the gravity gun example carries and throws a barrel',async()=>{
+ const mod=await example('gravity-gun')
+ let api;const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return mod.createMode(a)}),[a]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
  const run=(n,more)=>{for(let k=0;k<n;k++)m.step([{...idle,...more},idle])}
  run(5)
  const barrel=api.props.list().find(p=>p.name.includes('barrel')),at=()=>api.props.list().find(p=>p.id===barrel.id),shots=a.shots
@@ -177,9 +179,9 @@ test('a bot behind a teammate steps out the other way when a wall is beside it',
  const p=m.players[3].p;assert.ok(Math.hypot(p[0]-1248,p[1]-2430)>25,'still stands at '+[...p.slice(0,2)])
 })
 test('things break, explosions chain, hidden props come back, and chat commands reach the mode',async()=>{
- const {createMode}=await import('../sdk/breakables.mjs')
+ const mod=await example('breakables')
  let api
- const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return createMode(a)})
+ const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return mod.createMode(a)})
  m.step([null,null])
  const barrels=api.props.list().filter(p=>p.name.includes('barrel')),[a,b]=barrels,me=m.players[0]
  me.p.set?.([0,0,0]);api.place(0,{at:[a.at[0]-300,a.at[1],a.at[2]+300]})

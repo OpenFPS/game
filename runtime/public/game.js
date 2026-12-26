@@ -577,7 +577,8 @@ for(const [team,field] of modelFields.entries()){
   displayModel(team,chosen[team])
  }
 }
-import {mount} from './mod.js'
+import {hudLayer} from './hud.js'
+import {modLine,reportLink} from './mod-info.js'
 let drawMod,rangeView,loadingRange=false
 function updateLobby(){
  if(!lobby)return
@@ -816,7 +817,9 @@ function receive(s){
  }
  if(s.lobby){
   lobby=s
-  if(!s.range&&drawMod===undefined)drawMod=mount({scene,camera,THREE:T,hud:$('hud'),renderer})??null
+  const about=s.range||!s.mod?'':modLine(s.mod),report=about&&reportLink(s.mod),[words,link]=$('modLine').children
+  words.textContent=about;$('modLine').hidden=!about
+  link.hidden=!report;if(report)link.href=report
   $('mode').options[0].textContent=handheld?'Automatic':s.lan?'Auto · WebRTC first':'Auto · Local'
   $('visibility').hidden=!s.canManage
   $('visibility').disabled=!!s.size
@@ -1561,7 +1564,10 @@ function frame(now){
   $('board').hidden=!!s.range||!key('Tab')
   if(!s.range&&key('Tab'))scoreboard($('board'),s,id)
   if(!offline)label($('message'),s.result||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
-  drawMod?.(s,id)
+  if(s.hud||drawMod)(drawMod??=hudLayer($('hud'),at=>{
+   const p=new T.Vector3(...at).project(camera)
+   return p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1?[50+50*p.x,50-50*p.y]:null
+  }))(s.hud,team)
   if(s.range)rangeView?.draw(s,id,key('Tab'))
   else if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
