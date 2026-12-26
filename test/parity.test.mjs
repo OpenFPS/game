@@ -22,6 +22,7 @@ test('a command that is off by a millionth is noticed',async()=>{
 test('solo practice',()=>same('solo',1,''))
 for(const mix of ['','0','1'])test('public match, mix '+(mix||'as usual'),{skip},()=>same('public',2,mix))
 for(const mix of ['','0','1'])test('LAN over WebRTC, mix '+(mix||'as usual'),{skip},()=>same('lan',2,mix))
+for(const mix of ['','0','1'])test('public match over WebRTC, mix '+(mix||'as usual'),{skip},()=>same('public-rtc',2,mix))
 test('LAN over WebSocket',{skip},()=>same('lan-ws',2,''))
 test('friends room, direct',{skip},()=>same('friends',2,''))
 test('friends room, relayed',{skip},()=>same('relay',2,''))

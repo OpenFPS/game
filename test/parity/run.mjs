@@ -58,6 +58,7 @@ const paths={
   return {post:(id,messages)=>messages.forEach(post)}
  },
  public:()=>node('ws',true),
+ 'public-rtc':()=>node('rtc',true),
  lan:()=>node('rtc'),
  'lan-ws':()=>node('ws'),
  friends:()=>friends(true),
@@ -92,6 +93,7 @@ async function node(kind,live){
  console.log=(...a)=>{up||=String(a[0]).startsWith('http://')}
  await import(new URL('runtime/server.mjs',root))
  await until(()=>up,'the server');console.log=log
+ if(live&&kind==='rtc'){process.emit('message',{ice:{iceServers:[]}});await breathe()}
  const {connect}=await import(new URL('runtime/public/network.js',root))
  const links=Array.from({length:players},(_,id)=>{
   const c={}
@@ -101,10 +103,12 @@ async function node(kind,live){
  await until(()=>links.every(c=>c.lobby),'the lobby')
  freezeClock()
  for(const [id,c] of links.entries()){c.link.join({...hello(id),mode:kind});await until(()=>c.seat===id,'seat '+id)}
+ const usual=()=>links.every(c=>c.link.info().startsWith(kind==='rtc'?'WebRTC':'WebSocket'))
+ await until(usual,'the intended connection')
  return {post(id,messages){
   const c=links[id];if(c.over)throw Error(c.over)
   for(const m of messages)m.seq==null?c.link.command(m):c.link.input(m)
- },check:()=>links.every(c=>c.link.info().startsWith(kind==='rtc'?'WebRTC':'WebSocket'))}
+ },check:usual}
 }
 async function friends(direct){
  await wires()
