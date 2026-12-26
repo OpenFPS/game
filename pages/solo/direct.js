@@ -41,9 +41,11 @@ async function gathered(pc){
 const channels={control:{},motion:{ordered:false,maxRetransmits:0}}
 // Commands and lobby on the one channel, movement and match updates on the other.
 function carry(link,{data,frame}){
-  if(!frame)return link.control.readyState==='open'&&link.control.send(JSON.stringify({data}))
-  if(link.motion.readyState!=='open'||link.motion.bufferedAmount>65536)return
-  link.motion.send(data.startsWith('z:')?fromText(data):data)
+  if(!frame)return pass(link.control,JSON.stringify({data}))
+  if(link.motion.bufferedAmount<=65536)pass(link.motion,data.startsWith('z:')?fromText(data):data)
+}
+function pass(channel,data){
+  if(channel.readyState==='open')channel.send(data)
 }
 function listen(link,heard,ended){
   link.control.onmessage=({data})=>{
@@ -62,7 +64,7 @@ export function host(){
     const m=JSON.parse(text)
     if(m.key==='new'&&!mode){({mode,build}=m);return room.say({created:'direct'})}
     if(m.end){
-      for(const g of guests.values())g.control.send('{"over":4016}')
+      for(const g of guests.values())pass(g.control,'{"over":4016}')
       return room.shut(4016)
     }
     const g=guests.get(m.to)
@@ -70,11 +72,11 @@ export function host(){
   }
   room.close=()=>{room.readyState=3;for(const g of [...guests.values(),...asked.values()])g.pc.close()}
   function admit(g,m){
-    if(m.mode!==mode||m.build!==build){g.control.send('{"over":4013}');return g.fail('Your game versions differ. Both refresh the page and use a new link.')}
-    if(guests.size>=mostGuests){g.control.send('{"over":4012}');return g.fail('The room is full.')}
+    if(m.mode!==mode||m.build!==build){pass(g.control,'{"over":4013}');return g.fail('Your game versions differ. Both refresh the page and use a new link.')}
+    if(guests.size>=mostGuests){pass(g.control,'{"over":4012}');return g.fail('The room is full.')}
     const id=g.id=next++
     guests.set(id,g)
-    g.control.send('{"ok":true}')
+    pass(g.control,'{"ok":true}')
     room.say({joined:id})
     g.ready()
   }
@@ -145,7 +147,7 @@ export async function join(link){
   },8000)
   room.send=text=>{
     const m=JSON.parse(text)
-    if(m.key)g.control.send(JSON.stringify({mode:m.mode,build:m.build}))
+    if(m.key)pass(g.control,JSON.stringify({mode:m.mode,build:m.build}))
     else if(typeof m.data==='string')carry(g,m)
   }
   room.close=()=>{room.readyState=3;clearInterval(knock);pc.close()}

@@ -52,9 +52,13 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
   const html=read('public/index.html')
   const script=html.match(/<script type=module>([\s\S]*?)<\/script>/)
   if(!script)throw Error('Missing game entry module')
-  write(dest+'/public/start.js',script[1])
+  // session.js waits for the player's answer. Only this one place loads it first: when two do, Safari
+  // makes just one of them wait, and the game connects behind the open dialog.
+  const start=script[1].replace("import('./game.js')","import('./session.js').then(()=>import('./game.js'))")
+  if(start===script[1])throw Error('Review the game entry module')
+  write(dest+'/public/start.js',start)
   const entry=html.replace('<meta charset=utf-8>',`<meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`)
-    .replace(script[0],'<script type=module src="session.js"></script><script type=module src="start.js"></script>')
+    .replace(script[0],'<link rel=modulepreload href="game.js"><script type=module src="start.js"></script>')
   const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   for(const slug of ['dust2','quickdraw',...(standalone?['']:[])]){
     const range=slug!=='dust2'
