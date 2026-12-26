@@ -30,6 +30,14 @@ try{
   }
   // The start page allows no scripts, so run the engine checks from a blank page on the same site.
   await p.route(site.base+'blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Checks</title>'}))
+  // Nothing may go ahead behind a dialog that asks the player first. Safari did.
+  const guest=await b.newPage(),sockets=[]
+  guest.on('websocket',s=>sockets.push(s.url()))
+  await guest.goto(site.base+'dust2/?direct=1#code')
+  await guest.waitForSelector('#admission[open] #answerDirect',{timeout:30000})
+  await guest.waitForTimeout(5000)
+  assert.equal(await guest.textContent('#load'),'Loading map…');assert.deepEqual(sockets,[])
+  await guest.close()
   await p.goto(site.base+'blank')
   await checkGames({b,browser,p,base:site.base,release:site.release,directory,errors})
   assert.deepEqual(errors,[])

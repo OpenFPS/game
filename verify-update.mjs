@@ -17,7 +17,9 @@ try{
   assert.deepEqual(await keep(out,async path=>existsSync(old+'/'+path)?readFileSync(old+'/'+path):null),[id])
   site=await serve(out)
   const name=process.env.PAGES_BROWSER||'chromium'
-  b=await playwright[name].launch(name==='chromium'?{args:['--enable-gpu','--use-angle='+(process.platform==='darwin'?'metal':process.env.ANGLE||'swiftshader')]}:{})
+  b=await playwright[name].launch(name==='chromium'?{args:['--enable-gpu','--use-angle='+(process.platform==='darwin'?'metal':process.env.ANGLE||'swiftshader')]}:
+    // Firefox sometimes refuses to draw at all on a computer without a graphics card, as GitHub's are.
+    name==='firefox'?{firefoxUserPrefs:{'webgl.force-enabled':true}}:{})
   const p=await b.newPage(),errors=[],used=new Set()
   p.on('pageerror',e=>errors.push(e.message))
   p.context().on('response',r=>{

@@ -64,7 +64,8 @@ jobs:
         env:
           PAGES_BROWSER: ${{ matrix.browser }}
       - run: xvfb-run -a npm run test:direct
-        if: matrix.browser == 'chromium'
+        env:
+          PAGES_BROWSER: ${{ matrix.browser }}
       - run: xvfb-run -a npm run test:devices
         env:
           DEVICE_BROWSER: ${{ matrix.browser }}
