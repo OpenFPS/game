@@ -75,6 +75,8 @@ test('disguised submissions are refused',async t=>{
   expect('file nothing uses',pub+stray,/no manifest uses/)
   put(pub+'motion.wasm',Buffer.concat([read('motion.wasm'),Buffer.from([0,2,1,97])]))
   expect('changed compiled code',pub+'motion.wasm',/compiled code/)
+  put(pub+'quickjs.wasm',Buffer.from([0,97,115,109,1,0,0,0]))
+  expect('other contents under an approved name',pub+'quickjs.wasm',/compiled code/)
   put(pub+'setup.exe',program());expect('installer',pub+'setup.exe',/not allowed/)
   put(pub+'logo.svg','<svg/>');expect('vector image',pub+'logo.svg',/not allowed/)
   put(pub+'spatial.json','{"__proto__":{"a":1}}');expect('reserved name',pub+'spatial.json',/reserved name/)
