@@ -63,10 +63,10 @@ test('commands are played once each and in order, and a backlog is caught up',()
  send(1500,1e6);assert.equal(consumeInput(s,me,2,1e6).f,0,'nothing carries over into the next round')
 })
 test('your own shots are known at once, and exactly as many as the server fires',()=>{
- for(const mix of [0,.5,1])for(const gun of Object.values(shop).filter(g=>g.cap&&g.slot<2)){
+ for(const [mix,burst,old] of [[0],[.5],[1],[.5,true],[.5,false,true]])for(const gun of Object.values(shop).filter(g=>g.cap&&g.slot<2&&(!burst||['famas','glock18'].includes(g.id)))){
   const m=new Match(1,0,null,null,()=>({version:1,mix})),[a,b]=m.players,seen=trigger(),pending=[]
-  a.loadout[gun.slot]=gun.id;a.weapon=gun.slot;a.ammo=gun.cap;a.reserve=0;a.delay=20
-  let heard=0,before=0
+  a.loadout[gun.slot]=gun.id;a.weapon=gun.slot;a.ammo=gun.cap;a.reserve=0;a.delay=20;if(burst)a.modes[gun.id]=true
+  let heard=0,before=0,last=0
   for(let k=0;k<420;k++){
    a.hp=b.hp=100;m.time=9999
    // Sprays, taps faster than the gun, and pauses.
@@ -78,13 +78,17 @@ test('your own shots are known at once, and exactly as many as the server fires'
    m.step([pending[k-8],still()])
    if(m.frame%2)continue
    const sent=JSON.parse(snapshot(m,[],[],[],0)).players[0]
-   seen.sync({...sent,mix:mixture(mix)},true)
+   // As in game.js: news from the server plays what was not known yet.
+   if(sent.shots>last&&sent.shots>seen.heard)heard+=sent.shots-Math.max(last,seen.heard)
+   last=sent.shots;seen.sync({...sent,wait:old?undefined:sent.wait,mix:mixture(mix)},true);seen.told()
    for(const j of pending.slice(k-7,k+1))seen.step(j)
    seen.settle();if(seen.next())heard++
   }
   before=a.shots
   for(let k=420;k<428;k++)m.step([pending[k-8],still()])
-  assert.ok(Math.abs(heard-a.shots)<=1&&before>0,`${gun.id} at ${mix}: heard ${heard}, fired ${a.shots}`)
+  // An old server only tells of shots once it has fired them.
+  if(old)assert.equal(heard,last,gun.id+' with an old server')
+  else assert.ok(Math.abs(heard-a.shots)<=1&&before>0,`${gun.id} at ${mix}${burst?' burst':''}: heard ${heard}, fired ${a.shots}`)
  }
 })
 test('a side is told of every enemy it could see, in good time, and of no others',()=>{

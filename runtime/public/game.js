@@ -886,7 +886,7 @@ function receive(s){
  shots.sync(me,able)
  if(!state||me.shots<old.shots)shots.reset()
  me.heard=Math.max(me.shots,shots.heard)
- audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);impacts(s,record=>combat.impact(record,id,s.players))
+ audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);shots.told();impacts(s,record=>combat.impact(record,id,s.players))
  if(me.acquired?.frame>prev.frame){
   if(me.acquired.draw)equip(me.acquired.slot)
   notice='Picked up '+shop[me.acquired.code].name

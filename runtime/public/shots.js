@@ -28,6 +28,8 @@ export function trigger(){
  return {sync,step,
   // A guess that did not come true must not swallow the next shot.
   settle(){heard=Math.min(heard,shots)},
+  // Shots the server reported first, like bursts, have been played with its news.
+  told(){heard=Math.max(heard,me.shots)},
   reset(){heard=me?.shots??0},
   // The number of a shot nobody has heard yet, once.
   next(){if(shots<=heard)return 0;heard=shots;return shots},
