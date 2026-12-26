@@ -83,7 +83,11 @@ export function combatFX(scene,hands,actors,tex){
    p.size=spark?.66:victim==null?.9:1.5
   }
  }
- function receive(s,prev,worldCode){
+ function shot(a,code,index){
+  actors[a.id].shot=code==='knife'||code==='tmp'||a.suppressed?.[code]||code.endsWith('_sil')?null:{at:performance.now(),code,index}
+ }
+ // Your own shots up to `heard` have been shown already.
+ function receive(s,prev,worldCode,self,heard=0){
   const now=performance.now()
   if(!prev){
    until=0
@@ -102,9 +106,7 @@ export function combatFX(scene,hands,actors,tex){
    }
    if(!a.hp&&old.hp)actor.fellAt=now
    const code=worldCode(a)
-   if(a.shots>old.shots&&(library.weapons[code]||code==="knife")){
-    actor.shot=code==='knife'||code==='tmp'||a.suppressed?.[code]||code.endsWith('_sil')?null:{at:now,code,index:a.shots}
-   }
+   if(a.shots>old.shots&&(library.weapons[code]||code==="knife")&&!(a.id===self&&a.shots<=heard))shot(a,code,a.shots)
   }
  }
  function show(sprite,actor,code,now,size){
@@ -163,5 +165,5 @@ export function combatFX(scene,hands,actors,tex){
    p.mesh.scale.set(size,size,size*2)
   }
  }
- return {receive,impact,world,render}
+ return {receive,impact,world,render,shot}
 }

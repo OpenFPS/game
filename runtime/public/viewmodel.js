@@ -95,7 +95,7 @@ export function createHands(scene,tex,cue){
   const model=cache.get(code)
   if(active!==model){
    if(active)active.group.visible=false
-   active=model;model?.reset();progress=-1;drawAt=now;shotAt=-10000;shots=a.shots
+   active=model;model?.reset();progress=-1;drawAt=now;shotAt=-10000;shots=a.heard??a.shots
   }
   if(!model)return
   const {group,clips}=model
@@ -110,8 +110,9 @@ export function createHands(scene,tex,cue){
   }
   group.visible=visible
   if(!a.reload)progress=-1
-  if(!visible){shots=a.shots;shotAt=-10000;return}
-  if(a.shots!==shots){shotAt=now;shots=a.shots}
+  const fired=a.heard??a.shots
+  if(!visible){shots=fired;shotAt=-10000;return}
+  if(fired!==shots){if(fired>shots)shotAt=now;shots=fired}
   const fire=code==='knife'&&a.stab?'stab':clips.alternate&&shots%2===0?'alternate':'fire'
   const duration=code==='knife'?knifeTime(a.stab):clips[fire]?clipTime(clips[fire]):0
   let lower=0

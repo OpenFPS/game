@@ -27,8 +27,8 @@ function lobby(){
 }
 // Guests get it packed. Packing takes a moment, so keep the order.
 let queue=Promise.resolve()
-function broadcast(data){
-  const to=seats.filter(Boolean).map(s=>s.id)
+function broadcast(data,team){
+  const to=seats.filter((s,j)=>s&&j%2===team).map(s=>s.id)
   if(to.includes(0))postMessage({frame:true,to:[0],data})
   const guests=to.filter(id=>id!==0)
   if(!guests.length)return
@@ -48,7 +48,9 @@ function tick(){
     if(!match.frame)for(const [id,c] of clients)if(c.slot!=null)equip(id,c)
     if(match.frame%2===0){
       const names=seats.map((s,j)=>s?.name||'Bot '+(j+1))
-      broadcast(snapshot(match,names,seats.map(Boolean),seats.map(s=>s?.seq||0)))
+      // Each side gets its own, without the enemies it cannot know about.
+      for(const team of [0,1])if(seats.some((s,j)=>s&&j%2===team))
+        broadcast(snapshot(match,names,seats.map(Boolean),seats.map(s=>s?.done||0),team),team)
     }
   }
   setTimeout(tick,Math.max(0,next-performance.now()))
@@ -114,7 +116,7 @@ self.onmessage=({data:{id,mode,add,leave,data,motion,restore,drill,rtt}})=>{
     rules=createRules(drill?preset(drill,primary):config)
     rules.validate(shop)
   }
-  if(add){clients.set(id,{id,profile:blank(),serial:0,seq:0,tx:0,action:0});return lobby()}
+  if(add){clients.set(id,{id,profile:blank(),serial:0,seq:0,done:0,tx:0,action:0});return lobby()}
   const c=clients.get(id)
   if(!c)return
   // How far back this guest's shots may look.

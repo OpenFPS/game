@@ -169,7 +169,18 @@ export function mixer(map,sim,surface=()=>'concrete'){
    wind.gain.setTargetAtTime(.28-.24*roof,ctx.currentTime,.35)
   }
  }
- function snapshot(s,prev,id,listenerId=id){
+ const report=(a,code)=>{
+  const quiet=a.suppressed?.[code]||code==='tmp'
+  return [map.events[code]?.[quiet?'quiet':'loud']||map.arsenal[code]?.sound||assets[code]||map.sounds[a.weapon?2:0],quiet]
+ }
+ // Your own gun, the moment it fires.
+ function shot(a){
+  if(!ctx)return
+  const [url,quiet]=report(a,a.loadout[a.weapon])
+  play(url,quiet?.22:.38,null,quiet?190:410,'weapons')
+ }
+ // Own shots up to `heard` have been played already.
+ function snapshot(s,prev,id,listenerId=id,heard=0){
   if(!ctx)return
   const me=s.players[id],now=performance.now()
   if(s===prev){clocks.clear();clatter.clear();strides.clear();nextBeep=0;play('stinger',.27,null,0,'music')}
@@ -209,11 +220,14 @@ export function mixer(map,sim,surface=()=>'concrete'){
   for(const g of s.effects)if(g.start>prev.frame)play(g.kind,.52,g.p,g.kind==='he'?550:250)
   if(me.blind>prev.players[id].blind)play('ring',.1)
   for(const a of s.players){
-   const b=prev.players[a.id],code=a.loadout[a.weapon],bank=map.soundbank?.[alias[code]||code]
+   let b=prev.players[a.id]
+   // Coming into view makes no sound by itself.
+   if(b.hidden&&a.hp)b={...a,shots:b.shots,hp:a.hp+(a.hurtFrame>prev.frame?1:0)}
+   const code=a.loadout[a.weapon],bank=map.soundbank?.[alias[code]||code]
    const p=a.id===listenerId?null:[a.p[0],a.p[1],a.p[2]+a.p[7]-10],feet=p?a.p:null
    const cue=(url,v=.22,channel='weapons')=>play(url,v,p,135,channel)
-   const events=map.events[code],quiet=a.suppressed?.[code]||code==='tmp'
-   const shot=events?.[quiet?'quiet':'loud']||map.arsenal[code]?.sound||assets[code]||map.sounds[a.weapon?2:0]
+   if(a.hidden)continue
+   const events=map.events[code],[shot,quiet]=report(a,code)
    const switched=b.knife||code!==b.loadout[b.weapon]
    if(events&&!a.knife){
     if(s===prev||switched){
@@ -248,7 +262,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
    if(a.knife&&s.impacts?.some(h=>h[1]>prev.frame&&h[2]===a.id&&h[3]&&h[10]==null))cue(map.soundbank?.knife?.hitwall1)
    if(a.shots>b.shots){
     if(a.knife)cue(map.soundbank?.knife?.[a.shots%2?'slash1':'slash2'])
-    else{
+    else if(a.id!==id||a.shots>heard){
      const far=!quiet&&p&&ear&&spatial.far[code]
      const mix=far?Math.min(1,Math.max(0,(Math.hypot(p[0]-ear.x,p[1]-ear.y,p[2]-ear.z)-720)/640)):0
      if(mix<1)play(shot,quiet?.22:.38*Math.sqrt(1-mix),p,quiet?190:410,'weapons')
@@ -306,5 +320,5 @@ export function mixer(map,sim,surface=()=>'concrete'){
   const set=spatial.contacts[map.props[id][0].includes('tire')?'tire':'metal']
   play(set[index%set.length],.33,p,190)
  }
- return {play,contact,join,listen,snapshot,mute,bankTask,checkSounds}
+ return {play,shot,contact,join,listen,snapshot,mute,bankTask,checkSounds}
 }

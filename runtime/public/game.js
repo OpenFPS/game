@@ -8,6 +8,7 @@ import {combatFX} from './combat-fx.js'
 import {library,makeActors,poseActor,fallen} from './actors.js'
 import {touchTarget} from './target.js'
 import {recordButtons} from './presses.js'
+import {trigger} from './shots.js'
 import {timeline} from './timeline.js'
 import {bindings} from './bindings.js'
 import {advance} from './movement.js'
@@ -575,7 +576,7 @@ const predicted=new Float32Array(sim.memory.buffer,sim.actor(),16)
 import {surfaceIndex} from './acoustics.js'
 const surfaceAt=surfaceIndex(map,geo.attributes.position.data.array)
 const audio=mixer(map,sim,surfaceAt),impacts=bulletHoles(scene,tex,audio)
-const remote=timeline(),presses=recordButtons()
+const remote=timeline(),presses=recordButtons(),shots=trigger()
 // Moves shown before the server confirms them, up to half a second.
 const foresight=30
 let pending=[],seenFrame
@@ -881,7 +882,11 @@ function receive(s){
  prev=state||s
  const old=prev.players[id]
  if((me.turn||0)!==turn){yaw+=(me.turn||0)-turn;turn=me.turn||0}
- audio.snapshot(s,prev,id,me.hp?id:following??id);combat.receive(s,state,worldCode);impacts(s,record=>combat.impact(record,id,s.players))
+ const able=!s.result&&s.frame>s.freeze
+ shots.sync(me,able)
+ if(!state||me.shots<old.shots)shots.reset()
+ me.heard=Math.max(me.shots,shots.heard)
+ audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);impacts(s,record=>combat.impact(record,id,s.players))
  if(me.acquired?.frame>prev.frame){
   if(me.acquired.draw)equip(me.acquired.slot)
   notice='Picked up '+shop[me.acquired.code].name
@@ -906,8 +911,19 @@ function receive(s){
  if(me.p.length<16)predicted.fill(0,me.p.length<10?8:10)
  predicted.set(me.p)
  pending=pending.filter(i=>i.seq>s.acks[id])
- if(s.frame>s.freeze&&me.hp)for(const i of pending)predict(i)
+ if(s.frame>s.freeze&&me.hp)for(const i of pending){predict(i);shots.step(i)}
+ shots.settle()
+ ownShot()
 }
+// Sound, flash and kick of a shot that has just left your gun.
+function ownShot(){
+ const n=shots.next(),me=state.players[id]
+ if(!n)return
+ me.heard=n
+ audio.shot(me);combat.shot(me,worldCode(me),n)
+}
+$('rawMouse').checked=preferences.getItem('dust.rawMouse')!=='false'
+$('rawMouse').onchange=e=>preferences.setItem('dust.rawMouse',e.target.checked)
 let wantsAim=false,aimRequest=null,firstMotion=false
 const surface=renderer.domElement
 function clearInput(){
@@ -930,9 +946,17 @@ function enter(){
  surface.style.cursor='none'
  if(!unlocked)return
  try{
-  const request=surface.requestPointerLock()
-  aimRequest=request
-  request?.catch(()=>{if(aimRequest===request)aimRequest=null})
+  // Without the system's mouse acceleration, the same hand movement always turns as far.
+  const lock=raw=>{
+   const request=raw?surface.requestPointerLock({unadjustedMovement:true}):surface.requestPointerLock()
+   aimRequest=request
+   request?.catch(error=>{
+    if(aimRequest!==request)return
+    aimRequest=null
+    if(raw&&error.name==='NotSupportedError')lock(false)
+   })
+  }
+  lock($('rawMouse').checked)
  }catch{aimRequest=null}
 }
 const either=name=>!!(key(name+'Left')||key(name+'Right'))
@@ -1282,7 +1306,7 @@ function sendInput(simulate=true){
  presses.write(i)
  net.input(i);tapped=altTap=false
  if(simulate&&state.frame>state.freeze&&state.players[id].hp&&pending.length<foresight){
-  pending.push(i);predict(i)
+  pending.push(i);predict(i);shots.step(i);ownShot()
  }
 }
 function look(x,y,z,a,b){
@@ -1458,8 +1482,8 @@ function frame(now){
    }
    if(a.hp){feet[a.id].fromArray(a.id===watch.id?pos:a.p);contact[a.id].copy(feet[a.id])}
    else feet[a.id].z=-5000
-   body.visible=a.hp>0&&s.players[a.id].hp>0&&a.id!==watch.id
-   if(a.hp){
+   body.visible=a.hp>0&&s.players[a.id].hp>0&&a.id!==watch.id&&!a.hidden
+   if(a.hp&&!a.hidden){
     const f=feet[a.id],height=a.p[7]-6
     heads[a.id].set(f.x,f.y,f.z+height,1)
     muzzles[a.id].set(f.x+24*Math.cos(a.yaw),f.y+24*Math.sin(a.yaw),f.z+height-10)

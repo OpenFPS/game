@@ -26,7 +26,7 @@ function tick(){
     match.step(human.map((user,j)=>user?consumeInput(seat,match.players[j],match.round):null))
     if(!match.frame)equip()
     if(match.frame%2===0){
-      acks[id]=seat.seq
+      acks[id]=seat.done||0
       postMessage(snapshot(match,names,human,acks))
     }
   }
