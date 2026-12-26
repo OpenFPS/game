@@ -57,8 +57,13 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
   const start=script[1].replace("import('./game.js')","import('./session.js').then(()=>import('./game.js'))")
   if(start===script[1])throw Error('Review the game entry module')
   write(dest+'/public/start.js',start)
+  // Every lobby needs these, but the scripts only find out one after the other. Ask for them at once.
+  const {images,bundle,propBundle,collision}=JSON.parse(read('public/map.json')),{file:players}=JSON.parse(read('public/players.json'))
+  const ask=href=>`<link rel=preload as=fetch crossorigin href="${href}">`
+  const early=['map','players','parts','motion','radar','windows','radio','match-audio','views','patterns','hitboxes','audio','spatial'].map(name=>ask('../../'+pending+'/engine/public/'+name+'.json')).join('')+
+    [players,collision,propBundle,bundle,images].filter(Boolean).map(ask).join('')
   const entry=html.replace('<meta charset=utf-8>',`<meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`)
-    .replace(script[0],'<link rel=modulepreload href="game.js"><script type=module src="start.js"></script>')
+    .replace(script[0],'<link rel=modulepreload href="game.js">'+early+'<script type=module src="start.js"></script>')
   const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
   for(const slug of ['dust2','quickdraw',...(standalone?['']:[])]){
     const range=slug!=='dust2'
