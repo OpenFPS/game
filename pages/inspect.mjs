@@ -14,6 +14,11 @@ import {shop} from '../runtime/public/catalog.js'
 
 const MB=2**20
 const LIMIT={bin:48*MB,wav:16*MB,mp3:16*MB,jpg:8*MB,png:8*MB,ttf:2*MB,otf:2*MB,json:2*MB,wasm:2*MB}
+// Compiled code a maintainer has approved, by path and exact contents. Everything else compiled is refused.
+const COMPILED={
+  // The engine for mods. sdk/quickjs/build.mjs makes the same bytes from the published packages.
+  'runtime/public/quickjs.wasm':'69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a'
+}
 const HASHED=/^[0-9a-f]{20}\.(bin|jpg|png|wav|mp3|ttf|otf)$/
 const primary=Object.keys(shop).filter(id=>shop[id].slot===0&&shop[id].cap)
 const fail=why=>{throw Error(why)}
@@ -243,7 +248,7 @@ export async function inspect(root='.',base){
       need(/^[\w-][\w.-]*$/.test(name)&&LIMIT[ext],'this kind of file is not allowed')
       if(HASHED.test(name))need(name.startsWith(name20(b)),'name does not match the contents')
       else if(ext==='bin')fail('buffers must be named by their contents')
-      if(ext==='wasm'){need(same(path),'compiled code cannot be changed by a submission');continue}
+      if(ext==='wasm'){need(same(path)||Object.hasOwn(COMPILED,path)&&createHash('sha256').update(b).digest('hex')===COMPILED[path],'compiled code cannot be changed by a submission');continue}
       const found=await findHidden(new Blob([b]))
       need(!found.length,found.length&&'has a '+found[0].what+' inside, at byte '+found[0].offset)
       PARSE[ext]?.(b)

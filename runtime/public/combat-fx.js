@@ -1,6 +1,7 @@
 import * as T from './three.module.min.js'
 import {library} from './actors.js'
 import {tracerEvery} from './catalog.js'
+import {throughLens} from './lens.js'
 
 export function combatFX(scene,hands,actors,tex){
  const flame=library.flash.map(name=>tex(name))
@@ -26,34 +27,72 @@ export function combatFX(scene,hands,actors,tex){
   sprite.visible=false;scene.add(sprite)
   return {sprite}
  })
- // A short streak that flies from the shooter to where a bullet landed. Rifles and
+ // A short streak that flies from the tip of the gun to where a bullet landed. Rifles and
  // SMGs show every third, pistols and shotguns every one, snipers and Elites none.
- const tracerSpeed=6000,tracerLength=110
- const glow=new T.MeshBasicMaterial({color:0xffdf9e,blending:T.AdditiveBlending,transparent:true,opacity:.6,depthWrite:false,fog:false})
- const tracers=Array.from({length:24},()=>{
-  const mesh=new T.Mesh(geo,glow)
-  mesh.visible=false;scene.add(mesh)
-  return {mesh,from:new T.Vector3(),way:new T.Vector3(),at:0,end:0}
- })
- const hit=new T.Vector3()
+ // Flat ribbons that face the camera, all in one draw call.
+ const tracerSpeed=6000,tracerLength=110,most=24
+ const ribbons=new T.BufferGeometry(),corners=new Float32Array(most*12)
+ ribbons.setAttribute('position',new T.BufferAttribute(corners,3).setUsage(T.DynamicDrawUsage))
+ ribbons.setIndex(Array.from({length:most},(_,k)=>[0,1,2,2,1,3].map(n=>n+4*k)).flat())
+ const glow=new T.Mesh(ribbons,new T.MeshBasicMaterial({color:0xffdf9e,blending:T.AdditiveBlending,transparent:true,opacity:.75,depthWrite:false,fog:false,side:T.DoubleSide}))
+ glow.frustumCulled=false;glow.visible=false;scene.add(glow)
+ const tracers=Array.from({length:most},()=>({from:new T.Vector3(),to:new T.Vector3(),way:new T.Vector3(),shooter:null,at:0,end:0}))
  let streak=0
- function trace(id,shooter,self,x,y,z){
+ function trace(id,shooter,x,y,z){
   const every=tracerEvery(shooter?.firedCode)
   if(!every||id%every||shooter.suppressed?.[shooter.firedCode]||shooter.firedCode==='tmp')return
-  const tracer=tracers[streak++%tracers.length],{mesh,from,way}=tracer
+  const tracer=tracers[streak++%most]
+  tracer.to.set(x,y,z)
+  // It leaves with the next frame, once everybody stands where that frame shows them.
+  tracer.shooter=shooter;tracer.at=0;tracer.end=Infinity
+ }
+ // Where the barrel of a shooter ends in the world, as seen on this screen.
+ function muzzle(out,shooter,watch,tip,camera,view){
+  const actor=actors[shooter.id]
+  if(shooter.id===watch.id){
+   if(tip)return throughLens(out,tip,camera,view).applyMatrix4(camera.matrixWorld)
+  }else if(actor.body.visible&&actor.gun&&library.weapons[actor.current]){
+   const tips=library.weapons[actor.current][1]
+   actor.gun.updateWorldMatrix(true,false)
+   return out.fromArray(tips[shooter.shots%tips.length]).applyMatrix4(actor.gun.matrixWorld)
+  }
   const [px,py,pz,,,,,height]=shooter.p
-  way.subVectors(hit.set(x,y,z),from.set(px,py,pz+height-13))
-  const range=way.length()
-  // Your own start further out, clear of the gun in view.
-  tracer.at=shooter.id===self?70:24;tracer.end=range
-  if(range<tracer.at+tracerLength){tracer.at=range;return}
-  way.divideScalar(range)
-  mesh.position.copy(from);mesh.lookAt(hit)
+  return out.set(px,py,pz+height-13)
+ }
+ const near=new T.Vector3(),side=new T.Vector3(),spot=new T.Vector3()
+ function flyTracers(watch,tip,camera,view,dt){
+  let n=0
+  for(const tracer of tracers){
+   const {from,to,way}=tracer
+   if(tracer.at>=tracer.end)continue
+   if(tracer.shooter){
+    muzzle(from,tracer.shooter,watch,tip,camera,view);tracer.shooter=null
+    tracer.end=way.subVectors(to,from).length();way.divideScalar(tracer.end||1)
+    if(tracer.end<96){tracer.at=tracer.end;continue}
+   }
+   const head=Math.min(tracer.end,tracer.at+tracerLength)
+   for(const [k,along] of [tracer.at,head].entries()){
+    spot.copy(from).addScaledVector(way,along);near.subVectors(spot,camera.position)
+    const away=near.length()
+    side.crossVectors(way,near)
+    if(side.lengthSq()<1e-6)side.setFromMatrixColumn(camera.matrixWorld,0)
+    // As thin next to your gun as further away, and never thinner than a pixel or so.
+    side.setLength(Math.max(Math.min(.275,away*.003),away*.0009))
+    for(const [m,sign] of [-1,1].entries()){
+     const c=(n*4+k*2+m)*3
+     corners[c]=spot.x+sign*side.x;corners[c+1]=spot.y+sign*side.y;corners[c+2]=spot.z+sign*side.z
+    }
+   }
+   tracer.at+=tracerSpeed*dt;n++
+  }
+  glow.visible=n>0
+  if(!n)return
+  ribbons.setDrawRange(0,n*6);ribbons.attributes.position.needsUpdate=true
  }
  let cursor=0,cloud=0,bearing=0,until=0
  function impact(record,self,players){
   const [id,,by,knife,x,y,z,nx,ny,nz,victim,head,armor]=record
-  if(!knife)trace(id,players[by],self,x,y,z)
+  if(!knife)trace(id,players[by],x,y,z)
   if(victim!=null)actors[victim].impulse=[-nx,-ny,-nz]
   if(victim===self){
    bearing=Math.atan2(ny,nx);until=performance.now()+480
@@ -92,7 +131,7 @@ export function combatFX(scene,hands,actors,tex){
   if(!prev){
    until=0
    for(const p of clouds)p.sprite.visible=false
-   for(const t of tracers)t.at=t.end
+   for(const t of tracers){t.at=t.end=0;t.shooter=null}
    for(const p of particles)p.mesh.visible=false
   }
   for(const a of s.players){
@@ -127,7 +166,7 @@ export function combatFX(scene,hands,actors,tex){
   const tips=library.weapons[current][1]
   flash.position.fromArray(tips[actor.shot.index%tips.length])
  }
- function render(watch,held,tip,light,now,dt,yaw,indicator){
+ function render(watch,held,tip,light,now,dt,yaw,indicator,camera,view){
   const visible=tip&&show(local,actors[watch.id],held,now,8)
   if(visible){
    local.position.copy(tip)
@@ -135,15 +174,7 @@ export function combatFX(scene,hands,actors,tex){
   }else{local.visible=false;light.intensity=0}
   indicator.style.opacity=T.MathUtils.clamp((until-now)/360,0,1)
   if(until>now)indicator.style.transform='translate(-50%,-50%) rotate('+(yaw-bearing)+'rad)'
-  for(const tracer of tracers){
-   const {mesh,from,way,at,end}=tracer
-   mesh.visible=at<end
-   if(!mesh.visible)continue
-   const head=Math.min(end,at+tracerLength)
-   mesh.position.copy(from).addScaledVector(way,(at+head)/2)
-   mesh.scale.set(.55,.55,head-at)
-   tracer.at+=tracerSpeed*dt
-  }
+  flyTracers(watch,tip,camera,view,dt)
   for(const puff of clouds){
    const {sprite}=puff
    if(!sprite.visible)continue
