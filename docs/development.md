@@ -68,7 +68,7 @@ For Wi-Fi testing set `LAN_IP` in .env to this machine’s private IPv4 address 
 The same commands must give the same match in solo practice, public matches, LAN games and friends rooms. `test/parity.test.mjs`, part of `npm test`, plays one recorded match through the real code of each and compares everything the match knows after every tick. The commands are in [test/parity/script.mjs](../test/parity/script.mjs). WebRTC needs `npm ci --prefix runtime`.
 
 - `npm run parity -- origin/main` plays that match, and ten bots, on another commit and on your working copy, at a `GAME_MIX` of 0, the usual one and 1. A change that is only about speed must be identical. For any other change it shows the first tick that differs, and how.
-- `npm run bench` measures corrections on a poor connection, the match host with ten players, and the browser. Run it on a quiet computer after `npm run build`. Add `--save before.json` first and `--against before.json` after your change. Name `connection`, `host` or `browser` to run only that one.
+- `npm run bench` measures corrections on a poor connection, the match host with ten players, and the browser. Run it on a quiet computer after `npm run build`. Add `--save before.json` first and `--against before.json` after your change. Name `connection`, `host` or `browser` to run only that one. `npm run bench -- capacity` adds full matches to one host process until its ticks run late.
 
 ## Host controls and 5v5
 

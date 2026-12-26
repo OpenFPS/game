@@ -10,17 +10,21 @@ import {at} from './numbers.mjs'
 const runtime=fileURLToPath(new URL('../runtime/',import.meta.url)),origin='https://bench.test'
 const {geo}=JSON.parse(readFileSync(runtime+'public/map.json'))
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
-export default async({seconds=20,players=10}={})=>{
+// With more than one room, ten players sit in each.
+export default async({seconds=20,rooms=1}={})=>{
+ const players=10*rooms
  const probe=createServer().listen(0,'127.0.0.1');await once(probe,'listening')
  const {port}=probe.address();probe.close();await once(probe,'close')
- const child=fork('server.mjs',[],{cwd:runtime,env:{...process.env,PORT:port,LIVE_MODE:'classic',LIVE_ORIGIN:origin},execArgv:['--import',new URL('probe.mjs',import.meta.url).href],silent:true})
+ const child=fork('server.mjs',[],{cwd:runtime,env:{...process.env,PORT:port,LIVE_MODE:'classic',LIVE_ORIGIN:origin},execArgv:['--import',new URL('probe.mjs',import.meta.url).href,...rooms>1?['--import',new URL('rooms.mjs',import.meta.url).href]:[]],silent:true})
  const seats=[]
  try{
   let log='';child.stdout.on('data',d=>log+=d);child.stderr.on('data',d=>log+=d)
   for(let k=0;!log.includes('http://');k++){if(k>200)throw Error('No server: '+log);await wait(50)}
   let bytes=0,updates=0,counting=false
+  let room=''
   for(let id=0;id<players;id++){
-   const s=new WebSocket(`ws://127.0.0.1:${port}/v1/play/classic`,{origin});await once(s,'open')
+   const fresh=id>=10&&id%10===0
+   const s=new WebSocket(`ws://127.0.0.1:${port}/v1/play/classic${fresh?'?session=new':room}`,{origin});await once(s,'open')
    const seat={s,seq:0,round:1};seats.push(seat)
    s.on('message',(data,binary)=>{
     if(counting&&binary){bytes+=data.length;updates++}
@@ -29,9 +33,9 @@ export default async({seconds=20,players=10}={})=>{
      const n=/^\{"n":(\d+)/.exec(gunzipSync(data))
      if(n)seat.got=Number(n[1])
     }
-    if(!binary){const m=JSON.parse(data);if(m.team!=null)seat.in=true;if(m.lobby&&!seat.asked){seat.asked=true;s.send('{"direct":true}')}if(m.direct)s.send(JSON.stringify({team:id%2,size:5,name:'P'+id,pack:true,delta:true}))}
+    if(!binary){const m=JSON.parse(data);if(m.team!=null)seat.in=true;if(m.lobby&&!seat.asked){seat.asked=true;if(fresh)room='?session='+m.session.id;s.send('{"direct":true}')}if(m.direct)s.send(JSON.stringify({team:id%2,size:5,name:'P'+id,pack:true,delta:true}))}
    })
-   s.send(JSON.stringify({geo}))
+   s.send(JSON.stringify({geo,...fresh&&{roomName:'Bench '+id}}))
    for(let k=0;!seat.in;k++){if(k>200)throw Error('No seat '+id);await wait(20)}
   }
   let k=0
