@@ -3,7 +3,7 @@
 // numbers were fitted to per-tick recordings, in test/reference/grenades. Source and CS:GO
 // share the flight. They differ in the throw, in when a grenade stops, and on steep hits: the
 // last argument is how much of CS:GO to use, the `grenades` setting of mix.js.
-import {blend} from './public/mix.js'
+import {blend,stock} from './public/mix.js'
 const TICK=1/60
 export const flight={
  grenadeGravity:-160,        // half the pull. It is applied before and after moving
@@ -19,7 +19,7 @@ export const FUSE=96,LOOK=12
 export const SMOKE=1050
 // How a grenade leaves the hand. Angles are radians, up is positive. `reach` is
 // how far ahead of the eye it appears and `back` how far it keeps off a wall.
-export function launch({yaw,pitch,short,velocity=[0,0,0]},much=.5){
+export function launch({yaw,pitch,short,velocity=[0,0,0]},much=stock.grenades){
  const degrees=pitch*180/Math.PI,up=(10+degrees-Math.abs(degrees)/9)*Math.PI/180
  const direction=[Math.cos(yaw)*Math.cos(up),Math.sin(yaw)*Math.cos(up),Math.sin(up)]
  // Source throws harder the higher you aim. It has no short throw, so that share is ours.
@@ -28,7 +28,7 @@ export function launch({yaw,pitch,short,velocity=[0,0,0]},much=.5){
   velocity:direction.map((n,j)=>n*speed+velocity[j]*(1+.25*much))}
 }
 // Velocity after touching a surface with normal `n`. Null means it stopped.
-export function bounce(v,n,person,t=flight,much=.5){
+export function bounce(v,n,person,t=flight,much=stock.grenades){
  const into=2*v.reduce((s,x,j)=>s+x*n[j],0),share=t.grenadeElasticity*(person?t.grenadeBodyRestitution:1)
  const out=v.map((x,j)=>x-into*n[j]).map(x=>Math.abs(x)<.1?0:x*share)
  const speed=Math.hypot(...out)
@@ -38,7 +38,7 @@ export function bounce(v,n,person,t=flight,much=.5){
  return speed>FAST&&steep>STEEP?out.map(x=>x*blend(1,1.5-steep,much)):out
 }
 // Move `g` for one tick. `world` answers sweeps. Returns what it hit, if anything.
-export function step(g,world,t=flight,much=.5){
+export function step(g,world,t=flight,much=stock.grenades){
  const {p,v}=g,pull=(t.grenadeGravity??flight.grenadeGravity)*TICK
  if(!v[0]&&!v[1]&&!v[2]&&world.grenadeSweep(...p,0,0,-1)<1)return
  v[2]+=pull

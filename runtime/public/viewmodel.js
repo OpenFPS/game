@@ -2,7 +2,7 @@ import {paint,dressGloves} from './paint.js'
 import {manifest,binary} from './payload.js'
 import {studioIndices} from './studio.js'
 import {cycleDelta,strideLength} from './gait.js'
-import {knifeTime,drawTime,clipTime,PULL} from './timing.js'
+import {knifeTime,drawTime,clipTime,pinTicks} from './timing.js'
 import {silencerTime,reloading,reloadTicks} from './catalog.js'
 import * as T from './three.module.min.js'
 import {library} from './actors.js'
@@ -89,7 +89,7 @@ export function createHands(scene,tex,cue){
    model.group.visible=false;scene.add(model.group);cache.set(code,model)
   }).catch(e=>{cache.delete(code);retryAt.set(code,performance.now()+3000);throw e})
  }
- function update(a,code,spec,now,dt,visible,elapsed,local,movement=a.p,frame=0,yaw=a.yaw,pitch=a.pitch,cycle=a.cycle,framing=0){
+ function update(a,code,spec,now,dt,visible,elapsed,local,movement=a.p,frame=0,yaw=a.yaw,pitch=a.pitch,cycle=a.cycle){
   // This runs every frame. After a failed download, wait before asking again.
   if(!(performance.now()<retryAt.get(code)))preload(code)?.catch(error=>console.warn(error.message))
   const model=cache.get(code)
@@ -111,8 +111,10 @@ export function createHands(scene,tex,cue){
   group.visible=visible
   if(!a.reload)progress=-1
   const fired=a.heard??a.shots
-  if(!visible){shots=fired;shotAt=-10000;return}
+  // A shot through a scope shows no gun, but the bolt is worked right after it, in full view.
   if(fired!==shots){if(fired>shots)shotAt=now;shots=fired}
+  if(!visible)return
+  const pull=pinTicks(a)
   const fire=code==='knife'&&a.stab?'stab':clips.alternate&&shots%2===0?'alternate':'fire'
   const duration=code==='knife'?knifeTime(a.stab):clips[fire]?clipTime(clips[fire]):0
   let lower=0
@@ -121,8 +123,8 @@ export function createHands(scene,tex,cue){
   }else if(code==='c4'&&a.progress)pose('fire',(a.progress+elapsed)/180)
   // The last pull frames move both hands off screen for the backswing.
   // Pause on the visible grip until release, then complete the backswing.
-  else if(a.prime?.key===code)pose('pull',Math.min(PULL,Math.max(0,frame-a.prime.start+elapsed))/(PULL+3))
-  else if(a.throwDelay>39)pose('pull',(PULL+42-a.throwDelay+elapsed)/(PULL+3))
+  else if(a.prime?.key===code)pose('pull',Math.min(pull,Math.max(0,frame-a.prime.start+elapsed))/(pull+3))
+  else if(a.throwDelay>39)pose('pull',(pull+42-a.throwDelay+elapsed)/(pull+3))
   else if(a.throwDelay>24)pose('fire',(39-a.throwDelay+elapsed)/15)
   else if(a.reload){
    // Run at display cadence. Correct snapshot jitter without reversing the clip.
@@ -169,7 +171,7 @@ export function createHands(scene,tex,cue){
   // Bring the grip inward as the arms are cropped. The muzzle uses this
   // same matrix so flashes still track the barrel while bobbing.
   const inset=code==='elite'?0:spec?.slot===1?.52:.72
-  group.matrix.setPosition(sway+.19*bob*Math.sin(angle)-inset*framing,-.2-.28*framing-lower-tilt+vertical+.14*bob*Math.sin(angle*2)+.04*Math.sin(now*.00165),-1)
+  group.matrix.setPosition(sway+.19*bob*Math.sin(angle)-inset,-.48-lower-tilt+vertical+.14*bob*Math.sin(angle*2)+.04*Math.sin(now*.00165),-1)
   group.matrixWorldNeedsUpdate=true
   const tips=library.view[code]
   if(tips){

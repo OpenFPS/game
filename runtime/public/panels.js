@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id)
 const defaults={color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100}
 let style={...defaults}
 try{Object.assign(style,JSON.parse(preferences.getItem('dust.reticle.v1')))}catch{}
-function paint(canvas,spread,hit=false){
+function paint(canvas,spread,hit=false,scoped=false){
  const ctx=canvas.getContext('2d'),c=style
  ctx.clearRect(0,0,160,160)
  const gap=Math.min(68-c.length,Math.round(c.gap+(c.dynamic?spread*c.response/100:0)))
@@ -15,8 +15,8 @@ function paint(canvas,spread,hit=false){
   ctx.fillStyle=c.color;ctx.fillRect(x,y,width,height)
  }
  ctx.save();ctx.translate(80,80);ctx.globalAlpha=c.alpha/100
- for(let j=0;j<4;j++){line(-Math.floor(w/2),gap,w,l);ctx.rotate(Math.PI/2)}
- if(c.dot)line(-Math.floor(w/2),-Math.floor(w/2),w,w)
+ if(!scoped)for(let j=0;j<4;j++){line(-Math.floor(w/2),gap,w,l);ctx.rotate(Math.PI/2)}
+ if(c.dot&&!scoped)line(-Math.floor(w/2),-Math.floor(w/2),w,w)
  if(hit){
   ctx.rotate(Math.PI/4);ctx.globalAlpha=1
   for(let j=0;j<4;j++){
@@ -188,13 +188,14 @@ export function panels(get,command,release,resume,sfx,loadout){
   receipt(s){
    sfx(s.error?"click":"confirm");feedback=s.error||(shop[s.key]?'Purchased '+shop[s.key].name:'Loadout updated');expires=performance.now()+2200;last=''
   },
-  draw(a,hit,fov){
+  // With a sniper rifle in hand there are no lines, only the mark of a hit.
+  draw(a,hit,fov,scoped){
    const gun=shop[a.loadout[a.weapon]]
    const radians=!gun||a.knife||a.c4||a.selected||a.throwDelay>24?0:shotSpread(a,gun,fov<74)
    const spread=Math.tan(radians)*innerHeight/(2*Math.tan(fov*Math.PI/360))
-   const next=Math.round(style.gap+(style.dynamic?spread*style.response/100:0))+'-'+hit
+   const next=Math.round(style.gap+(style.dynamic?spread*style.response/100:0))+'-'+hit+scoped
    if(next===lastAim)return
-   lastAim=next;paint($('aim'),spread,hit)
+   lastAim=next;paint($('aim'),spread,hit,scoped)
   },update
  }
 }

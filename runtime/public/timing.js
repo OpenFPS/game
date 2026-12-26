@@ -1,6 +1,7 @@
 import {drawTicks} from './catalog.js'
-// Ticks it takes to pull the pin of a grenade: .95 s in Source, .97 in CS:GO.
-export const PULL=57
+import {share} from './mix.js'
+// Ticks it takes to pull the pin of a grenade: .95 s in Source, .97 in CS:GO, times the `pin` setting.
+export const pinTicks=a=>Math.max(1,Math.round(57*share(a,'pin')))
 // Milliseconds. A swing can be interrupted by the next authorized attack.
 export const knifeTime=()=>35000/30
 export function clipTime(clip){

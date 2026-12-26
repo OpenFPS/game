@@ -217,8 +217,10 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <button id=editKeys data-open=keys>Keyboard &amp; mouse</button>
 <div id=displayPrefs>
 <label>Render quality<select id=quality><option value=auto>Automatic</option><option value=low>Low</option><option value=medium>Medium</option><option value=high>High</option><option value=ultra>Ultra</option></select></label>
-<label>Weapon size<input id=weaponSize type=range min=100 max=132 step=1 value=118></label>
-<label>Mouse sensitivity (same as Counter-Strike)<input type=number inputmode=decimal min=0.1 max=20 step=0.01 value=5.21 id=sensitivity></label>
+<label class=mouseSetting>Mouse sensitivity (same as Counter-Strike)<input type=number inputmode=decimal min=0.1 max=20 step=0.01 value=3.5 id=mouseSpeed></label>
+<button class=mouseSetting id=mouseMatch title="Turn exactly as far as the cursor would move">Match my cursor speed</button>
+<label class=mouseSetting><input id=rawMouse type=checkbox>Raw mouse input (ignore system pointer speed and acceleration)</label>
+<label class=touchSetting>Touch speed<input type=range min=25 max=300 step=5 value=100 id=touchSpeed></label>
 <label>Vertical speed<input type=range min=25 max=200 step=5 value=100 id=verticalSpeed></label>
 <label>Scoped speed<input type=range min=25 max=200 step=5 value=100 id=scopedSpeed></label>
 <label class=touchSetting>Control opacity<input type=range min=35 max=100 value=90 id=opacityTouch></label>
@@ -230,7 +232,6 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <label><input id=fixedStick type=checkbox>Fixed joystick</label>
 <label><input id=leftHand type=checkbox>Left-handed</label>
 <label><input id=holdScope type=checkbox>Hold to scope</label>
-<label><input id=rawMouse type=checkbox checked>Raw mouse input</label>
 <button id=layoutEdit>Edit layout</button>
 </div>
 <div class=customgrid>

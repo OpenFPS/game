@@ -85,7 +85,7 @@ function inSight(a,b,past){
 }
 function audible(match,e,ears){
  const {frame}=match
- if(frame-e.fired<40||frame-e.hurtFrame<40)return true
+ if(frame-e.fired<40||frame-e.struckFrame<40)return true
  const busy=!e.p[6]||Math.hypot(e.p[3],e.p[4])>90||e.reload||e.attach||e.throwDelay||e.prime||e.progress||e.delay
  return busy&&ears.some(a=>Math.hypot(...[0,1,2].map(j=>a.p[j]-e.p[j]))<earshot)
 }

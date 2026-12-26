@@ -21,10 +21,10 @@ function icon(node,glyph,label){
  node.append(mark)
 }
 function write(node,f,names,personal){
- const weapon=shop[f.weapon]?.name||({knife:'Knife',fall:'Fall'})[f.weapon]||f.weapon
+ const weapon=shop[f.weapon]?.name||({knife:'Knife',fall:'Fall',c4:'C4'})[f.weapon]||f.weapon
  const self=f.from===f.to||f.weapon==='fall'
  if(personal){
-  node.textContent=f.weapon==='fall'?'You fell to your death':self?'Killed by your own '+weapon:'Killed by '+names[f.from]+'  ·  '+weapon
+  node.textContent=f.weapon==='fall'?'You fell to your death':f.weapon==='c4'?'Killed by the bomb':self?'Killed by your own '+weapon:'Killed by '+names[f.from]+'  ·  '+weapon
  }else if(!self)node.append(names[f.from])
 
  if(glyphs[f.weapon])icon(node,glyphs[f.weapon],weapon)
@@ -49,17 +49,22 @@ export function updateDeaths(s,id){
  const key=JSON.stringify([s.round,s.result,recent,fatal,s.names,dealt,roundShots])
  if(key===feedKey)return
  feedKey=key
- const rows=Object.entries(dealt||{})
+ const rows=Object.entries(dealt||{}).sort(([,a],[,b])=>b.damage-a.damage)
  const total=rows.reduce((sum,[,r])=>sum+r.damage,0)
- const detail=rows.map(([i,r])=>s.names[i]+' '+r.damage+' ('+r.hits+' hit'+(r.hits===1?'':'s')+(r.saved?' · '+r.saved+' HP saved by armor':'')+(r.through?' · '+r.through+' through cover':'')+')')
  const recap=document.getElementById('recap')
  recap.classList.toggle('finished',!!s.result)
  const summary=['Damage dealt  '+total+' HP',roundShots+' shot'+(roundShots===1?'':'s')+' fired']
  if(s.result)summary.splice(1,0,'Taken  '+(100-s.players[id].hp)+' HP')
  recap.textContent=s.players[id].hp&&!s.result?'':summary.join('  ·  ')
- if(recap.textContent&&detail.length){
-  const line=document.createElement('span')
-  line.textContent=(s.result?' ':'  ·  ')+detail.join('  ·  ')
+ // One line for each enemy hit.
+ if(recap.textContent)for(const [i,r] of rows){
+  const line=document.createElement('div')
+  const notes=[r.saved?r.saved+' HP saved by armor':'',r.through?r.through+' through cover':''].filter(Boolean).join('  ·  ')
+  for(const text of [s.names[i],r.damage+' HP',r.hits+' hit'+(r.hits===1?'':'s'),notes]){
+   const cell=document.createElement('span')
+   cell.textContent=text
+   line.append(cell)
+  }
   recap.append(line)
  }
  feed.replaceChildren()
