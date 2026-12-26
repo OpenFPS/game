@@ -114,8 +114,9 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
       match.win(team,reason.slice(0,80))
     }
   }
-  const hooks=factory(api)
-  if(!hooks)return null
+  const made=factory(api)
+  if(!made)return null
+  const hooks={...made}
   if(hooks.version!==1)throw Error('Expected mode SDK v1')
   for(const key of Object.keys(hooks)){
     if(['version','movement','game','mix'].includes(key))continue
@@ -125,6 +126,11 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
     }
     if(!['round','spawn','join','leave','command','death','tick','end','state','timeout','damageScale','hit','say'].includes(key)||typeof hooks[key]!=='function')
       throw Error('Unknown mode hook '+key)
+    // Whoever reads the error should not have to search for its origin.
+    hooks[key]=(...args)=>{
+      try{return made[key](...args)}
+      catch(cause){throw Error('Mode hook '+key+'() failed: '+(cause?.message??cause),{cause})}
+    }
   }
   return {
     custom:hooks.customObjective===true,
@@ -175,6 +181,8 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
         if(match.result)return
       }
       hooks.tick?.()
+      for(const a of match.players)if(!(Math.abs(a.p[0])+Math.abs(a.p[1])+Math.abs(a.p[2])<1e6)||!Number.isFinite(a.p[3]+a.p[4]+a.p[5]+a.yaw))
+        throw Error('The mode left player '+a.id+' without a valid position, speed or view')
     },
     state(){
       const state=hooks.state?.()

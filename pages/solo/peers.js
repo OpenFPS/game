@@ -83,6 +83,8 @@ export function friends({url,key,direct,drill,handoff=false,room},mode,receive,n
         last=performance.now()
         if(!joined)return
       }
+      // Only a match server names a room, which goes into this page's address.
+      delete m.session
       if(m.lobby){
         lobbyReady=true
         waitingForHost=!owner&&!m.size

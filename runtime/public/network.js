@@ -189,6 +189,8 @@ export function connect(geo,receive,notice,endpoint,admission){
    finish(e.code===4003?'Incorrect password or expired invite. Retry or ask your host.':
     e.code===4004?'Room limit reached. Join an open game or try later.':
     e.code===4005?'Room service busy. Retry in a moment.':e.code===4002?'Lobby timed out. Reload to reconnect.':
+    e.code===4007?'The match stopped after an error on the host. Refresh to start again.':
+    e.code===4008?'You were away, so your seat went to somebody else. Refresh to play.':
     e.code===4006?'Your seat is gone. Refresh to join again.':
     e.code===4001?'Map or invite mismatch. Refresh or check the host’s link.':'Disconnected. Refresh to rejoin.')
   }

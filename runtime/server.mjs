@@ -1,5 +1,6 @@
 import {unpackLoadout} from './profile-data.mjs'
 import {sessions} from './sessions.mjs'
+import {visitor,share} from './visitor.mjs'
 import {identify,profileFor,choose,grant} from './profiles.mjs'
 import {randomBytes} from 'node:crypto'
 import {intent,consumeInput,validCommand} from './input.mjs'
@@ -110,10 +111,12 @@ const addressed=(pc,relayed)=>new Promise(resolve=>{
  check()
 })
 // Browsers may hide their own address behind a local name. Looking that up here is of no use.
-const numbered=sdp=>sdp.split('\r\n').filter(l=>!l.startsWith('a=candidate:')||/^[\d.]+$|:/.test(l.split(' ')[4])).join('\r\n')
+const numbered=sdp=>sdp.split(/\r?\n|\r/).filter(l=>!l.startsWith('a=candidate:')||/^[\d.]+$|:/.test(l.split(' ')[4])).join('\r\n')
 // Both listeners share the same simulation. Host and invite checks belong
 // to the accepting interface, never to a host name supplied by a client.
 const extraRooms=new Map()
+// A full match can sit behind one address, and everybody in it may be coming back from a break.
+const places=share(20)
 const hosted=live&&sessions(live,map.geo,(session,remove)=>arena(mod,session.id,session,remove))
 async function arena(mod,room=null,session,remove){
 const Range=mod?.Range
@@ -122,6 +125,8 @@ let retire
 // A broken connection keeps its seat this long, so the player can come back to it.
 const patience=20000
 const broken=code=>code===1006||code===4100
+// In public matches a seat is for somebody who plays.
+const idleLimit=Number(process.env.IDLE_LIMIT)||600000
 function listen(address){
  const wifi=address===ip&&lan
  const host=address+':'+port
@@ -155,10 +160,15 @@ function listen(address){
  })
  const sockets=new WebSocketServer({server,maxPayload:16384,...(live?{
    path:'/v1/play/'+live,
-   verifyClient:({req})=>req.headers.origin===process.env.LIVE_ORIGIN&&req.headers.host===host&&
+   verifyClient:({req})=>places.has(visitor(req))&&req.headers.origin===process.env.LIVE_ORIGIN&&req.headers.host===host&&
      (req.url==='/v1/play/'+live?clients.size<24:extraRooms.get(req.url)?.available()||hosted.allows(req.url))
  }:{})})
  sockets.on('connection',(s,req)=>{
+  if(live){
+   const leave=places.take(visitor(req))
+   if(!leave)return s.terminate()
+   s.once('close',leave)
+  }
   if(live&&req.url!=='/v1/play/'+live)return (extraRooms.get(req.url)??hosted).accept(s,req,host,wifi)
   accept(s,req,host,wifi)
  })
@@ -310,7 +320,7 @@ function vacate(s){
  const id=seats.indexOf(s)
  if(id>=0){
   match.players[id].style=undefined
-  match.mode?.leave(id)
+  try{match.mode?.leave(id)}catch(error){console.error(error)}
   match.range?.leave(match.players[id])
   seats[id]=null
  }
@@ -337,7 +347,17 @@ function consume(s,data,motion=false){
   return
  }
  if(obj.slow===true)return slow(s)
- receive(s,obj)
+ try{receive(s,obj)}
+ catch(error){console.error('Command failed',error);s.close(1011)}
+}
+// An error in one match ends that match. The other rooms of this host play on.
+function collapse(error){
+ console.error('Match stopped',error)
+ clearTimeout(clock)
+ for(const s of seats)if(s?.held){clearTimeout(s.held);s.held=null;s.profile.release()}
+ seats=[];match=world=null
+ for(const s of clients)s.close(4007)
+ occupancy()
 }
 async function negotiate(s,offer){
  if(s.pc||s.control||offer.type!=='offer'||typeof offer.sdp!=='string')return s.close()
@@ -414,6 +434,7 @@ function accept(s,req,host,wifi){
   if(s.control===s){
    const text=String(raw)
    if(!live||!text.startsWith('{"offer":'))return consume(s,text)
+   if(++s.count>200)return s.close()
    try{hasten(s,JSON.parse(text).offer)}catch{}
    return
   }
@@ -463,6 +484,11 @@ const pulse=setInterval(()=>{
    if(!s.alive){s.terminate();continue}
    s.alive=false
   }
+  if(live&&seats.includes(s)){
+   const {yaw,pitch,f,r,fire,jump,use,weapon}=s.newest||{},now=[yaw,pitch,f,r,fire,jump,use,weapon].join()
+   if(now!==s.doing){s.doing=now;s.busyAt=Date.now()}
+   else if(Date.now()-s.busyAt>idleLimit){s.close(4008);continue}
+  }
   if(seconds%2===0&&s.readyState===1){s.sentAt=Date.now();s.ping(String(s.sentAt))}
  }
 },1000)
@@ -495,7 +521,7 @@ function startClock(){
   const now=performance.now()
   // Skip time lost to a pause.
   if(now-next>100)next=now
-  while(next<=now&&match===mine){tick();next+=1000/60}
+  try{while(next<=now&&match===mine){tick();next+=1000/60}}catch(error){return collapse(error)}
   if(match===mine)clock=setTimeout(run,Math.max(0,next-performance.now()))
  }
  clock=setTimeout(run)

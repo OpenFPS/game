@@ -81,4 +81,4 @@ Everything ships under MIT ([LICENSING.md](LICENSING.md)): community written cod
 
 ## Trust boundaries
 
-Treat public listing metadata as untrusted data. Never import rules from a listing or use arbitrary launch redirects. Only validate and run SDK presets with the reviewed runtime. Keep CSP, schema validation, origin restrictions and commit checks intact. Only reviewed local modules belong in the trusted engine bundle. A GitHub star or a rating is not a security review.
+Treat public listing metadata as untrusted data. Never import rules from a listing or use arbitrary launch redirects. Only validate and run SDK presets with the reviewed runtime. Keep CSP, schema validation, origin restrictions and commit checks intact. Only reviewed local modules belong in the trusted engine bundle. [SECURITY.md](SECURITY.md) says what runs where. A new player command needs a case in `test/hostile.test.mjs`. A GitHub star or a rating is not a security review.

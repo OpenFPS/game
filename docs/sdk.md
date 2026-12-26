@@ -231,6 +231,10 @@ Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy it
 - With customObjective enabled, call `api.finish(team, reason)` from `timeout()` to override the clock result. Otherwise the normal clock result applies.
 - `const inside = api.zone([0,0,0],[160,160,96])` creates a reusable test for an axis-aligned volume in map coordinates. Call `inside(player.id)` in tick to check a living player's feet. Track prior membership for entry events. A fast player can cross a thin volume between ticks; `inside.crossed(player.id)` checks the whole path of the last tick, for finish lines and portals.
 
+### When a mode fails
+
+An error in a hook ends the match and tells the players so. The host stays up, and the next player to join starts a fresh match. The console names the hook, for example `Mode hook tick() failed: ...`. An error in `say` or `join` disconnects only the player who caused it. The engine also stops a match in which the mode left a player at an impossible position. An endless loop still blocks the whole host. Try a mode with `GAME_MODE=sdk/my-mode.mjs npm run classic` before you share it, and see [what runs where](../SECURITY.md).
+
 ### Publication and asset review
 
 The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Keep trusted mode code under review and isolate experimental hosts. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
