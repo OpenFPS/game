@@ -111,7 +111,7 @@ export function createHands(scene,tex,cue){
   if(!model)return
   const {group,clips}=model
   dressGloves(group,a.glove)
-  paint(group,code==='c4'||a.selected||a.throwDelay>24?0:a.finish)
+  paint(group,code==='c4'||a.selected||a.throwDelay>24?0:a.finish,true)
   const bare=a.suppressed?.[code]===false
   for(const index of catalog[code].silencer||[])group.children[index].visible=!bare||!!a.attach
   const pose=(action,t)=>{

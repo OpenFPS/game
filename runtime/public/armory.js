@@ -155,7 +155,7 @@ function viewer(guns,tex){
    animate(frame)
   }else{
    const gun=copies[code]??=guns[code].clone()
-   paint(gun,index)
+   paint(gun,index,true)
    gun.position.set(0,0,0)
    if(code==='knife')gun.rotation.x=.78
    const box=new T.Box3().setFromObject(gun,code==='knife'),size=box.getSize(new T.Vector3())
