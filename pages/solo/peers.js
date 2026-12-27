@@ -333,7 +333,12 @@ export function friends({url,key,direct,drill,given,handoff=false,room},mode,rec
   }
   dial()
   const disconnected=e=>stop(({4016:'The host ended the room.',4015:'Seat expired. Open the invite again.',4011:'Invite expired or host left.',4012:'Room or service full.',4013:'Game builds differ. Refresh both browsers.',4014:'Peer traffic limit reached.'})[e.code]||'Friends connection lost. Reopen the invite.')
+  let beat=performance.now()
   const pulse=setInterval(()=>{
+    // When this page itself was busy or asleep, what the others sent is still waiting to be read.
+    const now=performance.now(),late=now-beat-1000
+    beat=now
+    if(late>500){last+=late;lastReply+=late}
     for(const link of links.values())link.packets=0
     if(!owner&&links.get(0)?.channel?.readyState==='open')route(links.get(0))
     if(owner&&!closed)for(const link of links.values())transmit(link.id,'echo:'+performance.now(),true)
