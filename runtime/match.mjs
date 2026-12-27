@@ -5,7 +5,7 @@ import {settle,flinch} from './public/recoil.js'
 import {reset} from './public/handling.js'
 import {ammunition} from './ammunition.mjs'
 import {eyeFloor} from './public/local-motion.js'
-import {location} from './locations.mjs'
+import {location,landmarks} from './locations.mjs'
 import {strideLength} from './public/gait.js'
 import {advance,tag,recoverTag} from './public/movement.js'
 import {drop,recover,onDeath,checkPickup,advanceDrops} from './equipment.mjs'
@@ -107,6 +107,17 @@ const alternateRoutes=[
 ]
 const tunnelDrop=[-1825,-70,0]
 const doors=[[-1170,2180,0],[-1400,2160,0]]
+// Where bots wander in a free-for-all: walkable spots all over the map.
+const grounds=landmarks.map(([,x,y,z])=>nearest([x,y,z]).mid)
+// The last place they saw somebody, or else one spot after another.
+function roam(a,s){
+ if(a.lastSeen&&s.frame-a.lastSeen[3]<300&&dist(a.p,a.lastSeen)>60)return a.lastSeen
+ if(!a.roam||s.frame>a.roam.until||dist(a.p,a.roam.at)<90){
+  const n=a.roamed=(a.roamed??0)+1
+  a.roam={at:grounds[(Math.imul(a.id*31+n*7+s.round*13+(a.deaths||0)*5,0x9e3779b1)>>>8)%grounds.length],until:s.frame+1500}
+ }
+ return a.roam.at
+}
 // Goals are immutable position snapshots. Never cache the moving start vector.
 const targets=new WeakMap()
 // Approach the clear strip above the stone lip before turning into B doors.
@@ -338,11 +349,13 @@ function ai(a,b,s,visible,heard,inputs){
    goal=plan[a.leg]||goal
   }
  }
+ const free=!!s.mode?.free
+ if(free&&!order&&!s.bomb)goal=roam(a,s)
  // Skip the crate ledge after a failed jump toward the lower tunnels.
  if(s.frame<a.detourUntil&&p[2]>90&&p[1]<-110)goal=tunnelDrop
  // Approach B via the double doors instead of the elevated window jump.
- if((a.team||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[1]>2260&&p[0]<-700)goal=doors[0]
- if((a.team||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[0]<-700)goal=doors[1]
+ if((a.team||free||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[1]>2260&&p[0]<-700)goal=doors[0]
+ if((a.team||free||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[0]<-700)goal=doors[1]
  if(!visible&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)||visible&&a.target!==b.id)a.spotted=null
  if(visible&&a.spotted==null){a.spotted=s.frame;a.target=b.id}
  const onRamp=goal===doors[1]&&p[0]>-1105&&p[1]>2090&&p[1]<2330
@@ -390,7 +403,7 @@ function ai(a,b,s,visible,heard,inputs){
  const range=Math.hypot(...delta),age=s.frame-a.spotted-reaction
  const onTarget=Math.abs(pitch+a.recoil-Math.atan2(delta[2],Math.hypot(delta[0],delta[1])))<Math.atan2(25,range)&&Math.abs(Math.atan2(Math.sin(yaw+a.drift-Math.atan2(delta[1],delta[0])),Math.cos(yaw+a.drift-Math.atan2(delta[1],delta[0]))))<Math.atan2(16,range)
  const burst=age%(range>900?41:35)<(range>900?7:14)
- const blocked=visible&&blockedLane(a,e,delta,s.players)
+ const blocked=visible&&!free&&blockedLane(a,e,delta,s.players)
  // Step out from behind a teammate, and the other way if a wall is there.
  a.pinned=blocked&&Math.hypot(p[3],p[4])<20?(a.pinned||0)+1:0
  if(a.pinned>20){a.sidestep=-(a.sidestep||(a.id%4<2?1:-1));a.pinned=0}
@@ -412,7 +425,9 @@ function ai(a,b,s,visible,heard,inputs){
  const reload=weapon===a.weapon&&!visible&&!use&&!a.burstLeft&&!a.reload&&a.reserve>0&&
   a.ammo<(spec?.cap||0)*.32&&unseen>(shortBurst?15:45)
  // Measure net progress so running into a corner and hopping in place both count.
- const moving=!visible&&!use&&!holding&&dist(p,goal)>=25&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)
+ // With only a knife, run at them.
+ const charge=visible&&!spec&&range>40
+ const moving=charge||!visible&&!use&&!holding&&dist(p,goal)>=25&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)
  if(!moving){a.probe=null;a.escape=0}
  else if(!a.probe||s.frame-a.probe.frame>=72){
   if(a.probe&&Math.hypot(p[0]-a.probe.x,p[1]-a.probe.y)<36){
@@ -444,8 +459,9 @@ function ai(a,b,s,visible,heard,inputs){
  const ready=!a.burstLeft&&(!a.trigger||spec?.fullAuto&&!a.modes[spec.id])
  // Jump the low wall at the T spawn drop before losing run speed.
  const vault=moving&&p[6]&&p[0]>-495&&p[0]<-140&&p[1]>-728&&p[1]<-649&&Math.sin(route)>.45
+ const way=charge?Math.atan2(delta[1],delta[0]):route
  const settled=range<320||Math.hypot(p[3],p[4])<95
- return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-route):0,r:moving?Math.sin(yaw-route):strafe,reload,use,fire:visible&&!blocked&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
+ return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-way):0,r:moving?Math.sin(yaw-way):strafe,reload,use,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
 }
 function obscured(m,e,d){
  return m.effects.some(o=>{

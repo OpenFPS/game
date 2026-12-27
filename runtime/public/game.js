@@ -588,7 +588,7 @@ for(const [team,field] of modelFields.entries()){
   displayModel(team,chosen[team])
  }
 }
-import {hudLayer} from './hud.js'
+import {hudLayer,named} from './hud.js'
 import {checkInfo,modLine,reportLink} from './mod-info.js'
 let drawMod
 function updateLobby(){
@@ -1204,8 +1204,9 @@ function aimButton(button){
  if(button===2&&state){
   if(!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked){enter();return}
   if(c4)return
-  if(knife){secondary=altTap=true;return}
   const current=state.players[id],code=current.loadout[current.weapon]
+  // Without a gun the knife is in hand, whatever was chosen last.
+  if(knife||!code){secondary=altTap=true;return}
   if(['usp','m4a1','glock18','famas'].includes(code)){net.command({alt:true,code,round});return}
   if(shop[code]?.group==='Snipers'||['aug','sg552'].includes(code)){
    audio.play(map.soundbank?.awp?.zoom,.2,null,220,'weapons');zoom=shop[code].group==='Snipers'?(Number(zoom)+1)%3:!zoom
@@ -1544,7 +1545,7 @@ function frame(now){
   $('task').classList.toggle('urgent',!!s.looseBomb||!!s.bomb)
   const t=Math.ceil(s.time/60),alive=side=>s.players.filter(a=>a.team===side&&a.hp).length
   label($('score'),(s.result?'Next round   ':s.bomb?'C4   ':'◷  ')+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'))
-  label($('objective'),'T  '+s.score[0]+'    ·    '+alive(0)+' vs '+alive(1)+'    ·    '+s.score[1]+'  CT')
+  label($('objective'),s.freeForAll?'':'T  '+s.score[0]+'    ·    '+alive(0)+' vs '+alive(1)+'    ·    '+s.score[1]+'  CT')
   label($('status'),'✚ '+watch.hp+'     ◈ '+watch.armor+(watch.helmet?'  H':''))
   const mode=watch.attach?(watch.suppressed[code]?'DETACHING':'ATTACHING'):watch.suppressed?.[code]?'SUPPRESSED':watch.modes?.[code]?'BURST':''
   if(touch.active&&!touch.editing){
@@ -1580,11 +1581,11 @@ function frame(now){
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!key('Tab')
   if(key('Tab'))scoreboard($('board'),s,id)
-  if(!offline)label($('message'),s.result||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
+  if(!offline)label($('message'),named(s.result,s.names)||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
   if(s.hud||drawMod)(drawMod??=hudLayer($('hud'),at=>{
    const p=new T.Vector3(...at).project(camera)
    return p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1?[50+50*p.x,50-50*p.y]:null
-  }))(s.hud,team)
+  }))(s.hud,team,id,s.names)
   if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
  sky.position.copy(camera.position);sky.userData.cube?.position.copy(camera.position)

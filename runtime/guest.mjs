@@ -51,7 +51,7 @@ export const guest=String.raw`
    return ()=>{timers=timers.filter(t=>t!==timer)}
   },
   look:(id,reach)=>call('look',id,reach),
-  give:(id,code)=>act('give',id,code),
+  give:(id,code,o)=>act('give',id,code,o),
   respawn:id=>act('respawn',id),
   place:(id,o)=>act('place',id,o),
   speed:(id,scale)=>act('speed',id,scale),

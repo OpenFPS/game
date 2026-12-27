@@ -1,5 +1,5 @@
 // This NAV has an empty place directory. Use nearby landmarks in map units.
-const landmarks=[
+export const landmarks=[
  ['CT Spawn',200,2200,-115],['CT Spawn',-360,2200,-115],['T Spawn',-750,-800,120],
  ['T Spawn',400,-800,120],['B Ramp',-830,2210,-65],['B Doors',-1290,2170,0],
  ['B Window',-1290,2530,64],['Bombsite B',-1590,2600,0],['Bombsite B',-1810,2240,0],
