@@ -16,7 +16,9 @@ const LIMIT={bin:48*MB,wav:16*MB,mp3:16*MB,jpg:8*MB,png:8*MB,ttf:2*MB,otf:2*MB,j
 // Compiled code a maintainer has approved, by path and exact contents. Everything else compiled is refused.
 const COMPILED={
   // The engine for mods. sdk/quickjs/build.mjs makes the same bytes from the published packages.
-  'runtime/public/quickjs.wasm':'69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a'
+  'runtime/public/quickjs.wasm':'69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a',
+  // Movement and collision. Built from runtime/motion.cpp with the flags in docs/development.md.
+  'runtime/public/motion.wasm':'5cb6307975000683560b642fa13a2c414c7aecb2317e0857ec58d8ecb06cf1bd'
 }
 const HASHED=/^[0-9a-f]{20}\.(bin|jpg|png|wav|mp3|ttf|otf)$/
 const fail=why=>{throw Error(why)}
@@ -303,7 +305,7 @@ export async function inspect(root='.',base){
   }
   if(map)attempt(pub+file,()=>{
     for(const key of ['geo','renderGeo'])if(map[key])role(map[key],world)
-    if(map.far)role(map.far.geo,world)
+    for(const part of [map.far,map.gate])if(part)role(part.geo,world)
     for(const key of ['collision','baseCollision'])if(map[key])role(map[key],collision)
     const changed=()=>fail('packed part does not match its name')
     for(const [file,spans] of [['images','slices'],['bundle','offsets'],['propBundle','propOffsets']])

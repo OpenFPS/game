@@ -15,7 +15,7 @@ VPhysics/Havok/IVP WebAssembly solver while keeping the same
 | Layer | What it does |
 | --- | --- |
 | `createPhysics(map, {tuning})` | Creates the world: bodies, active list, world trace handle and tuning. |
-| `prepareProps(match)` | Builds one body per `map.loose` prop and per movable (`mobileSolid`) map prop. Props start at their authored pose. |
+| `prepareProps(match)` | Builds one body per `map.loose` prop and per movable map prop: those a map lists in `movers`, or else barrels, tyres and axles. Props start at their authored pose. |
 | `tick(match)` | Fixed 1/60 s step: integrates awake props (gravity, linear/angular damping, velocity clamp), resolves ground contact through the shared world trace, drops entities to sleep, and writes the 11-field debris record back to `match.debris`. Also steps grenade bodies, dropped weapons and ragdoll skeletons. |
 | `strike(id, point, dir, strength)` | Impulse at a point on a prop: velocity change + off-centre torque; wakes the body. Used by bullets, knife, player nudge and blast. |
 | `blast(origin)` | Radial falloff (`5500*(1-r/330)`) around an HE detonation for every loose/heavy prop. |

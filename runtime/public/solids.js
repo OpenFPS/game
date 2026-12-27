@@ -2,39 +2,44 @@
 // tree. Refit changed leaves and their ancestors in the shared WASM layout.
 import * as T from './three.module.min.js'
 export const mobileSolid=name=>/dust_rusty_barrel|carparts_(tire|axel)/.test(name)
+// Which props of a map move and stop players. A map may list them itself, each as
+// [prop, where its solid is in the collision tree, mass, middle, whether it is a box].
+export const moverIds=map=>map.movers?map.movers.map(([id])=>id):map.props.flatMap(([name],id)=>mobileSolid(name)?[id]:[])
 const rad=Math.PI/180
 export function movingCover(map,tree){
- const stack=[],leaves=[],dirty=new Set()
+ const stack=[],leaves=[],dirty=new Set(),listed=map.movers&&new Map(map.movers.map(m=>[m[1],m]))
  for(let k=tree[0];k<tree.length;k+=8){
   while(stack.length&&tree[stack.at(-1)+6]<=k)stack.pop()
   const ref=tree[k+7]
   if(!ref)stack.push(k)
-  else if(ref>0&&tree[ref]===24)leaves.push({k,ref,parents:stack.slice()})
+  else if(listed?listed.has(ref):ref>0&&tree[ref]===24)leaves.push({k,ref,parents:stack.slice()})
  }
  // scenery.py appends cover brushes in placement order. Verify each
  // expected center before changing any part of the collision tree.
- const ids=map.props.flatMap(([name],id)=>mobileSolid(name)?[id]:[])
+ const ids=moverIds(map)
  const items=leaves.sort((a,b)=>a.ref-b.ref).slice(-ids.length)
+ if(items.length!==ids.length)throw Error('Movable props without a solid')
  const rotation=new T.Matrix4(),euler=new T.Euler(),point=new T.Vector3()
  for(const [j,item] of items.entries()){
-  const id=ids[j],[name,x,y,z,pitch,yaw,roll]=map.props[id]
+  const own=listed?.get(item.ref),id=own?own[0]:ids[j],[name,x,y,z,pitch,yaw,roll]=map.props[id]
   const {k,ref}=item
   const center=new T.Vector3(...[0,1,2].map(i=>(tree[k+i]+tree[k+i+3])/2))
   const inv=new T.Matrix4().makeRotationFromEuler(new T.Euler(roll*rad,pitch*rad,yaw*rad,'ZYX')).invert()
   const local=center.sub(point.set(x,y,z)).applyMatrix4(inv)
-  if(local.distanceTo(point.set(0,0,name.includes('barrel')?22.5:0))>3)throw Error('Bad dynamic brush '+id)
+  if(local.distanceTo(point.set(...own?own[3]:[0,0,name.includes('barrel')?22.5:0]))>3)throw Error('Bad dynamic brush '+id)
   const planes=tree.slice(ref+2,ref+98)
   for(let i=0;i<96;i+=4){
    point.fromArray(planes,i)
    planes[i+3]-=point.x*x+point.y*y+point.z*z
    point.applyMatrix4(inv).toArray(planes,i)
   }
-  tree[ref+1]=-1
-  Object.assign(item,{id,planes,original:tree.slice(ref+2,ref+98),bounds:tree.slice(k,k+6),last:null})
+  // Listed ones say what they are made of, and bullets may go through.
+  if(!own)tree[ref+1]=-1
+  Object.assign(item,{id,box:own?.[4],planes,original:tree.slice(ref+2,ref+98),bounds:tree.slice(k,k+6),last:null})
  }
  function update(debris){
   for(const item of items){
-   const {id,k,ref,parents,planes,last}=item
+   const {id,k,ref,parents,planes,last,box}=item
    const o=debris[id]?.length>=11?debris[id]:null
    if(!o&&!last||o&&last&&o[0]===last[0]&&o[1]===last[1]&&o[2]===last[2]&&o[8]===last[8]&&o[9]===last[9]&&o[10]===last[10])continue
    for(const parent of parents)dirty.add(parent)
@@ -46,14 +51,20 @@ export function movingCover(map,tree){
     point.fromArray(planes,i).applyMatrix4(rotation).toArray(tree,base+i)
     tree[base+i+3]=planes[i+3]+point.x*o[0]+point.y*o[1]+point.z*o[2]
    }
-   // First six planes are the rigidly transformed original bounding box.
+   // First six planes are the rigidly transformed original bounding box. A box has its own sides in
+   // the next six, and the first follow the axes of the world.
+   const side=box?24:0
    for(let axis=0;axis<3;axis++){
     let lo=o[axis],hi=lo
     for(let i=0;i<24;i+=8){
-     const c=tree[base+i+4+axis],a=-planes[i+3]*c,b=planes[i+7]*c
+     const c=tree[base+side+i+4+axis],a=-planes[side+i+3]*c,b=planes[side+i+7]*c
      lo+=Math.min(a,b);hi+=Math.max(a,b)
     }
     tree[k+axis]=lo-.01;tree[k+3+axis]=hi+.01
+    if(box)for(const [i,sign,far] of [[8*axis,-1,-lo],[8*axis+4,1,hi]]){
+     tree[base+i]=tree[base+i+1]=tree[base+i+2]=0
+     tree[base+i+axis]=sign;tree[base+i+3]=far
+    }
    }
   }
   if(!dirty.size)return
@@ -74,5 +85,5 @@ export function movingCover(map,tree){
    if(Math.abs(gap)<.2)return id
   }
  }
- return {update,at}
+ return {update,at,refs:items.map(i=>i.ref)}
 }

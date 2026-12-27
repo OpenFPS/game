@@ -4,13 +4,14 @@ import {manifest,binary} from './payload.js'
 import {footfall} from './gait.js'
 import {drawTime,clipTime} from './timing.js'
 import {reloadTicks,silencerTime,tube} from './catalog.js'
-import {mobileSolid} from './solids.js'
+import {moverIds} from './solids.js'
+import {isNoise,noise} from './noises.js'
 import {transmission,enclosure,roomEffects} from './acoustics.js'
 export const [assets,spatial,views]=await Promise.all(['audio.json','spatial.json','views.json'].map(manifest))
 const alias={galil:'galilar',sg552:'sg556',sg550:'scar20',scout:'ssg08',p228:'p250',m249para:'m249',m3super90:'nova',tmp:'mp9',mp5:'mp7'}
 export function mixer(map,sim,surface=()=>'concrete'){
  let ear,room
- const clatter=new Map()
+ const clatter=new Map(),movers=new Set(moverIds(map))
  const strides=new Map()
  const clocks=new Map()
  const cache=new Map(),bus={},levels={music:.4,masterVolume:1},voices=new Set()
@@ -98,6 +99,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
   return clips.get(url)?.arrayBuffer()??binary(url)
  }
  function load(url){
+  if(isNoise(url))return noise(ctx,url)
   if(!cache.has(url))cache.set(url,sound(url).then(b=>ctx.decodeAudioData(b))
    .catch(e=>{console.warn('Audio unavailable',url,e);cache.delete(url)}))
   return cache.get(url)
@@ -199,12 +201,12 @@ export function mixer(map,sim,surface=()=>'concrete'){
   }
   for(const [key,o] of Object.entries(s.debris||{})){
    const old=prev.debris?.[key],name=map.props[key][0]
-   if(!old||!mobileSolid(name)||now-(clatter.get(key)??-Infinity)<140)continue
+   if(!old||!movers.has(+key)||o[2]<-8000||now-(clatter.get(key)??-Infinity)<140)continue
    const speed=Math.hypot(old[3],old[4],old[5])
    const change=Math.hypot(o[3]-old[3],o[4]-old[4],o[5]-old[5])
    if(speed<55||change<45||Math.hypot(o[3],o[4],o[5])>speed)continue
    clatter.set(key,now)
-   const set=spatial.contacts[name.includes('tire')?'thud':'clang']
+   const set=spatial.contacts[!map.movers?name.includes('tire')?'thud':'clang':/barrel|cabinet|microwave/.test(name)?'clang':'thud']
    play(set[(s.frame+Number(key))%set.length],Math.min(.38,change*.002),[o[0],o[1],o[2]+6],210)
   }
   for(const item of s.drops||[]){

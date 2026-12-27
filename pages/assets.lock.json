@@ -1399,10 +1399,6 @@
     "size": 24804,
     "sha256": "36eff30de17838a841d17c2d0f39937f363bd46be62ec59aa33efdc486df24c8"
   },
-  "runtime/public/370dd26bb8d70b9f4d51.bin": {
-    "size": 2330784,
-    "sha256": "370dd26bb8d70b9f4d511c48535a761e9d3fe027b957268784fecb1ab5c62d24"
-  },
   "runtime/public/37195fd3e5ff699308fc.bin": {
     "size": 64128,
     "sha256": "37195fd3e5ff699308fcb0f5676dfa68cc250a6fde239f5e09858b57705b4703"
@@ -2503,6 +2499,10 @@
     "size": 48313,
     "sha256": "670681e9b6acb21ed4033fcb825f67dae290f483a88752b50e069bd9462c98c1"
   },
+  "runtime/public/671db95f649b931ebf9f.bin": {
+    "size": 812348,
+    "sha256": "671db95f649b931ebf9f68305952f96f02006e996d8f443c62d2bf0e3ca9c56b"
+  },
   "runtime/public/6737913d9ddca550e247.jpg": {
     "size": 324177,
     "sha256": "6737913d9ddca550e2476ed191ce870e0c0cc8141bd9e78fecff7dd976b5172b"
@@ -2863,10 +2863,6 @@
     "size": 7694516,
     "sha256": "775ecf0a96dceb672f0ff702c5a353e4a3999ec99183591ee8e14ceab521fa07"
   },
-  "runtime/public/778a978fa073aabde9e3.png": {
-    "size": 378140,
-    "sha256": "778a978fa073aabde9e3e06d51fe03f1612189cf8151b838981638759bbb2003"
-  },
   "runtime/public/778bb17321d8b47072b8.bin": {
     "size": 22464,
     "sha256": "778bb17321d8b47072b82d8c9d6ac35ef9f18605d2449368f3a343865a593a17"
@@ -2990,6 +2986,10 @@
   "runtime/public/7d5dede98e59270d1228.bin": {
     "size": 20352,
     "sha256": "7d5dede98e59270d1228e6799e8e705ac89f9626e66df47224edebfaced18191"
+  },
+  "runtime/public/7d68a49690c93999b912.png": {
+    "size": 378742,
+    "sha256": "7d68a49690c93999b912bf8e642ac3b57c5be0878ff0e33c01601cbe4c375bae"
   },
   "runtime/public/7d85b4f1978696708a71.jpg": {
     "size": 53901,
@@ -4203,10 +4203,6 @@
     "size": 53355,
     "sha256": "b0852a7f4866be00b653bb8e62e082f9c0c1e9821eb6be48dc6771e672d0497f"
   },
-  "runtime/public/b086c7ea4ee3b5667f53.bin": {
-    "size": 773924,
-    "sha256": "b086c7ea4ee3b5667f53f72c4953cff7fee4fdb9f3a408cf7b807b47bd447e8e"
-  },
   "runtime/public/b0e10120697256e7958a.bin": {
     "size": 89856,
     "sha256": "b0e10120697256e7958ade8d6c6ea54a19210519b1481c407dd4a691c534cd12"
@@ -4346,6 +4342,10 @@
   "runtime/public/b80576714c7df6039aa1.jpg": {
     "size": 7764,
     "sha256": "b80576714c7df6039aa1d98753e0636ba2d58e6c47a1a1fb24146c5438ac4c9a"
+  },
+  "runtime/public/b830d527a26aec5bc2d3.bin": {
+    "size": 2330784,
+    "sha256": "b830d527a26aec5bc2d395685f98d55d79a872b9725ccf656176d92c44d9042a"
   },
   "runtime/public/b850f676035f3ab4e026.jpg": {
     "size": 79113,
@@ -5811,6 +5811,10 @@
     "size": 220544,
     "sha256": "f3c3f3df0bbbe93b7d5ec4ff5c20f809e3b5c4731a74f6e8e3aa94e52f35f206"
   },
+  "runtime/public/f3ec2e67b25a9c823307.bin": {
+    "size": 1152,
+    "sha256": "f3ec2e67b25a9c823307bb7434cae82eb2952bb5eab6ef43a45d114f062515b6"
+  },
   "runtime/public/f420f62408e6679f5204.bin": {
     "size": 444576,
     "sha256": "f420f62408e6679f5204b4ffa6e3f4b3e49dcee9b5b99961295179fd6acb5a88"
@@ -6191,6 +6195,8 @@
     "size": 44144,
     "sha256": "fffe9ccc0ed1dd44f2b50c8e81f0e21b5a6cc73cdaed6d37ec93165b2f4342e6"
   },
+  "runtime/public/fixtures-view.js": "source",
+  "runtime/public/fixtures.js": "source",
   "runtime/public/fonts.css": "source",
   "runtime/public/gait.js": "source",
   "runtime/public/game.js": "source",
@@ -6234,18 +6240,19 @@
     "sha256": "1a89ac6148cd0ca0c08a0a52f578a8aff915fca82289f0327c88125223c5471a"
   },
   "runtime/public/motion.wasm": {
-    "size": 22348,
-    "sha256": "de2398b7f6d90297f50c637931373158026480ed9928fb75bdf2545747e5592d"
+    "size": 24012,
+    "sha256": "5cb6307975000683560b642fa13a2c414c7aecb2317e0857ec58d8ecb06cf1bd"
   },
   "runtime/public/movement.js": "source",
   "runtime/public/network.js": "source",
+  "runtime/public/noises.js": "source",
   "runtime/public/office-radar.json": {
     "size": 27525,
     "sha256": "3d54845d65bbb4e187f4228329cfc5ac18a83d8189fc54d081534d050bdd83d2"
   },
   "runtime/public/office.json": {
-    "size": 96824,
-    "sha256": "66db9235ce5c768ca06bbccde65135b9f83a27348744ac141bbe8c49b667676a"
+    "size": 104236,
+    "sha256": "d9b7af2fdb7ac546ba603fb5ea24069ab27de713c16008e3f0fe381d396310a3"
   },
   "runtime/public/outfit-0-0.jpg": {
     "size": 10427,

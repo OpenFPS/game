@@ -53,3 +53,9 @@ static const float QUICK=8,PRESS=2,LEAST=1.5f,REFILL=3,REFILL_MOVED=9,MOVED=64,A
 // Close to the ground the player counts as standing on it.
 static const float REACH=2,RISING=140,STEP=18;
 }
+
+// Climbing, from recordings of the running game: speed up and sideways, the
+// share kept sideways, how near the ladder must be, and the push of a jump.
+namespace climbing {
+static const float SPEED=200,ASIDE=.2f,REACH=2,LEAP=270,GO_SHARE=.78f;
+}

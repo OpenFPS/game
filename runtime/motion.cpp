@@ -21,6 +21,9 @@ static int end;
 API void init(int n){end=n;}
 // Clip a segment to each convex brush expanded by the player hull.
 static Vec3 normal;
+// A brush of this kind is a ladder: solid for players only, and what they last met was one.
+static const float LADDER=131072;
+static bool rungs=false;
 API float hitNormal(int i){return normal[i];}
 static inline Vec3 cross(Vec3 u, Vec3 v){
  return {u.y*v.z-u.z*v.y,u.z*v.x-u.x*v.z,u.x*v.y-u.y*v.x};
@@ -39,12 +42,13 @@ static void terrainHit(float* t,Vec3 o,Vec3 d,float& best){
  float f=dot(b,q)/det;
  if(f<=1e-6f||f>=best)return;
  Vec3 n=cross(a,b);
- normal=n*((det<0?-1.f:1.f)/size(n));best=f;
+ normal=n*((det<0?-1.f:1.f)/size(n));best=f;rungs=false;
 }
 // Set while a quarter of the player's base is swept, which still counts as a player.
 static bool QUARTER=false;
 static float worldTrace(float x,float y,float z,float dx,float dy,float dz,float h,float r){
  float best=1;
+ rungs=false;
  const bool player=r==16||QUARTER;
  const float xmin=fminf(x,x+dx)-r,xmax=fmaxf(x,x+dx)+r;
  const float ymin=fminf(y,y+dy)-r,ymax=fmaxf(y,y+dy)+r;
@@ -94,6 +98,7 @@ static float worldTrace(float x,float y,float z,float dx,float dy,float dz,float
   if(leave>enter){
    // Let the player leave a hull that rolled over them between ticks.
    if(enter<0&&player&&data[ref+1]<0)continue;
+   rungs=data[ref+1]==LADDER;
    if(enter<0){normal={};return 0;}
    best=enter;normal=hit;
   }
@@ -166,10 +171,10 @@ static float sweep(float x,float y,float z,float dx,float dy,float dz,float h,fl
   if(enter<0){
    // An overlapping spawn must be allowed to walk clear. Block expansion
    // into an occupied head space on a stationary clearance check.
-   if(!dx&&!dy&&!dz){normal={};return 0;}
+   if(!dx&&!dy&&!dz){normal={};rungs=false;return 0;}
    continue;
   }
-  best=fmaxf(0,enter-.03125f/fabsf(dot(d,n)));normal=n;bodyHit=true;
+  best=fmaxf(0,enter-.03125f/fabsf(dot(d,n)));normal=n;bodyHit=true;rungs=false;
  }
  return best;
 }
@@ -287,6 +292,54 @@ static void settle(Vec3 v,float h,bool aloft){
  if(z<=floor+.1f&&vz<=0&&(floor<=z||sweep(state[0],state[1],z,0,0,floor+.04f-z,h)==1)){z=fmaxf(z,floor+.04f);ground=1;}
  vz=ground?0:fmaxf(vz-GRAVITY*TICK/2,-TOP_SPEED);
 }
+// How far up (radians) the player looks: only climbing depends on it. Set before each tick.
+static float PITCH=0;
+API void look(float pitch){PITCH=pitch;}
+// One tick on a ladder, if there is one within reach and the player holds on to it or moves into it.
+// Bit 4 of state 12 remembers holding on. False leaves the tick to the usual movement.
+// Every number was read off recordings of the original game: test/reference/movement/ladders.json.
+static bool leapt=false;
+static bool climb(float f,float r,float yaw,int jump,float share,float h){
+ float &z=state[2],&ground=state[6];
+ const bool held=(int)state[12]&4;
+ leapt=false;
+ state[12]=(int)state[12]&3;
+ const float level=cosf(PITCH),a=cosf(yaw),b=sinf(yaw);
+ Vec3 wish={f*a*level+r*b,f*b*level-r*a,f*sinf(PITCH)};
+ const float l=size(wish);
+ if(!held&&!l)return false;
+ Vec3 wall{};bool found=false;
+ for(int i=held?-4:0;i<(l?2:0)&&!found;i++){
+  // Holding on, feel for it on all four sides. Otherwise where the player goes, and there on the level.
+  Vec3 to=i==-4?Vec3{1,0,0}:i==-3?Vec3{-1,0,0}:i==-2?Vec3{0,1,0}:i==-1?Vec3{0,-1,0}:
+   i==0?wish*(1/l):Vec3{f*a+r*b,f*b-r*a,0};
+  if(i==1){const float n=size(to);if(!n)break;to=to*(1/n);}
+  found=sweep(state[0],state[1],z,to.x*climbing::REACH,to.y*climbing::REACH,to.z*climbing::REACH,h)<1&&rungs;
+  wall=normal;
+ }
+ if(!found||dot(wall,wall)<.01f||fabsf(wall.z)>WALKABLE)return false;
+ if(jump){
+  // Let go. The rest of this tick is a fall.
+  state[3]=wall.x*climbing::LEAP;state[4]=wall.y*climbing::LEAP;state[5]=0;ground=0;leapt=true;
+  return false;
+ }
+ Vec3 v{};
+ if(l){
+  // Into the ladder means up, away from it down. Sideways is slow unless you face along it.
+  const float speed=climbing::SPEED*share*(CSGO?climbing::GO_SHARE:1),n=fminf(1,fmaxf(fabsf(f),fabsf(r)))/fmaxf(fabsf(f),fabsf(r));
+  wish=wish*(n*speed);
+  const float away=dot(wish,wall),whole=size(wish);
+  Vec3 aside=wish-wall*away;
+  if(away<-.707f*whole){aside.x*=climbing::ASIDE;aside.y*=climbing::ASIDE;}
+  v=aside;v.z-=away;
+  if(ground&&away>0)v=v+wall*(climbing::SPEED*(CSGO?climbing::GO_SHARE:1));
+ }
+ v=slide(v,h,TICK);
+ ground=v.z<=0&&footing(go::REACH,h)<1;
+ if(ground)v.z=0;
+ state[3]=v.x;state[4]=v.y;state[5]=v.z;state[12]+=4;
+ return true;
+}
 // state: 7 view pose, 8 jump held, 9 fatigue, 10 ticks into a stance change,
 // 11 which change (1 down, 2 up), 12 crouched hull.
 static float tickSource(float f,float r,float yaw,int jump,int duck,int walk,float speed){
@@ -312,10 +365,11 @@ static float tickSource(float f,float r,float yaw,int jump,int duck,int walk,flo
   else if(change!=2){change=2;ticks=0;}
   else if(++ticks>=UP){small=false;change=0;}
  }else if(change==1&&++ticks>=UP)change=0; // A tap still dips.
- state[12]=small;
+ state[12]=small+((int)state[12]&4);
  pose=change==1?72-18*ticks/DOWN:change==2?54+18*ticks/UP:small?54:72;
  const bool crouching=small||change!=0;
  const bool launch=stood&&jump&&(AUTO_HOP||!state[8]);
+ if(climb(f,r,yaw,jump&&!launch,slow?CROUCH_SHARE:1,small?54:72)){state[8]=jump;tired=rest(tired);return 0;}
  state[8]=jump;
  tired=rest(tired);
  Vec3 v={state[3],state[4],0};
@@ -325,7 +379,7 @@ static float tickSource(float f,float r,float yaw,int jump,int duck,int walk,flo
  if(l)heading=heading*(1/l);
  const float top=speed*(walk?WALK_SHARE:1)*(slow?CROUCH_SHARE:1),wanted=fminf(1,l)*top;
  // Steering is weaker while drifting up slowly, at the top of a jump.
- const float half=GRAVITY*TICK/2,rise=stood?0:vz+half;
+ const float half=GRAVITY*TICK/2,rise=stood||leapt?0:vz+half;
  const float grip=rise>0&&rise<=go::RISING?.25f:1;
  if(launch){
   const float keep=hopKeep(v,half,speed);v=v*keep;
@@ -378,12 +432,13 @@ static float tickCsgo(float f,float r,float yaw,int jump,int duck,int walk,float
    if(small&&low<=.75f){small=false;z-=drop;}
   }
  }
- state[12]=small+2*(duck!=0);pose=72-18*low;
+ state[12]=small+2*(duck!=0)+((int)state[12]&4);pose=72-18*low;
  // Changing stance in the air looks for the ground again. Standing up onto it
  // this way costs no fatigue.
  const bool turned=air&&small==tall;
  if(turned&&vz<=RISING&&footing(REACH,small?54:72)<1){ground=1;vz=0;}
  const bool stood=ground,launch=stood&&jump&&(AUTO_HOP||!state[8]);
+ if(climb(f,r,yaw,jump&&!launch,1-(1-CROUCH)*low,small?54:72)){state[8]=jump;tired=fmaxf(0,tired-RECOVERY*TICK);return 0;}
  state[8]=jump;
  const float fit=vigour(tired);
  tired=fmaxf(0,tired-RECOVERY*TICK);
@@ -396,7 +451,7 @@ static float tickCsgo(float f,float r,float yaw,int jump,int duck,int walk,float
  const float top=speed*fit*fit*(1-(1-CROUCH)*low)*(walk&&!before&&!want?WALK:1);
  const float wanted=fminf(1,l)*top;
  // Steering is weaker while drifting up slowly, at the top of a jump.
- const float rise=ground?0:turned?vz:vz+GRAVITY*TICK/2;
+ const float rise=ground||leapt?0:turned?vz:vz+GRAVITY*TICK/2;
  const float grip=rise>0&&rise<=RISING?.25f:1;
  if(launch){
   const float half=GRAVITY*TICK/2;

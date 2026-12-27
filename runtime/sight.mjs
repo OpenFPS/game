@@ -2,16 +2,17 @@
 // that a changed browser cannot show them through walls.
 import {readFileSync} from 'node:fs'
 import {map} from './match.mjs'
+import {fixtures} from './public/fixtures.js'
 const read=name=>readFileSync(new URL(name,import.meta.url))
 // Only large solids hide a player. Crates, cars, plants and railings leave gaps, so they never do.
 const large=120
-let root,end,cells
+let root,end,cells,changing
 const {exports:w}=new WebAssembly.Instance(new WebAssembly.Module(read('public/motion.wasm')))
 {
  const bytes=read('public/'+map.collision),tree=new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4)
  const data=new Float32Array(w.memory.buffer,w.buffer(),tree.length)
  data.set(tree);w.init(data.length)
- root=data[0];end=data.length;cells=data
+ root=data[0];end=data.length;cells=data;changing=fixtures(map,data)
  for(let i=data[0];i<data.length;i+=8){
   const k=data[i+7]
   if(k<=0||data[k+1]>0)continue
@@ -98,6 +99,7 @@ export function known(match,team){
  if(sides?.round!==match.round)memory.set(match,sides={round:match.round,pairs:[{},{}],last:[{},{}],since:[{},{}],at:[-1,-1],bomb:[true,true]})
  if(sides.at[team]===match.frame)return sides
  sides.at[team]=match.frame
+ changing.update(match)
  const ears=match.players.filter(a=>a.hp&&a.team===team),last=sides.last[team],since=sides.since[team],{frame}=match
  for(const e of match.players){
   if(e.team===team)continue

@@ -18,7 +18,7 @@ const props=new Map() // prop name -> [mesh file, map, centred]
 for(const {data} of Object.values(maps)){
  const own=data!=='map.json',map=own?combine([shared,JSON.parse(read('public/'+data))]):shared
  const names=new Set(own?[]:map.props.map(p=>p[0]))
- for(const [id] of map.loose)names.add(map.props[id][0])
+ for(const [id] of [...map.loose,...map.movers||[]])names.add(map.props[id][0])
  for(const name of names)if(map.scenery[name]&&!props.has(name))props.set(name,[map.scenery[name][0][1],map,!own])
 }
 

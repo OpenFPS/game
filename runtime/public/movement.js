@@ -72,6 +72,7 @@ export function advance(sim,i,a,players,predictCarrier,rules=stock){
   const p=other.p
   sim.body(p[0],p[1],p[2],p[7])
  }
+ sim.look(i.pitch||0)
  return sim.tick(i.f||0,i.r||0,i.yaw||0,i.jump,i.duck,i.walk,limit(a,i,predictCarrier)*(Number.isFinite(a?.speedScale)?Math.max(.1,Math.min(3,a.speedScale)):1)*(a?.game==='csgo'&&!a.p[6]?1:a?.tag??1))
 }
 

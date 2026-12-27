@@ -12,7 +12,8 @@
 
 import {toss} from './toss.mjs'
 import {step as flyGrenade} from './grenade.mjs'
-import {mobileSolid,movingCover} from './public/solids.js'
+import {mobileSolid,movingCover,moverIds} from './public/solids.js'
+import {fixtures} from './public/fixtures.js'
 import {links,ids} from './public/body-links.js'
 import {parts,weight,heft,thick,range} from './body-parts.mjs'
 import {read,gunBounds} from './physics-data.mjs'
@@ -110,12 +111,11 @@ function propCover(map,w){
  if(covers.has(w))return covers.get(w)
  const start=new Float32Array(w.memory.buffer,w.buffer(),1000000),size=start[start[0]+6] // the root's miss link is the end
  const tree=start.subarray(0,size)
- const moving=movingCover(map,tree),refs=[]
- for(let k=tree[0];k<size;k+=8)if(tree[k+7]>0&&tree[tree[k+7]]===24)refs.push(tree[k+7]) // the same pick as movingCover
- const flags=refs.sort((a,b)=>a-b).slice(-map.props.filter(p=>mobileSolid(p[0])).length).map(ref=>ref+1)
+ const moving=movingCover(map,tree),changing=fixtures(map,tree)
+ const flags=moving.refs.map(ref=>[ref+1,tree[ref+1]])
  const cover={
-  hide(){for(const f of flags)tree[f]=1},
-  show(debris){for(const f of flags)tree[f]=-1;moving.update(debris)}
+  hide(m){changing.update(m);for(const [f] of flags)tree[f]=1},
+  show(m){changing.update(m);for(const [f,made] of flags)tree[f]=made;moving.update(m.debris)}
  }
  covers.set(w,cover)
  return cover
@@ -132,10 +132,10 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
  const grenades=new Map()     // grenade -> body
  const drops=new Map()        // item -> {body, z, safe}
  const falls=new Map()        // actor id -> skeleton
- const heavy=[]
+ const heavy=[],movers=new Set(moverIds(map)),mass=new Map(map.movers?.map(m=>[m[0],m[2]])),hung=new Set(map.hung?.map(([id])=>id))
  map.props.forEach((p,id)=>{
   const [,x,y,z,,,,solid]=p
-  if(solid!==6||!mobileSolid(p[0]))return
+  if(solid!==6||!movers.has(id))return
   heavy.push([id,x,y,z,15])
  })
  const normal=()=>[w.hitNormal(0),w.hitNormal(1),w.hitNormal(2)]
@@ -252,12 +252,12 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   for(const [id,x,y,z,r] of [...map.loose,...heavy]){
    const key=String(id),o=match.debris[key]
    const [name,,,,pitch,yaw,roll]=map.props[id]
-   const solid=mobileSolid(name),shape=propShape(name,r,hulls.get(name))
+   const solid=movers.has(id),shape=propShape(name,r,hulls.get(name))
    const euler=o&&o.length>=11?o.slice(8,11):[(pitch||0)*rad,(yaw||0)*rad,(roll||0)*rad]
    const b=newBody([0,0,0],[0,1,2].map(j=>Math.max(...shape.points.map(v=>Math.abs(v[j])))),
-    solid?(name.includes('tire')?T.propMass.tire:name.includes('axel')?T.propMass.axel:T.propMass.barrel):Math.max(T.propMass.min,r*T.propMass.perRadius),
+    mass.get(id)??(solid?(name.includes('tire')?T.propMass.tire:name.includes('axel')?T.propMass.axel:T.propMass.barrel):Math.max(T.propMass.min,r*T.propMass.perRadius)),
     {euler,r,kind:'box'})
-   b.shape=shape;b.heavy=solid
+   b.shape=shape;b.heavy=solid;b.hung=hung.has(id)
    const c=q.rot(b.quat,shape.centre),base=o?o:[x,y,z]
    b.pos=[base[0]+c[0],base[1]+c[1],base[2]+c[2]]
    const [,,,,p,t,l]=map.props[id],turn=q.fromEuler((p||0)*rad,(t||0)*rad,(l||0)*rad)
@@ -732,6 +732,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   const b=bodies.get(String(id));if(!b)return false
   // Out of the way: still, unseen and out of reach until shown again or the round ends.
   if(action==='hide'){
+   if(map.movers&&!b.away)unsettle(b)
    if(!b.away)b.away=[b.pos.slice(),b.frozen]
    held.delete(b);b.pos=[b.pos[0],b.pos[1],-9000];b.frozen=true;stop(b);place(b);show(m,id,b)
    return true
@@ -801,6 +802,15 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   for(const t of ties)t.h=null
  }
 
+ // What stood on something that has moved away falls after it. Pictures hang from their nails.
+ function unsettle(b,from=b.pos){
+  for(const o of bodies.values()){
+   if(o===b||o.frozen||o.hung&&!o.loosed||!still(o)||!o.mid)continue
+   const d=v3.sub(o.pos,from)
+   if(d[2]<=0||d[2]>b.reach+o.reach||Math.hypot(d[0],d[1])>b.reach+o.reach)continue
+   if(o.pos[2]-o.half[2]>from[2]-b.half[2]+1&&Math.abs(d[0])<b.half[0]+o.half[0]+2&&Math.abs(d[1])<b.half[1]+o.half[1]+2)wake(o)
+  }
+ }
  // --- tick -----------------------------------------------------------------
  function tick(m){
   if(!bodies.size)prepareProps(m)
@@ -815,7 +825,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
    for(const o of drops.values())if(v3.len(v3.sub(o.body.pos,b.pos))<50)rouse(o.body) // whatever lay on it falls
   }
   for(const g of [...grenades.keys()])if(!m.thrown.includes(g))grenades.delete(g)
-  cover.hide()
+  cover.hide(m)
   const guns=[...drops.values()].map(d=>d.body),dt=step/T.substeps
   const solids=[...bodies.values(),...guns]
   const linear=T.linearDamp**(1/T.substeps),turning=T.spinDamp**(1/T.substeps),drag=T.dropAirDrag**(1/T.substeps)
@@ -834,6 +844,11 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
     integrate(b,dt);keepInside(b)
     for(let j=0;j<3;j++){b.vel[j]*=b.drop?drag:linear;b.angVel[j]*=turning}
    }
+  }
+  if(map.movers)for(const b of bodies.values())if(!still(b)&&b.axes){
+   b.loosed=true
+   if(!b.left)b.left=b.pos.slice()
+   else if(v3.len(v3.sub(b.pos,b.left))>3){unsettle(b,b.left);b.left=b.pos.slice()}
   }
   for(const b of solids)if(!still(b)){
    const slow=b.drop?T.dropSettleSpeed:T.settleSpeed,calm=b.drop?T.dropSettleSpin:T.sleepAngular
@@ -863,7 +878,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
    show(m,key,b)
   }
   // dropped weapons
-  cover.show(m.debris)
+  cover.show(m)
   for(const [item,{body:b,z,safe}] of drops){
    if(b.rest&&item.p[2]===b.pos[2]-z)continue
    // put a weapon back where it was dropped if it leaves the playable area
@@ -903,7 +918,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
  {
   const all=new Float32Array(w.memory.buffer,w.buffer(),1000000),tree=all.subarray(0,all[all[0]+6])
   for(let j=tree[0]+7;j<tree.length;j+=8)if(-tree[j]>0)triangles++
-  for(const [name,,,,,,,solid] of map.props)if(solid===6&&!mobileSolid(name)&&!name.includes('rockcliff'))statics++
+  for(const [id,[name,,,,,,,solid]] of map.props.entries())if(solid===6&&!movers.has(id)&&!name.includes('rockcliff'))statics++
  }
 
  return {revive(id){falls.delete(id)},tick,projectile,fall,drop,strike,blast,reset,handle,heavy,statics,triangles,tuning:T,

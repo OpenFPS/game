@@ -26,14 +26,16 @@ import {launch,step,FUSE,LOOK,SMOKE} from './grenade.mjs'
 import {pinTicks} from './public/timing.js'
 import {cover} from './cover.mjs'
 import {movingCover} from './public/solids.js'
-let shotHulls
-export const penetrate=cover(map.collision,tree=>shotHulls=movingCover(map,tree))
+import {fixtures,paneBetween} from './public/fixtures.js'
+let shotHulls,shotFixtures
+export const penetrate=cover(map.collision,tree=>{shotHulls=movingCover(map,tree);shotFixtures=fixtures(map,tree)})
 const data=file('public/'+map.collision)
 new Uint8Array(w.memory.buffer,w.buffer(),data.length).set(data)
 w.init(data.length/4)
-const hulls=movingCover(map,new Float32Array(w.memory.buffer,w.buffer(),data.length/4))
+const tree=new Float32Array(w.memory.buffer,w.buffer(),data.length/4),hulls=movingCover(map,tree),walls=fixtures(map,tree)
 function syncCover(m){
  hulls.update(m.debris);shotHulls.update(m.debris)
+ walls.update(m);shotFixtures.update(m)
 }
 const actor=new Float32Array(w.memory.buffer,w.actor(),16)
 export function move(p,i,a,players,rules){
@@ -69,7 +71,7 @@ for(const start of nodes)for(const id of start.links){
  const rise=groundAt(b,portal)-groundAt(a,portal)
  // Prefer the ramp over a chain of jumps onto boxes. Compare heights
  // at the shared edge so a long continuous incline has no jump cost.
- const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)
+ const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)+(map.glass&&paneBetween(map,0,...[start,end].map(n=>[n.mid[0],n.mid[1],n.mid[2]+30]),2)>=0?8:0)
  end.incoming.push({start,cost,portal:portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?22:0))})
 }
 function distancesTo(end){
@@ -536,8 +538,39 @@ function nudge(m,a,i){
   if(id==null)continue
   const nx=-w.hitNormal(0),ny=-w.hitNormal(1),into=ux*nx+uy*ny
   if(into<.25)continue
-  m.physics.strike(id,point,[nx,ny,.06],(i.walk?340:790)*into)
+  // Enough to get something heavier moving against the grip of the floor.
+  if(!hung.has(id))m.physics.strike(id,point,[nx,ny,.06],Math.max(i.walk?340:790,(i.walk?14:36)*(masses.get(id)||0))*into)
   return
+ }
+}
+const masses=new Map(map.movers?.map(m=>[m[0],m[2]])),hung=new Map(map.hung),fragile=new Map(map.fragile?.map(([id,hp])=>[id,hp]))
+// Pictures, the television and the like stay on the wall until something hits them hard enough.
+const hangs=(m,id,force)=>hung.has(id)&&!m.debris[id]&&force<=hung.get(id)
+// Cardboard, crockery and screens break. True once this one has.
+function bruise(m,id,amount){
+ if(!fragile.has(id))return false
+ const left=(m.worn[id]??fragile.get(id))-amount
+ m.worn[id]=left
+ if(left>0)return false
+ // Out of the way like any prop a mode hides. Browsers see that and show the pieces.
+ if(!m.physics?.handle(m,'hide',id)){const [,x,y]=map.props[id];m.debris[id]=[x,y,-9000,0,0,0,0,0]}
+ return true
+}
+function smash(m,k){m.broken|=1<<k}
+function smashAlong(m,a,b,wide){for(let k;(k=paneBetween(map,m.broken,a,b,wide))>=0;)smash(m,k)}
+// The garage gate opens for whoever first comes near it. Soda machines sell a can at a time.
+const overlaps=(p,b)=>p[0]+16>b[0]&&p[0]-16<b[3]&&p[1]+16>b[1]&&p[1]-16<b[4]&&p[2]+p[7]>b[2]&&p[2]<b[5]
+function touch(m,a,i){
+ if(m.gate==null&&map.gate?.near.some(b=>overlaps(a.p,b)))m.gate=m.frame
+ const pressed=i.use&&!a.pressing;a.pressing=!!i.use
+ if(!pressed||!m.physics)return
+ for(const [k,[x,y,z,cx,cy,cz,cans]] of (map.soda||[]).entries()){
+  const e=eye(a.p),d=[x-e[0],y-e[1],z-e[2]],far=Math.hypot(...d),c=Math.cos(a.pitch)
+  if(far>96||(d[0]*Math.cos(a.yaw)*c+d[1]*Math.sin(a.yaw)*c+d[2]*Math.sin(a.pitch))/far<.8)continue
+  const sold=m.sold[k]??=[0,-999]
+  if(sold[0]>=cans.length||m.frame-sold[1]<210)continue
+  m.physics.handle(m,'move',cans[sold[0]++],{at:[cx+8,cy,cz],velocity:[70,Math.sin(m.frame)*25,20],spin:[4,0,3]})
+  sold[1]=m.frame
  }
 }
 // The small junk props can be displaced without blocking a player's hull.
@@ -546,6 +579,7 @@ function pushProps(m,p,blast=false){
  if(!blast&&Math.abs(p[3])+Math.abs(p[4])<45)return
  for(let k=0;k<map.loose.length;k++){
   const item=map.loose[k],id=item[0],r=item[4],obj=m.debris[id]
+  if(!blast&&hung.has(id)&&!obj)continue
   const x=obj?obj[0]:item[1],dx=x-p[0],reach=blast?300:r+16
   if(Math.abs(dx)>reach)continue
   const y=obj?obj[1]:item[2],dy=y-p[1],z=obj?obj[2]:item[3],dz=z-p[2]
@@ -556,6 +590,7 @@ function pushProps(m,p,blast=false){
   let speed
   if(blast){
    if(w.trace(...p,dx,dy,dz,0)<.98)continue
+   if(bruise(m,id,98*Math.exp(-4.5*(distance/384)**2))||hangs(m,id,5500*(1-distance/reach)))continue
    speed=460*(1-distance/reach)
   }else{
    speed=(p[3]-(obj?.[3]||0))*nx+(p[4]-(obj?.[4]||0))*ny
@@ -575,14 +610,33 @@ function grenadeBodies(m,owner){
  }
 }
 const reach=(a,b)=>w.trace(...a,b[0]-a[0],b[1]-a[1],b[2]-a[2],0)
+// A grenade goes through a window and loses more than half of its speed.
+function passGlass(m,g){
+ if(map.glass&&paneBetween(map,m.broken,g.p,g.p.map((x,j)=>x+g.v[j]/60),2)>=0){
+  smashAlong(m,g.p,g.p.map((x,j)=>x+g.v[j]/60),2);g.v=g.v.map(v=>v*.4)
+ }
+}
 function fly(m,g){
  grenadeBodies(m,g.owner)
+ passGlass(m,g)
  const hit=step(g,w,undefined,m.mix.grenades)
  if(hit&&Math.hypot(...hit.before.map((x,j)=>x-g.v[j]))>95)g.bounced=m.frame
+}
+// What an explosion does to windows and to the bigger things that break.
+function shatter(m,at,power=1){
+ for(const [k,[,...b]] of (map.glass||[]).entries()){
+  const d=[0,1,2].map(j=>(b[j]+b[j+3])/2-at[j]),far=Math.hypot(...d)
+  if(far<300&&w.trace(...at,...d,0)>.97)smash(m,k)
+ }
+ for(const [id] of map.movers||[])if(fragile.has(id)){
+  const o=m.debris[id]??map.props[id].slice(1),d=[0,1,2].map(j=>o[j]-at[j]+(j===2?8:0)),far=Math.hypot(...d)
+  if(far<330&&w.trace(...at,...d,0)*far>=far-32)bruise(m,id,98*power*Math.exp(-4.5*(far/384)**2))
+ }
 }
 // Everything an HE grenade does, for grenades and for modes.
 function explode(m,at,owner,power=1){
  pushProps(m,at,true)
+ shatter(m,at,power)
  if(m.mode?.hit)for(const {id,at:to} of m.physics?.handle?.(m,'list')??[]){
   const d=to.map((x,j)=>x-at[j]),far=Math.hypot(...d)
   if(far<330&&w.trace(...at,...d,0)*far>=far-32)m.mode.hit({prop:id,from:owner.id,weapon:'he',amount:98*power*Math.exp(-4.5*(far/384)**2),at:to})
@@ -619,7 +673,7 @@ function advanceGrenades(m){
  m.effects=m.effects.filter(g=>--g.life>0)
  m.thrown=m.thrown.filter(g=>{
   if(m.result)return false
-  if(m.physics){grenadeBodies(m,g.owner);m.physics.projectile(g,w,m.frame,m.mix.grenades)}
+  if(m.physics){grenadeBodies(m,g.owner);passGlass(m,g);m.physics.projectile(g,w,m.frame,m.mix.grenades)}
   else fly(m,g)
   if(--g.fuse>0)return true
   if(g.kind==='smoke'){
@@ -726,15 +780,18 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight})
  let f=w.trace(...e,...dir.map(v=>v*nearest),0),path,normal,expired=false
  const propHit=(prop,at,far)=>m.mode?.hit?.({prop,from:a.id,weapon:gun.id,at,
   amount:melee?a.stab?65:a.slashDamage:hitDamage(gun,'chest',far,as,path)})
+ const propDamage=(far,way=path)=>melee?a.stab?65:a.slashDamage:hitDamage(gun,'chest',far,as,way)
  function mark(distance,n,through=false){
   const pos=e.map((v,j)=>Math.round((v+dir[j]*distance)*16)/16)
   m.impacts.push([++m.mark,m.frame,a.id,+melee,...pos,...n.map(v=>Math.round(v*1000)/1000)])
-  if(m.physics&&!through){
+  // A bullet that goes through one side of a prop has hit it all the same.
+  if(m.physics&&(!through||map.movers&&n.reduce((s,v,j)=>s+v*dir[j],0)<0)){
    const id=hulls.at(pos)
    if(id!=null){
     const impulse=melee?390:ammunition[gun.id].force
-    m.physics.strike(id,pos,dir,impulse)
+    if(!hangs(m,id,impulse))m.physics.strike(id,pos,dir,impulse)
     propHit(id,pos,distance)
+    bruise(m,id,propDamage(distance,through?null:path))
     m.impacts.at(-1)[13]=id
    }
   }
@@ -754,6 +811,7 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight})
  }
  // It does not get as far as that yet.
  const later=flying&&(!victim||f<1)&&f*nearest>to,end=later?to:nearest*f
+ if(map.glass){const to=e.map((v,j)=>v+dir[j]*(end+1));smashAlong(m,start,to,0)}
  // Small props receive impulse without shielding a player behind a tin can.
  for(const [id,x,y,z,r] of map.loose||[]){
   const obj=m.debris[id],cx=(obj?.[0]??x)-e[0],cy=(obj?.[1]??y)-e[1],cz=(obj?.[2]??z)-e[2]
@@ -761,6 +819,7 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight})
   if(along<from||along>end||cx*cx+cy*cy+cz*cz-along*along>r*r)continue
   // Keep light debris controllable while preserving projectile differences.
   propHit(+id,[cx+e[0],cy+e[1],cz+e[2]],along)
+  if(bruise(m,id,propDamage(along))||hangs(m,id,melee?390:ammunition[gun.id].force))continue
   const speed=Math.min(520,(melee?390:ammunition[gun.id].force)*.7/Math.max(4,r))
   m.debris[id]=[cx+e[0],cy+e[1],cz+e[2],speed*dir[0],speed*dir[1],115+speed*dir[2]*.4,0,r]
  }
@@ -881,7 +940,7 @@ export class Match{
   this.bullets=this.timeScale=undefined
   this.lastHE=[]
   this.orders=[]
-  this.frame=0;this.time=120*60;this.bomb=null;this.result='';this.round++;this.feed=[];this.thrown=[];this.effects=[];this.debris={};this.impacts=[];this.mark=0
+  this.frame=0;this.time=120*60;this.bomb=null;this.result='';this.round++;this.feed=[];this.thrown=[];this.effects=[];this.debris={};this.broken=0;this.gate=undefined;this.worn={};this.sold=[];this.impacts=[];this.mark=0
   syncCover(this)
   // Map spawns are above the floor. Settle before prediction, firing or
   // landing penalties begin, using the same hull as regular movement.
@@ -1203,6 +1262,12 @@ export class Match{
    if(a.throwDelay===36)this.release(a)
    nudge(this,a,i)
    pushProps(this,a.p)
+   touch(this,a,i)
+   // Bots put an elbow through a window that is in their way.
+   if(map.glass&&!inputs[a.id]&&i.f&&this.frame%12===a.id){
+    const e=eye(a.p),r=i.r||0,c=Math.cos(a.yaw)*i.f+Math.sin(a.yaw)*r,d=Math.sin(a.yaw)*i.f-Math.cos(a.yaw)*r,k=paneBetween(map,this.broken,e,[e[0]+30*c,e[1]+30*d,e[2]])
+    if(k>=0)smash(this,k)
+   }
    const throwing=a.throwDelay>24
    if(!a.knife||throwing)a.windup=0
    // A loaded shotgun can interrupt a tube reload once the action is ready.

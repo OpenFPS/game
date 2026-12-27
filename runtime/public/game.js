@@ -181,7 +181,10 @@ if(map.sky?.every(Boolean)){
  }
  scene.add(cube);sky.userData.cube=cube
 }
-import {mobileSolid,movingCover} from './solids.js'
+import {moverIds,movingCover} from './solids.js'
+import {fixtures} from './fixtures.js'
+import {drawFixtures} from './fixtures-view.js'
+const movers=new Set(moverIds(map))
 const movable=new Map(),casters=new Map()
 const debrisEuler=new T.Euler()
 function updateDebris(s,prior,mix){
@@ -298,7 +301,7 @@ async function addScenery(){
   const [parts,position,size,kind,rotation=yaw]=decor||[map.scenery?.[name],[x,y,z],scale]
   if(!parts)return
   const facade=map.lights?map.lights[index]:windowLight[index]
-  const rock=name.includes('rockcliff'),loose=small.has(index)||mobileSolid(name)
+  const rock=name.includes('rockcliff'),loose=small.has(index)||movers.has(index)
   const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(...[roll,pitch,rotation].map(T.MathUtils.degToRad),'ZYX'))
   matrix.scale(new T.Vector3(...size)).setPosition(...position)
   for(const [material,file] of parts){
@@ -324,7 +327,7 @@ async function addScenery(){
    if(loose){
     const slot=items[i]
     movable.set(group.id+":"+i,{index,group,slot,scale:new T.Vector3().setFromMatrixScale(matrix),base:matrix,work:new T.Matrix4()})
-    if(mobileSolid(map.props[index][0]))casters.set(index,slot)
+    if(movers.has(index))casters.set(index,slot)
    }
    group.setMatrixAt(i,matrix)
    if(items[i].light)group.setColorAt(i,items[i].light)
@@ -574,11 +577,12 @@ const drawClouds=clouds(scene,sim,handheld)
 const hull=new Uint8Array(collision)
 new Uint8Array(sim.memory.buffer,sim.buffer(),hull.length).set(hull)
 sim.init(hull.length/4)
-const solidHulls=movingCover(map,new Float32Array(sim.memory.buffer,sim.buffer(),hull.length/4))
+const hullTree=new Float32Array(sim.memory.buffer,sim.buffer(),hull.length/4),solidHulls=movingCover(map,hullTree),changing=fixtures(map,hullTree)
 const predicted=new Float32Array(sim.memory.buffer,sim.actor(),16)
 import {surfaceIndex} from './acoustics.js'
 const surfaceAt=surfaceIndex(map,geo.attributes.position.data.array)
 const audio=mixer(map,sim,surfaceAt),impacts=bulletHoles(scene,tex,audio)
+const rooms=await drawFixtures(scene,map,tex,geometry,audio)
 const remote=timeline(),presses=recordButtons(),shots=trigger()
 // Moves shown before the server confirms them, up to half a second.
 const foresight=30
@@ -904,7 +908,7 @@ function receive(s){
  for(const a of s.players){a.mix=mix;a.guns=guns}
  setTimeScale(s.timeScale)
  updateDeaths(s,id)
- solidHulls.update(s.debris||{})
+ solidHulls.update(s.debris||{});changing.update(s)
  prev=state||s
  const old=prev.players[id]
  if((me.turn||0)!==turn){yaw+=(me.turn||0)-turn;turn=me.turn||0}
@@ -912,7 +916,7 @@ function receive(s){
  shots.sync(me,able)
  if(!state||me.shots<old.shots)shots.reset()
  me.heard=Math.max(me.shots,shots.heard)
- audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);shots.told();impacts(s,record=>combat.impact(record,id,s.players))
+ audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);shots.told();rooms.receive(s,state,p=>p[2]-300*sim.trace(p[0],p[1],p[2],0,0,-300,0));impacts(s,record=>combat.impact(record,id,s.players))
  if(me.acquired?.frame>prev.frame){
   if(me.acquired.draw)equip(me.acquired.slot)
   notice='Picked up '+gunOf(me,me.acquired.code).name
@@ -1557,6 +1561,7 @@ function frame(now){
   const fromCycle=motion.from.players[watch.id].cycle,toCycle=motion.to.players[watch.id].cycle
   const cycle=watch===me?me.cycle:(fromCycle+cycleDelta(fromCycle,toCycle)*mix+1)%1
   const tip=firstPerson.update(watch,held,spec,then,step,!!watch.hp&&!scopeFov,clamp((then-arrived)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle,dt)
+  rooms.render(s,motion.live,step)
   combat.render(watch,held,tip,muzzleLight,then,step,yaw,$('hitDirection'),camera,view,s,motion.live)
   if(tip&&muzzleLight.intensity>0&&pulse.w<1){
    camera.updateMatrixWorld()

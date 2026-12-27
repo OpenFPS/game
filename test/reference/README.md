@@ -28,7 +28,7 @@ like our engine. The real game runs at 64 or 128.
 | `accuracy/jump.csv` | Spread (thousandths of a radian) at every tick of a standing jump and landing. Takeoff speed 302, tick 0 is standing |
 | `weapons/csgo.json` | Tracer frequency, slowdown when hit, penetration, speed, cycle and scope settings |
 | `surfaces/csgo.json` | Penetration and damage modifier, material letter and impact sound of each surface |
-| `movement/` | Paths of running, strafing, jumping, hopping, ducking and landing players on a made-up test map: `csgo.json` for `game: 'csgo'`, `css.json` for the default rules, with surfing and strafing at raised air acceleration |
+| `movement/` | Paths of running, strafing, jumping, hopping, ducking and landing players on a made-up test map: `csgo.json` for `game: 'csgo'`, `css.json` for the default rules, with surfing and strafing at raised air acceleration, `ladders.json` for climbing ladders in Counter-Strike: Source |
 | `grenades/` | Throws by aim and bounces off surfaces, in both games |
 | `hits/csgo.json` | Slowdown and tiredness after each hit, and the damage, armor wear and aim kick by body part |
 | `hits/css.json` | The same for Source, by gun, body part, armor and running speed, and how the slowdown wears off |
