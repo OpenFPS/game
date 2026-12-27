@@ -83,6 +83,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="badge"><feComponentTransfer><feFuncA type="linear" slope="4"/></feComponentTransfer></filter></defs></svg>
 <div id=lobby><main>
 <small id=kind>LOCAL ROOM　 /　 BOMB DEFUSAL</small><h1><img src=cs-logo.png alt="">DUST II</h1>
+<p id=modShort hidden></p>
 <p id=roster>First to 10 round wins. Bots fill open seats.</p>
 <label>CALLSIGN<input id=name maxlength=16 placeholder="Player name" autocomplete=off></label>
 <div class=row>
@@ -95,7 +96,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <div><label for=ctModel>CT MODEL</label><img id=ctPortrait src=outfit-1-0.jpg alt=""><select id=ctModel disabled></select>
 <button disabled><img src=ct-logo.png alt="">Join CT <span id=ctcount></span></button></div>
 </div>
-<p id=modLine hidden><span></span> <a target=_blank rel="noopener noreferrer">Report ↗</a></p><p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
+<div id=modAbout hidden></div><details id=modLine hidden><summary></summary><span></span> <a target=_blank rel="noopener noreferrer">Report ↗</a></details><p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
 <button hidden id=visibility></button>
 <details id=invite hidden><summary>Invite a player on Wi-Fi</summary><input id=roomLink readonly aria-label="Private Wi-Fi invite"></details>
 <button id=openArmory data-open=armory disabled>Loadout <span>Weapon finishes &amp; player models</span></button>

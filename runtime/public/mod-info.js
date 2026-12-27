@@ -6,12 +6,14 @@ export const powers={
 }
 const plain=(s,most)=>typeof s==='string'&&s.trim()&&s.length<=most&&!/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/.test(s)
 export function checkInfo(info){
- const {name,version,description='',uses=[]}=info&&typeof info==='object'?info:{}
+ const {name,version,description='',about='',uses=[]}=info&&typeof info==='object'?info:{}
  if(!plain(name,32))throw Error('info.name: 1 to 32 plain characters')
  if(typeof version!=='string'||!/^\d{1,5}\.\d{1,5}\.\d{1,5}$/.test(version))throw Error('info.version: three numbers like 1.0.0')
  if(description!==''&&!plain(description,240))throw Error('info.description: up to 240 plain characters')
+ // The long one has lines, for Markdown.
+ if(typeof about!=='string'||about.length>4000||about!==''&&!plain(about.replace(/[\n\t]/g,' '),4000))throw Error('info.about: up to 4000 plain characters')
  if(!Array.isArray(uses)||uses.some(k=>typeof k!=='string'||!Object.hasOwn(powers,k)))throw Error('info.uses: a list of '+Object.keys(powers).join(', '))
- return {name:name.trim(),version,description,uses:[...new Set(uses)]}
+ return {name:name.trim(),version,description,...about?{about}:{},uses:[...new Set(uses)]}
 }
 // Where players report a mod. It names the exact version, by the hash of its file.
 export function reportLink(mod,maker=''){
@@ -23,9 +25,10 @@ export function reportLink(mod,maker=''){
 // What to tell players when a match ends with an error.
 export const modFault=message=>/Mode hook|The mod |This mod /.test(message??'')
 // One line for players. A host in a friends room could send anything, so check it here too.
+export const permits=uses=>uses.length?'Can '+uses.map(k=>powers[k]).join(', '):'Changes nothing but the screen'
 export function modLine(mod){
  try{
   const {name,version,uses}=checkInfo(mod)
-  return 'Mod: '+name+' '+version+' · '+(uses.length?'Can '+uses.map(k=>powers[k]).join(', '):'Changes nothing but the screen')
+  return 'Mod: '+name+' '+version+' · '+permits(uses)
  }catch{return ''}
 }

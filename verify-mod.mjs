@@ -10,7 +10,13 @@ const args=['--enable-gpu','--disable-features=WebRtcHideLocalIpsWithMdns','--di
 const b=await playwright[name].launch(name==='chromium'?{args}:name==='firefox'?{firefoxUserPrefs:{'webgl.force-enabled':true}}:{})
 const file=site.release+'engine/public/mod.js'
 const use=code=>site.files.set(file,code===null?null:Buffer.from(code))
-const mod=(hooks,uses=[])=>`export const info={name:'Test mod',version:'1.2.3',uses:${JSON.stringify(uses)}}\nexport const createMode=api=>({${hooks}})`
+const about='# Rules\n\n- Be **quick**\n- <img src=x onerror=alert(1)>\n\n[A link](javascript:alert(1))'
+// The long description: Markdown becomes elements, and everything else stays text.
+const told=async(p,where)=>{
+  assert.equal(await p.textContent(where+' h3'),'Rules');assert.equal(await p.locator(where+' li').count(),2);assert.equal(await p.textContent(where+' strong'),'quick')
+  assert.match(await p.textContent(where),/<img src=x onerror=alert\(1\)>.*\[A link\]\(javascript:alert\(1\)\)/s);assert.equal(await p.locator(where+' :is(img,a)').count(),0)
+}
+const mod=(hooks,uses=[])=>`export const info={name:'Test mod',version:'1.2.3',description:'A **quick** game',about:${JSON.stringify(about)},uses:${JSON.stringify(uses)}}\nexport const createMode=api=>({${hooks}})`
 const away=new Map(),sum=text=>createHash('sha256').update(text).digest('hex')
 async function open(path='dust2/',viewport={width:640,height:480}){
   const c=await b.newContext({viewport}),p=await c.newPage()
@@ -46,7 +52,7 @@ async function stock(){
 }
 async function deathmatch(viewport,what){
   const p=await open('dust2/',viewport)
-  await p.getByText('Mod: Team deathmatch 1.0.0').waitFor()
+  await p.getByText('First to 20 eliminations.').waitFor()
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const report=new URL(await p.getAttribute('#modLine a','href'))
   assert.equal(report.hostname,'github.com');assert.match(report.searchParams.get('body'),/[0-9a-f]{64}/)
@@ -90,11 +96,13 @@ async function listed(){
     assert.match(await p.textContent('#admission'),/Test mod.*someone\/gun-game.*can move, heal and respawn players.*nobody has reviewed it/s)
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#admission').scrollWidth<=innerWidth))
     assert(new URL(await p.locator('#admission a',{hasText:'Report'}).getAttribute('href')).searchParams.get('body').includes('someone/gun-game'))
+    await told(p,'#admission .modAbout')
     // Nothing goes ahead behind the question.
     await p.waitForTimeout(1500);assert.equal(await p.textContent('#load'),'Loading map…')
     await shot(p,'ask-'+viewport.width)
-    await p.click('#playMod');await p.getByText('Mod: Test mod 1.2.3').waitFor()
-    assert.equal(await p.textContent('#lobby h1'),'Test mod');await shot(p,'lobby-'+viewport.width)
+    await p.click('#playMod');await p.getByText('Version 1.2.3').waitFor()
+    assert.equal(await p.textContent('#lobby h1'),'Test mod');assert.equal(await p.textContent('#modShort'),'A quick game');await told(p,'#modAbout')
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(p,'lobby-'+viewport.width)
     await play(p);await p.locator('#modHud').getByText('Listed game').waitFor();await clock(p)
     assert.deepEqual(p.errors,[]);await p.context().close()
   }
@@ -118,7 +126,7 @@ async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').
   await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
   await host.getByText('Connected. 1').waitFor();await host.click('#closeDirect')
   for(const [team,p] of [host,guest].entries()){
-    await p.getByText('Mod: '+name).waitFor();await play(p,team)
+    await p.getByText('Version '+name.split(' ').at(-1)).waitFor();await play(p,team)
     // Say why a match ended, if it did.
     await check(p).catch(async e=>{throw Error(e.message+'\n'+(team?'Guest':'Host')+' saw: '+await p.textContent('#load')+' '+p.errors)})
   }

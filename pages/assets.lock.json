@@ -6175,6 +6175,7 @@
     "size": 109430,
     "sha256": "5b44117298fd20e31406bb9fac0485fe30e7d349f34ff9d33311c8901a010fb0"
   },
+  "runtime/public/markdown.js": "source",
   "runtime/public/match-audio.json": {
     "size": 14368,
     "sha256": "cbcc8faf7638c743cd19c8e0a03ca0d32945b2aa08a83b9188c3989bff900bbb"

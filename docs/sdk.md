@@ -72,6 +72,20 @@ A mod runs in a small JavaScript engine of its own, inside WebAssembly, in solo,
 | rules | settings such as `movement`, `weapons`, `game`, `mix`, `customObjective`, `lockedLoadout`, `freeForAll` |
 
 `name` has up to 32 characters, `version` three numbers, and the optional `description` up to 240 characters.
+Players see it under the title. The optional `about` is the long description below it, up to 4000 characters.
+Both may use Markdown: `**bold**`, `*italics*` and `` `code` `` in either, and headings, lists, quotes and rules in `about`. Links, pictures and HTML stay plain text.
+
+```js
+export const info={
+ name:'Gun game',version:'1.0.0',uses:['weapons','players'],
+ description:'Every kill gives you the **next weapon**.',
+ about:`
+## How it works
+- Everybody starts with the Glock.
+- A knife kill takes a level from its victim.
+`
+}
+```
 
 | Limit | Size |
 | --- | --- |

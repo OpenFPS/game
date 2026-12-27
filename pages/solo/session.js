@@ -3,6 +3,7 @@ import {endpoints,launch} from '../../live.js'
 import {browser,site} from '../../project.js'
 import {asked,fetchMod,link as naming} from '../../listing.js'
 import {powers,reportLink} from './mod-info.js'
+import {inline,markdown} from './markdown.js'
 import * as serverless from './direct.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
@@ -239,7 +240,8 @@ async function agree(wanted){
   try{
     const code=await fetchMod(wanted),info=await inspect(code)
     title.textContent=info.name
-    status.textContent=info.description;status.hidden=!info.description
+    status.replaceChildren(...inline(info.description));status.hidden=!info.description
+    if(info.about){const about=make('div','');about.className='modAbout';about.append(markdown(info.about));buttons.before(about)}
     const can=make('p',info.uses.length?'This game can '+info.uses.map(k=>powers[k]).join(', ')+'.':'This game changes only what is on the screen.')
     const safe=make('p','It runs in a sandbox, cut off from your files, your accounts and other sites. It passed the automatic checks, but nobody has reviewed it.')
     buttons.before(can,safe)

@@ -552,7 +552,17 @@ body.mobile{-webkit-tap-highlight-color:transparent}
 /* Safari gives its own dropdowns a fixed height, too small to tap. Draw them ourselves. */
 select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0h8L4 5z' fill='%23f0f1df'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 6px center!important;background-size:8px 5px!important}
 body select:not([hidden]){padding-right:18px!important}
-#modLine{color:#ffdb94}#modLine a{color:inherit;white-space:nowrap}
+#lobby #modShort{margin:0;font-size:16px;line-height:1.4;color:#f1eddf}
+#lobby #modAbout,.modAbout{font-weight:400;max-height:min(34vh,300px);overflow:auto;padding:10px 12px;background:#0003;border:1px solid #ffffff1c;color:#d5d9ca;font-size:14px;line-height:1.45;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+:is(#modAbout,.modAbout) :is(h3,h4,h5,h6){margin:12px 0 4px;color:#ffdb94;font-size:15px;letter-spacing:0}
+:is(#modAbout,.modAbout) :is(p,ul,ol,blockquote){margin:6px 0;color:inherit}
+:is(#modAbout,.modAbout) :is(ul,ol){padding-left:20px}
+:is(#modAbout,.modAbout) li{color:inherit;font-weight:400}
+:is(#modAbout,.modAbout)>:first-child{margin-top:0}
+:is(#modAbout,.modAbout) blockquote{padding-left:10px;border-left:3px solid #ffdb9466}
+:is(#modAbout,.modAbout) hr{border:0;border-top:1px solid #ffffff2e}
+:is(#modAbout,.modAbout,#modShort) code{padding:1px 4px;background:#0005;font-size:.92em}
+#modLine{font-size:13px;color:#d5d9ca}#modLine summary{cursor:pointer;color:#ffdb94}#modLine a{color:inherit;white-space:nowrap}
 #modHud{position:absolute;inset:0;z-index:-1;overflow:hidden;contain:strict;font:600 16px Menu,Arial}
 #modHud>div{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center}
 #modHud .left{transform:translate(0,-50%);text-align:left}

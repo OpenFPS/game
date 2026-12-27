@@ -589,7 +589,8 @@ for(const [team,field] of modelFields.entries()){
  }
 }
 import {hudLayer,named} from './hud.js'
-import {checkInfo,modLine,reportLink} from './mod-info.js'
+import {checkInfo,permits,reportLink} from './mod-info.js'
+import {inline,markdown} from './markdown.js'
 let drawMod
 function updateLobby(){
  if(!lobby)return
@@ -825,9 +826,15 @@ function receive(s){
  }
  if(s.lobby){
   lobby=s
-  const about=!s.mod?'':modLine(s.mod),report=about&&reportLink(s.mod),[words,link]=$('modLine').children
-  words.textContent=about;$('modLine').hidden=!about
+  // Everything here comes from the host, so it is checked before it is shown.
+  let mod
+  try{mod=s.mod&&checkInfo(s.mod)}catch{}
+  const report=mod&&reportLink(s.mod),[title,words,link]=$('modLine').children
+  $('modLine').hidden=!mod
+  if(mod){title.textContent='Version '+mod.version+'  ·  What this game can do';words.textContent=permits(mod.uses)+'.'}
   link.hidden=!report;if(report)link.href=report
+  $('modShort').hidden=!mod?.description;$('modShort').replaceChildren(...inline(mod?.description??''))
+  $('modAbout').hidden=!mod?.about;$('modAbout').replaceChildren(markdown(mod?.about??''))
   $('mode').options[0].textContent=handheld?'Automatic':s.lan?'Auto · WebRTC first':'Auto · Local'
   $('visibility').hidden=!s.canManage
   $('visibility').disabled=!!s.size
@@ -839,14 +846,9 @@ function receive(s){
   }
   if(s.size)$('size').value=s.size
   $('size').disabled=!!s.size
-  $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'MOD OF DUST II':'BOMB DEFUSAL')
+  $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'CUSTOM':'BOMB DEFUSAL')
   $('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
-  if(s.mod&&!$('lobby').classList.contains('modLobby')){
-   // The name comes from the host, so it is checked before it becomes the title.
-   let name
-   try{name=checkInfo(s.mod).name}catch{}
-   if(name){$('lobby').classList.add('modLobby');$('lobby').querySelector('h1').textContent=name}
-  }
+  if(mod){$('lobby').classList.add('modLobby');$('lobby').querySelector('h1').textContent=mod.name}
   if(!joining)$('load').textContent=s.live||s.lan||s.invite?'Connected · Choose a team to join.':'Local play · Start in LAN mode for other devices.'
   updateLobby();return
  }

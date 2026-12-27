@@ -37,7 +37,8 @@ export async function readRelease(name,sha){
   if(data.TYPE!==kind)throw Error('Set TYPE='+kind)
   const own=await ownGame()
   if(!own)throw Error('Put your game in runtime/public/mod.js before you publish it')
-  return {public:true,kind,...pin({name,sha,digest:own.digest}),info:own.info}
+  // The long description stays in the game's own file.
+  return {public:true,kind,...pin({name,sha,digest:own.digest}),info:(({about,...short})=>short)(own.info)}
 }
 // Modules the game pages share with the site around them. Finish every build with seal() from releases.mjs.
 export function buildShared(out,live){
