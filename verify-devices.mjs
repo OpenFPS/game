@@ -80,6 +80,47 @@ try{
     }
   }))
   console.log(name,'layouts and the missing-graphics message passed at',Object.keys(sizes).length,'sizes')
+  // Every menu on touch screens: nothing cut off, nothing too small to read or tap.
+  const left=['phone','small','landscape','tablet']
+  await Promise.all([0,1].map(async()=>{
+    for(let id;id=left.shift();){
+      const page=await visit('dust2/',sizes[id],true)
+      const press=target=>page.locator(target).first().evaluate(e=>e.click())
+      const check=async menu=>{
+        const seen=await page.evaluate(()=>{
+          const box=document.querySelector('dialog[open]')
+          const shown=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'
+          const label=e=>(e.id||e.className||e.tagName)+' '+(e.textContent||'').trim().slice(0,20)
+          const all=[...box.querySelectorAll('*')].filter(shown),r=box.getBoundingClientRect()
+          const controls=all.filter(e=>e.matches('button,a[href],select,summary,input:not([type=checkbox])'))
+          return {scrolled:box.scrollTop,wide:box.scrollWidth-box.clientWidth,off:r.left<-1||r.right>innerWidth+1||r.top<-1||r.bottom>innerHeight+1,
+            tiny:all.filter(e=>[...e.childNodes].some(n=>n.nodeType===3&&n.data.trim())&&parseFloat(getComputedStyle(e).fontSize)<13).map(label),
+            short:controls.filter(e=>e.getBoundingClientRect().height<40).map(label),
+            // The strip of weapons scrolls sideways and has its own arrows.
+            outside:controls.filter(e=>{const r=e.getBoundingClientRect();return !e.closest('#weaponRail')&&(r.left<-1||r.right>innerWidth+1)}).map(label)}
+        })
+        const at=id+' '+menu
+        if(shots)await page.screenshot({path:shots+'/'+name+'-'+id+'-'+menu+'.png'})
+        assert.equal(seen.scrolled,0,at+' opened part-way down')
+        assert(seen.wide<=0,at+' scrolls sideways by '+seen.wide)
+        assert(!seen.off,at+' runs off the screen')
+        for(const key of ['tiny','short','outside'])assert.deepEqual(seen[key],[],at+' '+key)
+        // The next menu must still open at its top.
+        await page.evaluate(()=>{const box=document.querySelector('dialog[open]');box.scrollTop=box.scrollHeight})
+        await press('dialog[open] #dismiss')
+      }
+      await page.waitForFunction(()=>!document.querySelector('#teamChoices button').disabled&&!document.querySelector('#openArmory').disabled)
+      for(const [menu,button] of Object.entries({loadout:'#openArmory',aim:'#customize',controls:'#controls',audio:'#mix',controller:'#lobbyPad'})){await press(button);await check(menu)}
+      await press('#teamChoices button')
+      await page.waitForSelector('#hud:not([hidden])')
+      for(const [menu,action] of Object.entries({buy:'buy',match:'settings'})){
+        await page.locator('#touch [data-action='+action+']').tap()
+        await page.waitForSelector('#panel[open]');await check(menu)
+      }
+      await page.context().close()
+    }
+  }))
+  console.log(name,'menus are readable and fit on touch screens')
   if(!process.argv.includes('--layout-only')){
     // Hold every sound bank. The lobby and a real match must not wait for them.
     gate.banks=true

@@ -23,7 +23,7 @@ export function touchControls(action,look,enabled){
   else show()
  },true)
  for(const [name,text] of Object.entries({
-  buy:'Buy',scores:'Score',audio:'Audio',settings:'Aim',walk:'Walk',duck:'Duck',
+  buy:'Buy',scores:'Score',audio:'Audio',settings:'Menu',walk:'Walk',duck:'Duck',
   jump:'Jump',fire:'Fire',alt:'Alt',reload:'Reload',use:'Use',swap:'Swap',knife:'Knife',cycle:'Gren',toss:'Throw',drop:'Drop',bomb:'C4',radio:'Radio'
  })){
   const b=buttons[name]=document.createElement('button')

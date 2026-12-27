@@ -6188,6 +6188,7 @@
     "size": 14368,
     "sha256": "cbcc8faf7638c743cd19c8e0a03ca0d32945b2aa08a83b9188c3989bff900bbb"
   },
+  "runtime/public/menus.css": "source",
   "runtime/public/mix.js": "source",
   "runtime/public/mod-info.js": "source",
   "runtime/public/mod.js": "source",

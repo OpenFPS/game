@@ -1258,7 +1258,7 @@ const touch=touchControls((name,down,cancelled)=>{
  if(name==='fire'&&state&&!state.players[id].hp){if(down)cycleView(1);return}
  if(name==='radio'){if(down)toggleRadio($('radioMenu').hidden);return}
  if(down&&!$('radioMenu').hidden)toggleRadio(false)
- const menus={buy:'buy',audio:'audio',settings:'custom'}
+ const menus={buy:'buy',audio:'audio',settings:'pause'}
  if(menus[name]){if(down)ui.toggle(menus[name]);return}
  if(name==='fire'){if(!down)return releaseAction('Mouse0');if(armed)return prime(0);fire=tapped=true;return}
  if(name==='alt'){

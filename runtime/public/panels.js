@@ -128,10 +128,10 @@ export function panels(get,command,release,resume,sfx,loadout){
   $('keypanel').hidden=mode!=='keys';$('pauseMenu').hidden=mode!=='pause'
   $('caption').dataset.mode=mode
   $('caption').textContent={armory:'Loadout',pad:'Controller',buy:'Buy menu',custom:'Aim & display',audio:'Audio',keys:'Controls',pause:'Match menu'}[mode]
-  dialog.scrollTop=0
   last='';feedback=''
   release()
   if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0 // Only an open dialog can scroll.
   if(mode==='armory')loadout.open(get())
   update()
  }

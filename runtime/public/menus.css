@@ -1,0 +1,112 @@
+/* Menus on touch screens, small windows and very large ones. Loaded last.
+   style.css addresses menus through one or two ids, so a repeated id here means "this one wins". */
+#panel header{align-items:center}
+#panel :is(button,#dismiss){align-items:center}
+#reticle:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+#reticle>:not(button){grid-column:1/-1}
+#panel#panel #reticle>button{margin:0;justify-content:center;text-align:center}
+
+/* Fingers: nothing to tap under 44 pixels, nothing to read under 13. */
+@media(pointer:coarse),(max-width:640px),(max-height:520px){
+ #panel#panel :is(button,select){min-height:44px}
+ #panel#panel :is(select,input[type=number]){font-size:16px}
+ #panel#panel label{font-size:14px;letter-spacing:0;line-height:1.3}
+ #panel#panel p,#panel#panel footer{font-size:14px;line-height:1.4}
+ #panel#panel input[type=range]{min-height:44px;margin:0;padding:0;border:0;background:none;touch-action:pan-y}
+ #panel#panel input[type=color]{min-height:44px;padding:4px}
+ #panel#panel input[type=checkbox]{flex:none;width:24px;height:24px;margin:0;accent-color:#ffce75}
+ #lobby#lobby :is(label,#kind,#load,#openArmory span){font-size:13px}
+ #lobby#lobby label{letter-spacing:1px}
+ #session#session>*{font-size:13px;letter-spacing:0;padding:8px}
+ #admission#admission .hostForm small{font-size:13px}
+ #admission#admission .hostForm button{font-size:14px}
+
+ #soundpanel#soundpanel label{grid-template-columns:104px minmax(0,1fr) 48px;gap:12px;padding:0;min-height:48px}
+ #displayPrefs#displayPrefs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:4px 24px;margin:8px 0}
+ #displayPrefs#displayPrefs label{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:12px;min-width:0;min-height:48px}
+ #displayPrefs#displayPrefs :is(select,input){margin:0;width:100%}
+ body #displayPrefs#displayPrefs label:has([type=checkbox]){display:flex}
+ .mobile #touchOptions#touchOptions{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px;margin:0 0 12px}
+ #touchOptions#touchOptions label{display:flex;align-items:center;gap:10px;min-height:48px}
+ #touchOptions#touchOptions label:has([type=range]){grid-column:1/-1;display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px}
+ body.mobile #displayPrefs#displayPrefs .mouseSetting,body:not(.mobile) #displayPrefs#displayPrefs .touchSetting{display:none}
+ :is(#fields#fields,#scopeFields#scopeFields) label{display:grid;grid-template-columns:116px minmax(0,1fr) 34px;align-items:center;gap:12px;min-height:48px}
+ :is(#fields#fields,#scopeFields#scopeFields) :is(select,input:not([type=checkbox])){margin:0;width:100%}
+ :is(#fields#fields,#scopeFields#scopeFields) select{grid-column:2/-1}
+ :is(#fields#fields,#scopeFields#scopeFields) [type=checkbox]{justify-self:start}
+ :is(#fields,#scopeFields) select+span{display:none}
+
+ #weaponTypes#weaponTypes{gap:4px;flex-wrap:wrap}
+ #panel#panel #weaponTypes button{flex:1 0 auto;min-height:44px;padding:4px 9px;font-size:13px}
+ #panel#panel#panel #weaponRail button{min-height:60px;font-size:13px;line-height:1.2}
+ #panel#panel #viewTools button{min-height:44px}
+ #panel#panel :is(#weaponNumber,#skinProgress,.profileNote,#motionChoice,#gloveModelName,#gloveGunName){font-size:13px}
+ #panel#panel #partsEditor :is([aria-controls],strong){font-size:13px}
+ #panel#panel #partsEditor [aria-controls]{min-height:48px;padding:5px 8px}
+ #panel#panel #partsEditor #finishKinds button{min-height:44px;font-size:14px}
+ #panel#panel #partsEditor .swatches button{min-height:44px}
+ #panel#panel #partsEditor :is(#matchMetal,#resetParts){min-height:44px;font-size:13px}
+ #panel#panel #equipStyle{font-size:13px}
+ #armory#armory #partsEditor .placing{grid-column:1/-1;min-height:46px;font-size:14px}
+ #armory#armory #partOptions summary{box-sizing:border-box;min-height:44px;padding:12px 0;font-size:15px}
+ #panel#panel #previewSilencer:not([hidden]){min-height:44px;font-size:13px}
+ #panel#panel #items em,#panel#panel #remaining{font-size:13px}
+ #panel#panel #categories button{font-size:13px;line-height:1.15}
+ .mobile #hud #board#board{font-size:13px}
+ #touch#touch button:not([data-action=fire]){font-size:12px}
+ .mobile #hud#hud :is(#score,#status,#ammo){font-size:15px}
+ .mobile #hud#hud :is(#gear,#objective,#message){font-size:13px}
+ .mobile #hud#hud :is(#score,#status,#ammo,#gear,#objective,#task){text-shadow:0 0 3px #000,0 1px 2px #000,0 0 8px #000a}
+}
+
+/* Phones, either way up: a menu is the whole screen, and its title bar stays put. The match menu stays a card. */
+@media(max-width:640px),(max-height:520px){
+ #panel#panel#panel[open]:not(:has(#pauseMenu:not([hidden]))){position:fixed;inset:0;box-sizing:border-box;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;
+  padding:0 max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));scroll-padding-top:70px}
+ #panel#panel#panel:not(:has(#pauseMenu:not([hidden]))) header{position:sticky;top:0;z-index:3;margin:0 -14px 10px;padding:max(8px,env(safe-area-inset-top)) 14px 8px}
+ #panel#panel #caption#caption{font-size:22px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #armory#armory#armory :is(#partOptions,.profileNote){margin-top:8px}
+ #armory#armory#armory #variants{max-height:none}
+}
+@media(max-width:640px) and (orientation:portrait){
+ #lobby#lobby{padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+ #lobby#lobby main{max-width:none;box-sizing:border-box}
+ #armory#armory#armory#armory #inspect{height:clamp(130px,23dvh,240px)}
+ #armory#armory #styleTabs{gap:4px}
+ #panel#panel #weaponTypes button{flex:1 0 22%}
+ #panel#panel #styleTabs button{padding:4px 2px;font-size:14px}
+}
+@media(max-width:350px){
+ #session#session{gap:2px}
+ #session#session>*,#session#session #multiplayer{padding:8px 4px;font-size:13px}
+ #soundpanel#soundpanel label{grid-template-columns:84px minmax(0,1fr) 44px}
+}
+/* Sideways phone: two columns, with both teams in view at once. */
+@media(max-height:520px) and (min-width:560px){
+ #lobby#lobby{padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+ #lobby#lobby main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start;gap:8px 14px;box-sizing:border-box;width:100%;max-width:860px;margin:0;padding:10px 12px}
+ #lobby#lobby main>*{grid-column:1;min-width:0}
+ #lobby#lobby main>:is(#session,#invite,#modAbout,#modLine,#retry,#visibility){grid-column:1/-1}
+ #lobby#lobby main>#kind{display:none}
+ #lobby#lobby main>#teamChoices{grid-column:2;grid-row:2/span 5;align-self:stretch;grid-auto-rows:1fr}
+ #lobby#lobby main>#load{grid-column:2;min-height:0}
+ #lobby#lobby main>.tools,#lobby#lobby main>.row:last-child{grid-column:2}
+ #lobby#lobby main>#openArmory{grid-row:span 2;align-self:stretch}
+ #lobby#lobby h1{font-size:40px}
+ #lobby#lobby label{min-width:0}
+ #armory#armory#armory .collection{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px}
+ #armory#armory#armory .showcase{position:sticky;top:66px;align-self:start;padding:6px 8px}
+ #armory#armory#armory#armory #inspect{height:clamp(84px,calc(100dvh - 296px),220px)}
+ #armory#armory .weaponCaption{margin:0}
+ #armory#armory #weaponTypes{margin:2px 0}
+ #panel#panel#panel #weaponRail button{min-height:50px}
+ #armory#armory #motionChoice{margin-top:4px}
+}
+/* Very large screens, usually seen from further away. */
+@media(min-width:2200px) and (min-height:1200px) and (pointer:fine){
+ #lobby main,#panel{zoom:1.3}
+}
+/* Tablets: the lobby is held further away than a phone. */
+@media(pointer:coarse) and (min-width:760px) and (min-height:700px){
+ #lobby main{zoom:1.2}
+}
