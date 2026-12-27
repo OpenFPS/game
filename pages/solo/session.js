@@ -1,7 +1,5 @@
-import {preset} from '../../preset.js'
-import {shop} from './catalog.js'
 import {live} from '../../deployment.js'
-import {endpoints,launch,isPresetRoom} from '../../live.js'
+import {endpoints,launch} from '../../live.js'
 import {browser,site} from '../../project.js'
 import {asked,fetchMod,link as naming} from '../../listing.js'
 import {powers,reportLink} from './mod-info.js'
@@ -17,34 +15,22 @@ try{
   wanted=asked(query)
   if(wanted&&(mode!=='classic'||endpoint))throw Error('Invalid game link.')
 }catch(error){issue=error.message}
-const settings=['drill','mod','v']
+const settings=['mod','v']
 if(query.has('friends')){
   const service=endpoints(live,location.origin)
   const key=location.hash.slice(1)||'new'
   try{
     if(!service||query.get('friends')!=='1'||query.getAll('friends').length!==1||
       [...query.keys()].some(k=>k!=='friends'&&!settings.includes(k))||key!=='new'&&!/^[a-f0-9]{48}$/.test(key))throw Error()
-    let drill
-    if(query.has('drill')){
-      const data=query.get('drill')
-      if(mode!=='quickdraw'||data.length>2048||query.getAll('drill').length!==1)throw Error()
-      drill=preset(JSON.parse(data),Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap))
-    }
-    peer={key,drill,url:service.api.replace(/^http/,'ws')}
+    peer={key,url:service.api.replace(/^http/,'ws')}
   }catch{issue='Invalid friends invite.'}
 }
 // Friends without a server: the code in the link is the host's, and there is none on the host's own page.
 if(query.has('direct')){
   try{
-    if(query.get('direct')!=='1'||[...query.keys()].some(k=>k!=='direct'&&!settings.includes(k))||query.getAll('drill').length>1)throw Error()
-    let drill
-    if(query.has('drill')){
-      const data=query.get('drill')
-      if(mode!=='quickdraw'||data.length>2048)throw Error()
-      drill=preset(JSON.parse(data),Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap))
-    }
+    if(query.get('direct')!=='1'||[...query.keys()].some(k=>k!=='direct'&&!settings.includes(k)))throw Error()
     const code=location.hash.slice(1)
-    peer={key:code?'direct':'new',code,drill}
+    peer={key:code?'direct':'new',code}
   }catch{issue='Invalid invite.'}
 }
 const online=!!endpoint||!!peer
@@ -65,9 +51,7 @@ const top=root.pathname===location.pathname.replace(/index\.html$/,'')
 link(live==='off'&&!top?'‹ Games':'‹ Servers',top?site+'/':'../../')
 const service=endpoints(live,location.origin)
 const solo=new URLSearchParams(query)
-for(const key of ['live','friends','direct','drill','room','host','session','private'])solo.delete(key)
-if(peer?.drill)solo.set('preset',JSON.stringify(peer.drill))
-if(query.has('preset')&&query.has('room'))solo.set('shared',query.get('room'))
+for(const key of ['live','friends','direct','drill','preset','fork','shared','room','host','session','private'])solo.delete(key)
 const soloPath=location.pathname+(solo.size?'?'+solo:'')
 const soloLink=link('Solo',soloPath,!online)
 let attach
@@ -93,15 +77,13 @@ if(!service){
 document.querySelector('#lobby main').prepend(bar)
 
 function setup(button){
-  const drill=query.has('preset')?preset(JSON.parse(query.get('preset')),Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap)):null
-  const shared=drill&&isPresetRoom(query.get('shared'))?query.get('shared'):null
   const dialog=document.createElement('dialog')
   dialog.id='admission'
   dialog.setAttribute('aria-labelledby','roomTitle')
   dialog.innerHTML=`<form class="hostForm">
     <small>MULTIPLAYER</small><h2 id="roomTitle"></h2>
     <div class="roomTypes" role="group" aria-label="Room type">
-      ${!service||wanted?'':drill?(shared?'<button type="button" data-kind="shared">Public</button>':''):`
+      ${!service||wanted?'':`
       <button type="button" data-kind="public">Public</button>
       <button type="button" data-kind="private">Private</button>`}
       ${service?'<button type="button" data-kind="friends">Friends · P2P</button>':''}
@@ -119,7 +101,7 @@ function setup(button){
     </div>
   </form>`
   const find=id=>dialog.querySelector('#'+id)
-  find('roomTitle').textContent=given?.info.name||drill?.title||(mode==='classic'?'Classic Dust2':'Quickdraw')
+  find('roomTitle').textContent=given?.info.name||'Classic Dust2'
   const name=find('roomName'),pass=find('passkey')
   const kinds=dialog.querySelectorAll('[data-kind]')
   if(kinds.length===1)dialog.querySelector('.roomTypes').hidden=true
@@ -128,17 +110,15 @@ function setup(button){
     kind=next
     for(const option of kinds)option.setAttribute('aria-pressed',option.dataset.kind===kind)
     const friends=kind==='friends'||kind==='codes'
-    name.closest('label').hidden=name.disabled=friends||kind==='shared'
+    name.closest('label').hidden=name.disabled=friends
     pass.closest('label').hidden=pass.disabled=kind!=='private'
     if(pass.disabled)pass.value=''
     find('createMatch').hidden=friends
-    find('createMatch').textContent=kind==='shared'?'Open shared room':'Create room'
     find('direct').hidden=find('relay').hidden=kind!=='friends'
     find('hostDirect').hidden=kind!=='codes'
     find('roomHelp').textContent={
       public:'Players can find this room in Multiplayer once you join a team.',
       private:'Hidden from the server browser. Share the invite and password separately.',
-      shared:'Join the community room for this game. If it’s empty, you’ll start the match.',
       friends:'Host in this tab for trusted friends. Anyone with the invite can join. Direct play can reveal your IP address to peers. Relay only keeps it private from peers. Classic unlocks save in this browser.',
       codes:'Host in this tab for friends you can message. They open your link and send you a short code back. No server takes part, so it works even when ours are down. You see each other’s IP address, and some networks do not allow it.'
     }[kind]
@@ -154,13 +134,6 @@ function setup(button){
     e.preventDefault()
     if(pending)return
     if(kind==='friends'||kind==='codes')return
-    if(kind==='shared'){
-      const params=new URLSearchParams(solo)
-      params.delete('shared')
-      params.set('room',shared)
-      params.set('live','1')
-      return begin(params)
-    }
     if(!name.value.trim())name.setCustomValidity('Enter a room name.')
     if(kind==='private'&&pass.value.trim().length<8)pass.setCustomValidity('Use at least eight characters excluding surrounding spaces.')
     if(!form.reportValidity())return
@@ -168,15 +141,13 @@ function setup(button){
   }
   function hostPeer(direct){
     const params=new URLSearchParams({friends:1})
-    if(drill)params.set('drill',JSON.stringify(drill))
-    begin(params,undefined,{key:'new',url:service.api.replace(/^http/,'ws'),drill,direct})
+    begin(params,undefined,{key:'new',url:service.api.replace(/^http/,'ws'),direct})
   }
   find('direct').onclick=()=>hostPeer(true)
   find('relay').onclick=()=>hostPeer(false)
   find('hostDirect').onclick=()=>{
     const params=new URLSearchParams({direct:1})
-    if(drill)params.set('drill',JSON.stringify(drill))
-    begin(params,undefined,{key:'new',drill,room:inviting(drill)})
+    begin(params,undefined,{key:'new',room:inviting()})
   }
   async function begin(params,credentials,friend){
     if(given){for(const [k,v] of Object.entries(naming(given)))params.set(k,v);friend.given=given}
@@ -208,7 +179,7 @@ if(issue){
   throw Error(issue)
 }
 // The host's room without a server, and the dialog that lets friends in one by one.
-function inviting(drill){
+function inviting(){
   const room=serverless.host()
   let dialog
   room.show=()=>{
@@ -227,7 +198,6 @@ function inviting(drill){
       find('directLink').value='';find('copyDirect').disabled=true
       try{
         const url=new URL(location.pathname+'?direct=1',location.href)
-        if(drill)url.searchParams.set('drill',JSON.stringify(drill))
         if(given)for(const [k,v] of Object.entries(naming(given)))url.searchParams.set(k,v)
         url.hash=await room.invite()
         find('directLink').value=url.href;find('copyDirect').disabled=false
@@ -302,7 +272,7 @@ async function copy(field,button){
 }
 if(wanted){given=await agree(wanted);if(peer)peer.given=given}
 if(peer?.code!=null){
-  if(peer.key==='new')peer.room=inviting(peer.drill)
+  if(peer.key==='new')peer.room=inviting()
   else{
     const dialog=document.createElement('dialog')
     dialog.id='admission'
@@ -312,7 +282,6 @@ if(peer?.code!=null){
       <label hidden>Send this code to your friend, then keep this page open<input id="replyCode" readonly></label>
       <button type="button" id="copyReply" hidden>Copy code</button>
       <p id="directStatus" role="status"></p><a href="../../">Cancel</a>`
-    if(peer.drill)dialog.querySelector('h2').textContent+=' · '+peer.drill.title
     document.body.append(dialog)
     dialog.querySelector('a').href=soloPath
     dialog.oncancel=()=>location.assign(soloPath)
@@ -348,7 +317,6 @@ if(peer?.code!=null){
   dialog.querySelector('a').href=soloPath
   dialog.oncancel=()=>location.assign(soloPath)
   dialog.showModal()
-  if(peer.drill)dialog.querySelector('h2').textContent+=' · '+peer.drill.title
   peer.direct=await new Promise(resolve=>{
     dialog.querySelector('#direct').onclick=()=>resolve(true)
     dialog.querySelector('#relay').onclick=()=>resolve(false)

@@ -29,7 +29,7 @@ test('commands are played once each and in order, and a backlog is caught up',()
 })
 test('your own shots are known at once, and exactly as many as the server fires',()=>{
  for(const [mix,burst,old] of [[0],[.5],[1],[.5,true],[.5,false,true]])for(const gun of Object.values(shop).filter(g=>g.cap&&g.slot<2&&(!burst||['famas','glock18'].includes(g.id)))){
-  const m=new Match(1,0,null,null,()=>({version:1,mix})),[a,b]=m.players,seen=trigger(),pending=[]
+  const m=new Match(1,0,null,()=>({version:1,mix})),[a,b]=m.players,seen=trigger(),pending=[]
   a.loadout[gun.slot]=gun.id;a.weapon=gun.slot;a.ammo=gun.cap;a.reserve=0;a.delay=20;if(burst)a.modes[gun.id]=true
   let heard=0,before=0,last=0
   for(let k=0;k<420;k++){
@@ -90,6 +90,6 @@ test('spectators of a finished round, solo play and custom modes see everyone',(
  const m=new Match(1,0,null),all=JSON.parse(snapshot(m,[],[],[]))
  assert.ok(all.players.every(a=>!a.hidden));assert.ok(all.players[1].cash!=null)
  m.result='T';assert.ok(JSON.parse(snapshot(m,[],[],[],0)).players.every(a=>!a.hidden))
- const own=new Match(1,0,null,null,()=>({version:1}));own.step([still(),still()])
+ const own=new Match(1,0,null,()=>({version:1}));own.step([still(),still()])
  assert.ok(JSON.parse(snapshot(own,[],[],[],0)).players.every(a=>!a.hidden))
 })

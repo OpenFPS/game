@@ -649,7 +649,6 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
  const len=Math.hypot(1,right,up)
  const dir=[(u*(c-up*s)-v*right)/len,(v*(c-up*s)+u*right)/len,(s+up*c)/len]
  const range=melee?(a.stab?32:48):gun.range
- if(m.range&&!melee&&m.range.shot(m,a,e,dir,range,w.trace))return
  if(speed)launchBullet(m,a,gun,e,dir,range,speed,shell)
  else land(m,a,gun,e,dir,{range,seenFrame,shell})
 }
@@ -658,7 +657,7 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
 function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight}){
  const melee=gun.id==='knife',flying=as!==a,start=from?e.map((v,j)=>v+dir[j]*from):e
  let nearest=Math.min(range,to),victim,region,bone
- if(!m.range)for(const b of m.players){
+ for(const b of m.players){
   if(!b.hp||!foes(m,a,b))continue
   // Nobody is this far from their feet.
   if(flying&&farOff(start,dir,nearest-from,b.p))continue
@@ -786,11 +785,10 @@ function look(m,id,reach){
  return {from,dir,at:point(far),distance:far,normal,prop,player}
 }
 export class Match{
- constructor(size=1,freeze=0,physics=null,range=null,factory=()=>null){
-  this.range=range
+ constructor(size=1,freeze=0,physics=null,factory=()=>null){
   Object.defineProperty(this,'physics',{get:()=>physics?.failed?null:physics})
   this.size=size;this.freeze=freeze;this.score=[0,0];this.round=0
-  this.mode=range?null:bindMode(this,factory,{shop,map,respawn:id=>this.respawn(id),look:(id,reach)=>look(this,id,reach),
+  this.mode=bindMode(this,factory,{shop,map,respawn:id=>this.respawn(id),look:(id,reach)=>look(this,id,reach),
    bullets:{list:()=>(this.bullets||[]).map(b=>({id:b.id,from:b.as.id,weapon:b.gun.id,at:b.e.map((v,j)=>v+b.dir[j]*b.at),dir:[...b.dir],speed:b.speed})),
     remove:id=>{const n=this.bullets?.length;this.bullets=this.bullets?.filter(b=>b.id!==id);return this.bullets?.length!==n}},
    explode:(at,by,power)=>{syncCover(this);explode(this,at,this.players[by],power);this.effects.push({kind:'he',p:at,start:this.frame,life:24})}})
@@ -837,7 +835,6 @@ export class Match{
   this.looseBomb=null;this.droppedBy=null;this.drops=[];this.itemId=0
   this.losses=this.score[0]+this.score[1]?this.losses:[0,0]
   for(const a of this.players)a.buy=this.mode?.locked?0:buyTime(this,a,map.zones)
-  this.range?.reset(this,shop,move)
   this.mode?.round()
  }
  // Text a player typed. True if the mode took it as a command.
@@ -985,7 +982,7 @@ export class Match{
    a.lastReload=a.reload;a.lastShells=a.shells
    a.lastHealth=a.hp
   }
-  this.simulate(this.range?inputs.map(i=>i&&({...i,f:0,r:0,jump:false})):inputs)
+  this.simulate(inputs)
   if(this.round!==round)return
   if(!this.result)this.mode?.tick()
   for(const a of this.players){
@@ -1015,7 +1012,7 @@ export class Match{
   this.frame++
   while(this.impacts.length&&this.impacts[0][1]<this.frame-10)this.impacts.shift()
   for(const a of this.players){
-   if(!this.range&&!this.result&&!inputs[a.id]&&this.frame===Math.max(1,this.freeze)){
+   if(!this.result&&!inputs[a.id]&&this.frame===Math.max(1,this.freeze)){
     if(!a.loadout[0])this.buy(a.id,a.team?'m4a1':'ak47')
     // Prioritize one team kit. Extra kits come after armor so the entire
     // CT side does not start pistol rounds with $600 and no vest.
@@ -1025,7 +1022,7 @@ export class Match{
     if(a.team&&!a.kit)this.buy(a.id,'kit')
     if(a.loadout[0])this.buy(a.id,'he')
    }
-   a.buy=this.range||this.mode?.locked?0:buyTime(this,a,map.zones)
+   a.buy=this.mode?.locked?0:buyTime(this,a,map.zones)
    if(a.hp&&this.frame<=this.freeze)checkPickup(this,w,a,!inputs[a.id])
    if(a.throwDelay)a.throwDelay--
    // Allow draw and suppressor animations to finish during the buy freeze.
@@ -1061,7 +1058,7 @@ export class Match{
     if(a.delay)a.delay--
     if(inputs[a.id]){this.swap(a,i);this.selectItem(a,i)}
     this.locomotion(a,i)
-    if(!this.range&&!this.mode?.locked)checkPickup(this,w,a,!inputs[a.id])
+    if(!this.mode?.locked)checkPickup(this,w,a,!inputs[a.id])
    }
    this.effects=this.effects.filter(g=>--g.life>0)
    if(--this.time<=0)this.reset()
@@ -1085,8 +1082,8 @@ export class Match{
     if(Math.hypot(o[3],o[4],o[5])<21)o[3]=o[4]=o[5]=0
    }
   }
-  if(!this.mode?.custom&&!this.range&&!this.players.some(a=>a.hp&&a.team===1))return this.win(0,'T  /  Elimination')
-  if(!this.mode?.custom&&!this.range&&!this.bomb&&!this.players.some(a=>a.hp&&!a.team))return this.win(1,'CT  /  Elimination')
+  if(!this.mode?.custom&&!this.players.some(a=>a.hp&&a.team===1))return this.win(0,'T  /  Elimination')
+  if(!this.mode?.custom&&!this.bomb&&!this.players.some(a=>a.hp&&!a.team))return this.win(1,'CT  /  Elimination')
   for(const a of this.players){
    if(!a.hp)continue
    const enemies=this.players.filter(b=>b.hp&&foes(this,a,b))
@@ -1188,7 +1185,6 @@ export class Match{
     a.shellHit=shell?.damage?{frame:this.frame,hits:a.hits-hits,damage:shell.damage}:undefined
     recoil(a,gun,i.zoom,this.spreadSeed^Math.imul(this.round,7919)^Math.imul(a.id+1,65537)^a.shots)
    }
-   if(this.range){a.reserve=gun.reserve;continue}
    if(this.result)return
    if(this.mode?.custom){checkPickup(this,w,a,!inputs[a.id]);continue}
    const can=a.team?this.bomb&&dist(a.p,this.bomb)<80:this.carrier===a.id&&site(a.p)
@@ -1210,7 +1206,6 @@ export class Match{
    }
    if(!enemies.some(b=>b.hp)&&(!this.bomb||!a.team))return this.win(a.team,(a.team?'CT':'T')+'  /  Elimination')
   }
-  if(this.range)return this.range.finishTick(this)
   updateRadar(this)
   if(--this.time<=0&&!this.mode?.timeout()){
    if(this.bomb)detonate(this)

@@ -10,7 +10,7 @@ if(!file)throw Error('Usage: npm run mod:check -- sdk/team-deathmatch.mjs [playe
 const mod=await sandbox(readFileSync(file,'utf8'),{wasm:readFileSync(new URL('../runtime/public/quickjs.wasm',import.meta.url)),seed:()=>1})
 console.log(modLine(mod.info)+'\n'+mod.hash)
 const run=async create=>{
- const m=new Match(Number(size),60,safeWorld(map),null,create),took=[],spent=[]
+ const m=new Match(Number(size),60,safeWorld(map),create),took=[],spent=[]
  m.spreadSeed=1
  if(create)m.mode.join(0)
  for(let k=0;k<seconds*60;k++){

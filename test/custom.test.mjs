@@ -16,7 +16,7 @@ const inputs=(m,first={})=>m.players.map((a,k)=>({yaw:a.yaw,pitch:k?0:a.aim??0,f
 // Two players face each other `gap` apart in the open, the first with an AK-47.
 function duel(weapons,gap=300,more={},gun='ak47'){
  let api
- const m=new Match(1,0,null,null,x=>{api=x;return {version:1,customObjective:true,lockedLoadout:true,weapons,spawn(a){x.give(a.id,gun)},...more}})
+ const m=new Match(1,0,null,x=>{api=x;return {version:1,customObjective:true,lockedLoadout:true,weapons,spawn(a){x.give(a.id,gun)},...more}})
  const [a,b]=m.players
  m.step(inputs(m))
  for(const [p,x] of [[a,at[0]],[b,at[0]+gap]]){p.p.splice(0,6,x,at[1],at[2],0,0,0);p.placedAt=m.frame;p.yaw=0;p.armor=0;p.delay=0;p.accuracy=0}
@@ -110,7 +110,7 @@ test('time runs slower or faster between ticks, and never changes a result',()=>
 })
 test('a mod in the sandbox gets all of it, and only what it lists',async()=>{
  const load=(uses,body)=>sandbox(`export const info={name:'T',version:'1.0.0',uses:${JSON.stringify(uses)}}\nexport const createMode=api=>({${body}})`,{wasm,seed:()=>1})
- const play=(mod,ticks=1)=>{const m=new Match(1,0,null,null,mod.createMode);for(let k=0;k<ticks;k++)m.step(inputs(m,{fire:true}));return m}
+ const play=(mod,ticks=1)=>{const m=new Match(1,0,null,mod.createMode);for(let k=0;k<ticks;k++)m.step(inputs(m,{fire:true}));return m}
  const all=await load(['time','rules','damage','weapons'],`weapons:{all:{bulletSpeed:500}},spawn(p){api.give(p.id,'ak47')},
   tick(){if(api.match.frame===70)api.timeScale(.25);const l=api.bullets.list();if(l.length>2)api.bullets.remove(l[0].id)},state:()=>({scale:api.match.timeScale,n:api.bullets.list().length})`)
  const m=play(all,120);assert.equal(m.timeScale,.25);assert.equal(show(m).mod.scale,.25);assert(m.bullets.length>=1&&m.bullets.length<=3)

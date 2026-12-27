@@ -17,17 +17,11 @@ let wrtc=process.env.LIVE_MODE?null:(await import('@roamhq/wrtc')).default
 import {snapshot} from './snapshot.mjs'
 import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
-
-import {pathToFileURL} from 'node:url'
-const modeDir=process.env.RANGE_DIR
-const mod=modeDir?await import(pathToFileURL(modeDir+'/rules.mjs')):null
-if(mod)mod.validate((await import('./public/catalog.js')).shop)
-const Range=mod?.Range
 // A mod from docs/sdk.md: GAME_MODE=sdk/breakables.mjs, or the one in public/mod.js. It runs in a sandbox,
 // and never in public matches.
 // GAME_MODE=off plays the stock game, also where public/mod.js holds another.
 const stock=process.env.GAME_MODE==='off'
-const modeCode=!process.env.LIVE_MODE&&!Range&&!stock?fs.readFileSync(process.env.GAME_MODE||'public/mod.js','utf8'):''
+const modeCode=!process.env.LIVE_MODE&&!stock?fs.readFileSync(process.env.GAME_MODE||'public/mod.js','utf8'):''
 if(process.env.GAME_MODE&&modeCode&&!present(modeCode))throw Error('GAME_MODE must export info and createMode')
 const mode=present(modeCode)?await (await import('./sandbox.mjs')).sandbox(modeCode,{wasm:fs.readFileSync('public/quickjs.wasm')}):null
 if(mode)console.log('Mod '+mode.info.name+' '+mode.info.version+' may '+(mode.info.uses.map(k=>powers[k]).join(', ')||'only watch')+'. '+mode.hash.slice(0,12))
@@ -38,12 +32,12 @@ const addresses=interfaces.map(a=>a.address)
 const live=process.env.LIVE_MODE
 const lan=process.argv.includes('--lan')
 if(live){
- if(lan||!process.send||!process.env.LIVE_ORIGIN||live!==(Range?'quickdraw':'classic'))throw Error('Invalid live room')
+ if(lan||!process.send||!process.env.LIVE_ORIGIN||live!=='classic')throw Error('Invalid live room')
  process.once('disconnect',()=>process.exit())
 }
 const ip=lan?(process.env.LAN_IP||addresses[0]):'127.0.0.1'
 if(lan&&!addresses.includes(ip))throw Error('Set LAN_IP to a local private IPv4 address')
-const privateFlag=Range?'.range-private-'+port:'.community-private'
+const privateFlag='.community-private'
 let code=lan?(process.env.ROOM_INVITE||(fs.existsSync(privateFlag)?randomBytes(16).toString('hex'):'')):''
 const mask=interfaces.find(a=>a.address===ip)?.netmask.split('.')
 function sameSubnet(remote){
@@ -63,7 +57,7 @@ async function serve(req,res,host){
  }
  if(name==='index.html')identify(req,res)
  const zipped=/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
- let file=name==='hitboxes.json'?name:Range&&name==='range.js'?modeDir+'/view.js':'public/'+name
+ let file=name==='hitboxes.json'?name:'public/'+name
  const [source,packed]=await Promise.all([
   fs.promises.stat(file).catch(missing),
   zipped&&ext==='bin'?fs.promises.stat(name+'.gz').catch(missing):null
@@ -116,14 +110,11 @@ const addressed=(pc,relayed)=>new Promise(resolve=>{
 const numbered=sdp=>sdp.split(/\r?\n|\r/).filter(l=>!l.startsWith('a=candidate:')||/^[\d.]+$|:/.test(l.split(' ')[4])).join('\r\n')
 // Both listeners share the same simulation. Host and invite checks belong
 // to the accepting interface, never to a host name supplied by a client.
-const extraRooms=new Map()
 // A full match can sit behind one address, and everybody in it may be coming back from a break.
 const places=share(20)
-const hosted=live&&sessions(live,map.geo,(session,remove)=>arena(mod,session.id,session,remove))
-async function arena(mod,room=null,session,remove){
-const Range=mod?.Range
+const hosted=live&&sessions(live,map.geo,(session,remove)=>arena(session.id,session,remove))
+async function arena(room=null,session,remove){
 const clients=new Set()
-let retire
 // A broken connection keeps its seat this long, so the player can come back to it.
 const patience=20000
 const broken=code=>code===1006||code===4100
@@ -163,7 +154,7 @@ function listen(address){
  const sockets=new WebSocketServer({server,maxPayload:16384,...(live?{
    path:'/v1/play/'+live,
    verifyClient:({req})=>places.has(visitor(req))&&req.headers.origin===process.env.LIVE_ORIGIN&&req.headers.host===host&&
-     (req.url==='/v1/play/'+live?clients.size<24:extraRooms.get(req.url)?.available()||hosted.allows(req.url))
+     (req.url==='/v1/play/'+live?clients.size<24:hosted.allows(req.url))
  }:{})})
  sockets.on('connection',(s,req)=>{
   if(live){
@@ -171,7 +162,7 @@ function listen(address){
    if(!leave)return s.terminate()
    s.once('close',leave)
   }
-  if(live&&req.url!=='/v1/play/'+live)return (extraRooms.get(req.url)??hosted).accept(s,req,host,wifi)
+  if(live&&req.url!=='/v1/play/'+live)return hosted.accept(s,req,host,wifi)
   accept(s,req,host,wifi)
  })
  server.listen(port,address,()=>console.log('http://'+host+'/'))
@@ -191,7 +182,7 @@ function arenaPhysics(){
  }
  return world
 }
-if(!Range)try{
+try{
  safeWorld=(await import('./vphysics.mjs')).safeWorld
  arenaPhysics()
 }catch(error){console.error('Using sweep physics',error)}
@@ -203,7 +194,7 @@ function occupancy(){
 function lobby(){
  occupancy()
  for(const s of clients)if(s.auth&&s.readyState===1&&!seats.includes(s))
-  send(s,{lobby:true,session,live:!!live,fast:!!relay||undefined,range:mod?.lobby,mod:told(mode),privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
+  send(s,{lobby:true,session,live:!!live,fast:!!relay||undefined,mod:told(mode),privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
 }
 // Freeze only personal weapon finishes. Picked-up guns keep their own finish.
 function startLoadout(a,s){
@@ -217,7 +208,6 @@ function updateProfile(s,award){
   send(other,{profile:s.profile.data,award})
 }
 function customize(s,change){
- if(Range)return send(s,{profile:s.profile.data})
  // Browser profiles already reflect the local choice. Do not echo entire
  // inventories for live customization requests.
  if(live){choose(s.profile.data,change);return}
@@ -231,7 +221,6 @@ function receive(s,i){
  if(Number.isFinite(i.ping))return send(s.control,{pong:i.ping})
  if(seats.includes(s)){
   const id=seats.indexOf(s)
-  if(Range&&(i.buy||i.drop||i.take!=null||i.radio!=null||i.toss||i.prime))return
   if(i.round===match.round&&typeof i.buy==='string'){
    if(!Number.isSafeInteger(i.tx)||i.tx<=s.tx)return
    s.tx=i.tx
@@ -274,9 +263,9 @@ function receive(s,i){
  if(typeof i.resume==='string')return resume(s,i)
  if(i.team!==0&&i.team!==1)return
  if(!seats.length){
-  const size=Range?5:[1,2,3,4,5].includes(i.size)?i.size:2
+  const size=[1,2,3,4,5].includes(i.size)?i.size:2
   seats=Array(size*2).fill(null)
-  match=new Match(size,Range?90:180,arenaPhysics(),Range?new Range():null,mode?.createMode)
+  match=new Match(size,180,arenaPhysics(),mode?.createMode)
   match.onKill=(id,code)=>{
    const client=seats[id]
    if(!client)return
@@ -287,15 +276,14 @@ function receive(s,i){
   match.spreadSeed=randomBytes(4).readUInt32LE()
  }
  s.pack=i.pack===true;s.delta=i.delta===true;s.token=randomBytes(16).toString('hex')
- const id=Range?seats.indexOf(null):seats.findIndex((other,j)=>!other&&j%2===i.team)
+ const id=seats.findIndex((other,j)=>!other&&j%2===i.team)
  if(id===-1)return send(s.control,{busy:true})
  // Apply the selection only after securing a seat, before the first snapshot.
  s.serial=0
- if(live&&!Range)s.profile.data=unpackLoadout(i.loadout)
- if(!Range&&i.model!=null&&i.model!==s.profile.data.models[i.team]&&choose(s.profile.data,{team:i.team,model:i.model}))updateProfile(s)
+ if(live)s.profile.data=unpackLoadout(i.loadout)
+ if(i.model!=null&&i.model!==s.profile.data.models[i.team]&&choose(s.profile.data,{team:i.team,model:i.model}))updateProfile(s)
  seats[id]=s
  match.mode?.join(id)
- match.range?.join(match.players[id])
  startLoadout(match.players[id],s)
  s.seq=s.done=0;s.tx=0;s.action=0
  s.name=(typeof i.name==='string'?i.name:'').trim().replace(/[^\p{L}\p{N} ._-]/gu,'').slice(0,16)||'Player '+(id+1)
@@ -323,7 +311,6 @@ function vacate(s){
  if(id>=0){
   match.players[id].style=undefined
   try{match.mode?.leave(id)}catch(error){console.error(error)}
-  match.range?.leave(match.players[id])
   seats[id]=null
  }
  if(session&&!clients.size&&!seats.some(Boolean)){
@@ -465,10 +452,9 @@ function accept(s,req,host,wifi){
  s.on('error',()=>s.terminate())
  s.on('close',code=>{
   clients.delete(s)
-  if(!clients.size&&retire)retire()
   if(live)slow(s)
   const pc=s.pc;s.pc=null;pc?.close()
-  if(broken(code)&&seats.includes(s)&&!retire){
+  if(broken(code)&&seats.includes(s)){
    s.held=setTimeout(()=>{s.held=null;s.profile.release();vacate(s)},patience)
    return
   }
@@ -532,10 +518,7 @@ if(!room){
  listen('127.0.0.1')
  if(lan)listen(ip)
 }
-return {accept,holds:token=>!!holder(token),available:()=>!retire&&clients.size<24,drain(done){
- retire=done
- if(!clients.size)done()
-},resume(){retire=null},dispose(){
+return {accept,holds:token=>!!holder(token),dispose(){
  clearInterval(pulse)
  clearTimeout(clock)
  for(const s of seats)if(s?.held)clearTimeout(s.held)
@@ -543,33 +526,4 @@ return {accept,holds:token=>!!holder(token),available:()=>!retire&&clients.size<
  for(const client of clients)client.terminate()
 }}
 }
-if(live==='quickdraw'){
- // The parent supplies validated data through IPC. Only the bundled rules execute.
- const {preset}=await import('../pages/preset.js')
- const {isPresetRoom,presetLimit}=await import('../pages/live.js')
- const {shop}=await import('./public/catalog.js')
- let queue=Promise.resolve()
- process.on('message',message=>{
-  if(!message.presets)return
-  queue=queue.then(async()=>{
-   const next=new Map()
-   for(const {room,preset:config} of message.presets.slice(0,presetLimit)){
-    if(!isPresetRoom(room))continue
-    const rules=mod.createRules(preset(config,Object.keys(shop)))
-    rules.validate(shop)
-    next.set('/v1/play/quickdraw?room='+room,{room,rules})
-   }
-   for(const [key,item] of extraRooms){
-    if(next.has(key)){item.resume();continue}
-    item.drain(()=>{
-     extraRooms.delete(key)
-     item.dispose()
-    })
-   }
-   for(const [key,{rules,room}] of next)if(!extraRooms.has(key)&&extraRooms.size<presetLimit*2)
-    extraRooms.set(key,await arena(rules,room))
-  }).catch(()=>console.warn('Rejected preset update'))
- })
-}
-await arena(mod)
-if(live==='quickdraw')process.send({ready:true})
+await arena()

@@ -581,19 +581,9 @@ for(const [team,field] of modelFields.entries()){
 }
 import {hudLayer} from './hud.js'
 import {checkInfo,modLine,reportLink} from './mod-info.js'
-let drawMod,rangeView,loadingRange=false
+let drawMod
 function updateLobby(){
  if(!lobby)return
- if(lobby.range){
-  if(!loadingRange){
-   loadingRange=true
-   import('./range.js').then(({createRange})=>{
-    rangeView=createRange(scene,()=>buttons[0].onclick(),lobby.range)
-    updateLobby()
-   }).catch(e=>{console.error(e);$('load').textContent='Failed to load Quickdraw. Refresh to retry.'})
-  }
-  rangeView?.lobby(lobby,offline||joining)
- }
  const n=+$('size').value
  buttons.forEach((b,t)=>{
   const count=lobby.roster.filter((s,j)=>s&&j%2===t).length
@@ -615,12 +605,11 @@ $('visibility').onclick=async()=>{
 }
 const weapons=new Set([...Object.keys(views),...Object.keys(map.objective),...Object.keys(map.silenced).map(k=>k+'_sil')])
 loadPatterns(patterns,tex)
-// Quickdraw rotates through any gun from the first second. Classic starts with
+// A match starts with
 // a knife and pistol, so the other first-person models and the sound banks can
 // follow once the lobby is open. Both load on demand if they are needed sooner.
-const range=document.querySelector('meta[name=game]')?.content==='quickdraw'
 const starters=new Set(['knife','glock18','usp'])
-const first=Object.keys(views).filter(code=>range||starters.has(code))
+const first=Object.keys(views).filter(code=>starters.has(code))
 const later=Object.keys(views).filter(code=>!first.includes(code))
 const tasks=[
  addScenery,
@@ -819,7 +808,7 @@ function receive(s){
  }
  if(s.lobby){
   lobby=s
-  const about=s.range||!s.mod?'':modLine(s.mod),report=about&&reportLink(s.mod),[words,link]=$('modLine').children
+  const about=!s.mod?'':modLine(s.mod),report=about&&reportLink(s.mod),[words,link]=$('modLine').children
   words.textContent=about;$('modLine').hidden=!about
   link.hidden=!report;if(report)link.href=report
   $('mode').options[0].textContent=handheld?'Automatic':s.lan?'Auto · WebRTC first':'Auto · Local'
@@ -833,9 +822,9 @@ function receive(s){
   }
   if(s.size)$('size').value=s.size
   $('size').disabled=!!s.size
-  if(!s.range)$('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'MOD OF DUST II':'BOMB DEFUSAL')
-  if(!s.range)$('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
-  if(s.mod&&!s.range&&!$('lobby').classList.contains('modLobby')){
+  $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'MOD OF DUST II':'BOMB DEFUSAL')
+  $('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
+  if(s.mod&&!$('lobby').classList.contains('modLobby')){
    // The name comes from the host, so it is checked before it becomes the title.
    let name
    try{name=checkInfo(s.mod).name}catch{}
@@ -866,7 +855,7 @@ function receive(s){
  s.guns=guns
  for(const a of s.players){a.mix=mix;a.guns=guns}
  setTimeScale(s.timeScale)
- if(!s.range)updateDeaths(s,id)
+ updateDeaths(s,id)
  solidHulls.update(s.debris||{})
  prev=state||s
  const old=prev.players[id]
@@ -1047,7 +1036,7 @@ function pressAction(code){
   if(state&&!ui.active())cycleSlot(code==='WheelUp'?-1:1)
   return
  }
- if(!state?.range&&state?.players[id]?.hp&&!ui.active()&&['KeyZ','KeyX','KeyC','KeyT'].includes(code)){
+ if(state?.players[id]?.hp&&!ui.active()&&['KeyZ','KeyX','KeyC','KeyT'].includes(code)){
   const group=code==='KeyT'?'quick':code
   toggleRadio($('radioMenu').hidden||radioGroup!==group,group)
   return
@@ -1062,7 +1051,6 @@ function pressAction(code){
  if(state&&!ui.active()&&code==='KeyF'){fullscreen();return}
  if(code==='KeyK'){ui.toggle('custom');return}
  if(!state)return
- if(state.range&&['KeyG','KeyB','KeyO'].includes(code))return
  if(code==='KeyB'){ui.toggle('buy');return}
  if(ui.active())return
  const me=state.players[id]
@@ -1237,7 +1225,6 @@ import {touchControls} from './touch.js'
 const touch=touchControls((name,down,cancelled)=>{
  if(cancelled&&(name==='fire'||name==='alt'))cancelPrime()
  if(name==='fire'&&state&&!state.players[id].hp){if(down)cycleView(1);return}
- if(state?.range&&['buy','drop','jump','radio'].includes(name))return
  if(name==='radio'){if(down)toggleRadio($('radioMenu').hidden);return}
  if(down&&!$('radioMenu').hidden)toggleRadio(false)
  const menus={buy:'buy',audio:'audio',settings:'custom'}
@@ -1276,7 +1263,7 @@ let hops=0,jumped=false
 let autoPressed=false
 function automatic(i){
  if(!touch.autoShoot()||pad.active||document.hidden||ui.active()||!chat.hidden||!$('radioMenu').hidden||
-    state.range||state.result||state.frame<=state.freeze||performance.now()-stamp>250/Math.min(1,timeScale())||
+    state.result||state.frame<=state.freeze||performance.now()-stamp>250/Math.min(1,timeScale())||
     i.fire||i.secondary||i.reload||i.use||knife||c4||armed||priming)return false
  const me=state.players[id],code=me.loadout[weapon],gun=gunOf(me,code)
  if(!me.hp||me.blind||me.bolt||me.reload||me.progress||me.throwDelay||me.selected||me.knife||me.c4||
@@ -1291,7 +1278,6 @@ function sendInput(simulate=true){
  const hop=hops>0&&!jumped
  if(hop)hops--
  const i={aspect:Math.round(camera.aspect*100)/100,deepScope:zoom===2||undefined,yaw,turn,pitch,knife,c4,seenFrame,grenade:armed?grenade:undefined,zoom:!!zoom&&!state.players[id].bolt,secondary:secondary||altTap,fire:fire||tapped,weapon,round,seq:++seq,f:touch.f||pad.f||key('KeyW')-key('KeyS'),r:touch.r||pad.r||key('KeyD')-key('KeyA'),jump:hop||worldNow()<jumpUntil||!!key('Space')||!!key('KeyY'),walk:pad.walk||either('Shift'),duck:either('Control')||!!key('KeyV')||!!key('KeyY')||worldNow()<tuckUntil,use:!!key('KeyE'),reload:worldNow()<reloadUntil||!!key('KeyR')}
- if(state.range){i.f=i.r=0;i.jump=false}
  autoPressed=simulate&&automatic(i)
  if(autoPressed)i.fire=true
  jumped=i.jump
@@ -1465,7 +1451,7 @@ function frame(now){
    if(!s.players[a.id].hp){
     const actor=avatars[a.id]
     feet[a.id].z=-5000
-    body.visible=!s.range&&actor.fellAt!=null&&a.id!==watch.id
+    body.visible=actor.fellAt!=null&&a.id!==watch.id
     if(body.visible){
      fallen(actor,a.rag?a:s.players[a.id],then,sim,motion.from.players[a.id],mix)
      bones[0].getWorldPosition(feet[a.id])
@@ -1545,7 +1531,6 @@ function frame(now){
    for(const key of ['buy','use','swap','knife','jump','reload','duck','walk','radio'])b[key].hidden=!me.hp
    label(b.fire,armed?'Throw':me.hp?'Fire':'Next')
    b.fire.hidden=!me.hp&&following==null
-   if(s.range)for(const k of ['buy','drop','jump','radio','use'])b[k].hidden=true
    label(b.alt,armed?'Short':watch.knife?'Stab':watch.suppressed?.[code]!=null?(watch.suppressed[code]?'Loud':'Quiet'):(['famas','glock18'].includes(code)?'Mode':'Zoom'))
    label(b.use,pickup?'Pick up':me.prompt?.split(' ')[0]||'Use')
    b.bomb.hidden=s.carrier!==id
@@ -1569,19 +1554,18 @@ function frame(now){
   const quality=net.quality?.()||'solo'
   if($('net').dataset.quality!==quality)$('net').dataset.quality=quality
   if(s.physics&&$('net').dataset.physics!==s.physics)$('net').dataset.physics=s.physics
-  label($('net'),net.info()+(s.physics==='sweep'&&!s.range?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
+  label($('net'),net.info()+(s.physics==='sweep'?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
   $('shellHit').hidden=now>=shellUntil||watch!==me
   ui.draw(watch,watch===me&&now<hit,fov,sniping||held===code&&spec?.group==='Snipers')
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
-  $('board').hidden=!!s.range||!key('Tab')
-  if(!s.range&&key('Tab'))scoreboard($('board'),s,id)
+  $('board').hidden=!key('Tab')
+  if(key('Tab'))scoreboard($('board'),s,id)
   if(!offline)label($('message'),s.result||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
   if(s.hud||drawMod)(drawMod??=hudLayer($('hud'),at=>{
    const p=new T.Vector3(...at).project(camera)
    return p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1?[50+50*p.x,50-50*p.y]:null
   }))(s.hud,team)
-  if(s.range)rangeView?.draw(s,id,key('Tab'))
-  else if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
+  if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
  sky.position.copy(camera.position);sky.userData.cube?.position.copy(camera.position)
  cullScenery()

@@ -1,4 +1,5 @@
 // The site puts the browser modules in one folder (pages/solo/build.mjs). Find them where they are.
+// Older commits, to compare with, also have mods/quickdraw, config.js and preset.js.
 import {existsSync} from 'node:fs'
 const root=new URL(process.env.PARITY_ROOT??'../../',import.meta.url)
 const places=[['pages/solo/',''],['runtime/public/',''],['runtime/','.mjs'],['mods/quickdraw/','.mjs']]

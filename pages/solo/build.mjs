@@ -16,7 +16,7 @@ function pack(from,to){
 }
 
 // Bundle only the checked-in game client and the modules needed for simulation.
-export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}){
+export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
   const src=root+'runtime'
   const dest=out+'/'+pending+'/engine',media=out+'/engine/public'
   for(const dir of [dest+'/public',media])mkdirSync(dir,{recursive:true})
@@ -38,16 +38,9 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
     if(source.includes('node:'))throw Error('Unsupported runtime import in '+name)
     write(dest+'/'+name+'.js',source.replaceAll(".mjs'",".js'"))
   }
-  const config=standalone?.config??JSON.parse(readFileSync(root+'mods/quickdraw/config.json','utf8'))
-  write(dest+'/config.json',JSON.stringify(config))
-  const rules=readFileSync(root+'mods/quickdraw/rules.mjs','utf8')
-  const browserRules=rules.replace("'./config.json' with {type:'json'}","'./config.js'")
-  if(rules===browserRules)throw Error('Review the browser preset import in Quickdraw rules')
-  write(dest+'/rules.js',browserRules)
   copy(root+'LICENSE',dest+'/LICENSE')
-  copy(root+'mods/quickdraw/view.js',dest+'/public/range.js')
   copy(root+'pages/solo/session.js',dest+'/public/session.js')
-  const sockets=live==='public'?publicSocketOrigin:live==='local'?'ws://127.0.0.1:8911 ws://127.0.0.1:8912 ws://127.0.0.1:8093':''
+  const sockets=live==='public'?publicSocketOrigin:live==='local'?'ws://127.0.0.1:8911 ws://127.0.0.1:8093':''
   const policy=`default-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://*.github.io ${sockets}`
   const html=read('public/index.html')
   const script=html.match(/<script type=module>([\s\S]*?)<\/script>/)
@@ -64,36 +57,20 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
     [players,collision,propBundle,bundle,images].filter(Boolean).map(ask).join('')
   const entry=html.replace('<meta charset=utf-8>',`<meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`)
     .replace(script[0],'<link rel=modulepreload href="game.js">'+early+'<script type=module src="start.js"></script>')
-  const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-  for(const slug of ['dust2','quickdraw',...(standalone?['']:[])]){
-    const range=slug!=='dust2'
-    const folder=slug?out+'/'+slug:out
-    mkdirSync(folder,{recursive:true})
-    const base=(slug?'../':'./')+'engine/public/'
-    let page=entry.replace(/(href="|src=")([-\w]+\.(?:css|js))"/g,'$1../../'+pending+'/engine/public/$2"')
-      .replace('<meta charset=utf-8>',`<meta charset=utf-8><base href="${base}"><meta name="game" content="${range?'quickdraw':'classic'}">`)
-    if(range){
-      const title=escape(config.title)
-      page=page.replace(/<title>.*?<\/title>/,()=>'<title>'+title+' · Target race</title>')
-        .replace(/<small id=kind>.*<\/h1>/,()=>'<small id=kind>LONG A　 /　 TARGET RACE</small><h1>'+title+'</h1>')
-        .replace(/<p id=roster>.*<\/p>/,'<p id=roster>First to '+Number(config.goal)+' targets wins.</p>')
-        .replace('<div id=lobby>','<div id=lobby class="rangeLobby">')
-        .replace('<p id=load','<button id=rangeJoin disabled>Preparing range…</button><p id=load')
-    }
-    write(folder+'/index.html',page)
-  }
-  // Old links retain mode and session metadata without serving another game bundle.
+  mkdirSync(out+'/dust2',{recursive:true})
+  write(out+'/dust2/index.html',entry.replace(/(href="|src=")([-\w]+\.(?:css|js))"/g,'$1../../'+pending+'/engine/public/$2"')
+    .replace('<meta charset=utf-8>','<meta charset=utf-8><base href="../engine/public/"><meta name="game" content="classic">'))
+  // Old links keep their session.
   mkdirSync(out+'/solo/public',{recursive:true})
   write(out+'/solo/public/index.html','<!doctype html><meta charset=utf-8><script src="redirect.js"></script>')
   write(out+'/solo/public/redirect.js',`const q=new URLSearchParams(location.search)
-const target=q.get('mode')==='quickdraw'?'quickdraw':'dust2'
 q.delete('mode')
-location.replace('../../'+target+'/'+(q.size?'?'+q:''))
+location.replace('../../dust2/'+(q.size?'?'+q:''))
 `)
   copy(root+'pages/solo/peer-worker.js',dest+'/peer-worker.js')
   write(dest+'/public/peers.js',readFileSync(root+'pages/solo/peers.js','utf8').replace('__RELEASE__',sha))
   copy(root+'pages/solo/direct.js',dest+'/public/direct.js')
   copy(src+'/public/network.js',dest+'/public/transport.js')
-  for(const name of ['files.js','config.js','progress.js','world.js','physics-data.js','worker.js','mod-check.js','network.js'])copy(root+'pages/solo/'+name,dest+(name==='network.js'?'/public/':'/')+name)
+  for(const name of ['files.js','progress.js','world.js','physics-data.js','worker.js','mod-check.js','network.js'])copy(root+'pages/solo/'+name,dest+(name==='network.js'?'/public/':'/')+name)
   write(dest+'/public/game.js',read('public/game.js').replace('Local play · Start in LAN mode for other devices.','Solo practice · Choose a team to play with bots.'))
 }

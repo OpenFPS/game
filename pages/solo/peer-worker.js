@@ -6,20 +6,15 @@ import {snapshot} from './snapshot.js'
 import {tickTime,due} from './pace.js'
 import {intent,consumeInput,validCommand} from './input.js'
 import {blank,choose,grant,unpackLoadout} from './profile-data.js'
-import {createRules} from './rules.js'
-import config from './config.js'
-import {preset} from '../preset.js'
-import {shop} from './public/catalog.js'
 import {canPack,pack} from './public/packing.js'
 import {sender} from './public/delta.js'
 
-const query=new URL(import.meta.url).searchParams,quick=query.get('mode')==='quickdraw'
 // Somebody else's game. It must not hand out this game's unlocks.
-const given=query.has('given')
-const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod(given)])
+const given=new URL(import.meta.url).searchParams.has('given')
+const [world,mod]=await Promise.all([loadWorld(map),ownMod(given)])
 
 const clients=new Map()
-let rules,match,next,seats=[],saved
+let match,next,seats=[],saved
 function checkpoint(){
   if(match&&seats.some(c=>c?.id===0))postMessage({saved:{
     seats:seats.map(c=>c?.id??null),round:match.round,score:match.score
@@ -29,7 +24,7 @@ function send(to,message){postMessage({to,data:JSON.stringify(message)})}
 function lobby(){
   checkpoint()
   const roster=seats.map(c=>c?.name??null)
-  for(const [id,c] of clients)send(id,{lobby:true,live:true,profile:c.profile,range:rules?.lobby,mod:told(mod),size:seats.length/2,roster})
+  for(const [id,c] of clients)send(id,{lobby:true,live:true,profile:c.profile,mod:told(mod),size:seats.length/2,roster})
 }
 // Guests get it packed. Packing takes a moment, so keep the order.
 let queue=Promise.resolve()
@@ -84,10 +79,10 @@ function join(c,i){
     return
   }
   if(!match){
-    const size=saved?saved.seats.length/2:rules?5:[1,2,3,4,5].includes(i.size)?i.size:2
+    const size=saved?saved.seats.length/2:[1,2,3,4,5].includes(i.size)?i.size:2
     seats=Array(size*2).fill(null)
-    match=new Match(size,rules?90:180,rules?null:world,rules?new rules.Range():null,mod?.createMode)
-    if(!rules&&!given)match.onKill=(slot,code)=>{
+    match=new Match(size,180,world,mod?.createMode)
+    if(!given)match.onKill=(slot,code)=>{
       const player=seats[slot]
       if(!player)return
       const award=grant(player.profile,code)
@@ -103,19 +98,16 @@ function join(c,i){
     setTimeout(tick)
   }
   const preferred=saved?.seats.indexOf(c.id)??-1
-  const slot=preferred>=0&&!seats[preferred]?preferred:seats.findIndex((s,j)=>!s&&(rules||j%2===i.team)&&
+  const slot=preferred>=0&&!seats[preferred]?preferred:seats.findIndex((s,j)=>!s&&j%2===i.team&&
     (match.frame>600||saved?.seats[j]==null))
   if(slot<0)return send(c.id,{busy:true})
   c.delta=i.delta===true
   c.name=(typeof i.name==='string'?i.name:'').replace(/[^\p{L}\p{N} ._-]/gu,'').trim().slice(0,16)||'Player '+(slot+1)
-  if(!rules){
-    c.profile=unpackLoadout(i.loadout)
-    choose(c.profile,{team:slot%2,model:i.model})
-  }
+  c.profile=unpackLoadout(i.loadout)
+  choose(c.profile,{team:slot%2,model:i.model})
   seats[slot]=c
   c.slot=slot
   match.mode?.join(slot)
-  match.range?.join(match.players[slot])
   equip(c.id,c)
   send(c.id,{team:slot%2,id:slot})
   lobby()
@@ -134,13 +126,8 @@ self.onmessage=message=>{
     console.error(error)
   }
 }
-function take({data:{id,mode,add,leave,data,motion,restore,drill,rtt}}){
+function take({data:{id,add,leave,data,motion,restore,rtt}}){
   if(restore)saved=restore
-  if(mode==='quickdraw'){
-    const primary=Object.keys(shop).filter(k=>shop[k].slot===0&&shop[k].cap)
-    rules=createRules(drill?preset(drill,primary):config)
-    rules.validate(shop)
-  }
   if(add){clients.set(id,{id,profile:blank(),serial:0,seq:0,done:0,tx:0,action:0});return lobby()}
   const c=clients.get(id)
   if(!c)return
@@ -154,7 +141,6 @@ function take({data:{id,mode,add,leave,data,motion,restore,drill,rtt}}){
       seats[j]=null
       match.players[j].style=undefined
       match.mode?.leave(j)
-      match.range?.leave(match.players[j])
     }
     return lobby()
   }
@@ -167,7 +153,7 @@ function take({data:{id,mode,add,leave,data,motion,restore,drill,rtt}}){
     return
   }
   if(i.customize){
-    if(!rules)choose(c.profile,i.customize)
+    choose(c.profile,i.customize)
     return send(id,{profile:c.profile})
   }
   if(j==null)return join(c,i)
@@ -185,7 +171,6 @@ function take({data:{id,mode,add,leave,data,motion,restore,drill,rtt}}){
     return
   }
   if(i.alt===true)return match.requestSecondary(j,i.code??a.loadout[a.weapon])
-  if(rules)return
   if(typeof i.buy==='string'&&Number.isSafeInteger(i.tx)&&i.tx>c.tx){
     c.tx=i.tx
     return send(id,{receipt:true,error:match.buy(j,i.buy),key:i.buy,slot:a.weapon})
