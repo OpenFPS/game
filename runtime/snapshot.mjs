@@ -45,6 +45,14 @@ function foe(a,frame,finished,seen){
   loadout:out.loadout,weapon:out.weapon,knife:out.knife,suppressed:out.suppressed,modes:out.modes,shots:out.shots,ammo:0,kills:out.kills,deaths:out.deaths,hits:0,
   reload:0,attach:0,progress:0,throwDelay:0,blind:0,recoil:0,drift:0,bloom:0,rest:90,cycle:0,...secret}
 }
+// Rescued hostages are gone. `at` is when one came into view, so that it is not drawn sliding there.
+function hostage(h,frame,seen){
+ const {id,model,hp,leader}=h,since=seen?.since[0][id]
+ if(h.rescued)return {id,rescued:true}
+ if(seen&&h.led&&hp&&since==null)return {id,model,hp,hidden:true}
+ return {id,model,hp,leader:seen?undefined:leader??undefined,p:h.p.slice(0,8).map(v=>Math.round(v*16)/16),yaw:Math.round(h.yaw*1e3)/1e3,cycle:Math.round(h.cycle*1e4)/1e4,
+  placedAt:seen&&since!=null&&frame-since<30?since:undefined,landedAt:frame-h.landedAt<5?h.landedAt:undefined,hurtFrame:frame-h.hurtFrame<36?h.hurtFrame:undefined,rag:h.rag}
+}
 // With `team`, only what that side may know. See sight.mjs.
 export function snapshot(match,names,human,acks,team){
  const seen=team==null?null:known(match,team),sees=a=>team==null||!seen||a.team===team||!!match.result
@@ -54,7 +62,7 @@ export function snapshot(match,names,human,acks,team){
  // The mark of a hit through cover would show the shooter's side where the victim is.
  const side=team??human.indexOf(true)%2,impacts=match.impacts.filter(i=>!i[14]||result||match.players[i[10]].team===side)
  // Recent deaths, and the last one of everybody still dead.
- const news=feed.length<9?feed:feed.filter((f,i)=>frame-f.frame<330||!match.players[f.to].hp&&!feed.some((g,j)=>j>i&&g.to===f.to))
+ const news=feed.length<9?feed:feed.filter((f,i)=>frame-f.frame<330||match.players[f.to]&&!match.players[f.to].hp&&!feed.some((g,j)=>j>i&&g.to===f.to))
  return JSON.stringify({physics:match.physics?'ophysics':'sweep',mod:match.mode?.state(),hud:match.mode?.hud()?.filter(o=>team==null||o.team===undefined||o.team===team),movement:match.mode?.movement,mix:match.mix,weapons:match.mode?.weapons,timeScale:match.timeScale,bullets:match.bullets?.length?match.bullets.map(b=>b.record):undefined,freeForAll:match.mode?.free||undefined,contacts,carrier:secretBomb?null:match.carrier,looseBomb:seen&&team===1&&!seen.bomb[1]?undefined:match.looseBomb,drops:match.drops.map(({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})=>({id,code,p,yaw,angles,quiet,landed,toss,owner,finish})),size,freeze,score,round,frame,time,bomb,result,feed:news,thrown,effects,
-  debris,broken:broken||undefined,gate,impacts,players:match.players.map(a=>sees(a)?player(a,frame,!!result):foe(a,frame,!!result,seen)),names,human,acks})
+  hostages:match.hostages?.map(h=>hostage(h,frame,team===0?seen:null)),saved:match.saved,debris,broken:broken||undefined,gate,impacts,players:match.players.map(a=>sees(a)?player(a,frame,!!result):foe(a,frame,!!result,seen)),names,human,acks})
 }

@@ -50,6 +50,8 @@ Browse weapons by type and finishes by kind: colors, textures and animated. Matc
 
 The second map: snowy yards, a garage and a floor of offices. It opens at `/office/`, and `GAME_MAP=office npm run classic` hosts it.
 
+Four hostages wait upstairs. Counter-Terrorists walk up to one and press E to lead it to a rescue zone. They win once every hostage who can still be saved is home, as long as that is half of them or more. Terrorists win when the time runs out. Shooting a hostage costs $1500. Bots play both sides.
+
 Its windows break, the garage gate opens for whoever comes first, both ladders can be climbed and the soda machines sell cans. Furniture blocks the way until you push it. Boxes, screens and plants break, and pictures fall once they are shot.
 
 ![Counter-terrorists crossing the front yard of Office](docs/screenshots/classic-office.jpg)

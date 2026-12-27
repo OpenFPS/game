@@ -107,8 +107,40 @@ function poseBody(actor,a,old,mix,code,models,now,dt){
  axes.copy(pelvis).invert().multiply(turn.setFromAxisAngle(right,-pitch+flinch))
  axes.multiply(turn.setFromAxisAngle(up,flinch)).multiply(pelvis)
  bones[9].quaternion.premultiply(axes)
+ if(code==='none')hang(actor)
  applyGrip(actor,a,code)
  return crouch
+}
+// Empty hands: the arms hang down and swing against the legs.
+const at=new T.Vector3(),end=new T.Vector3(),facing=new T.Quaternion(),above=new T.Quaternion(),heading=new T.Quaternion()
+function point(bones,j,k,x,y,z){
+ const bone=bones[j]
+ bone.getWorldPosition(at);bones[k].getWorldPosition(end)
+ bone.parent.getWorldQuaternion(above)
+ v.subVectors(end,at).normalize().applyQuaternion(facing.copy(above).invert())
+ v2.set(x,y,z).normalize().applyQuaternion(heading).applyQuaternion(facing)
+ bone.quaternion.premultiply(turn.setFromUnitVectors(v,v2))
+ bone.updateMatrixWorld(true)
+}
+// The back and shoulders stand as in the rest pose, which faces -y where a body faces +x.
+const upright=[9,10,11,12,13,14,15,16,17,18,28,29,30,31],quarter=new T.Quaternion().setFromAxisAngle(up,Math.PI/2)
+let rest
+function hang(actor){
+ const {bones,body}=actor
+ body.updateMatrixWorld(true);body.getWorldQuaternion(heading)
+ rest??=upright.map(j=>quarter.clone().multiply(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().fromArray(library.actors[0].inverse[j]).invert())))
+ upright.forEach((j,k)=>{
+  const bone=bones[j]
+  bone.parent.getWorldQuaternion(above).invert()
+  bone.quaternion.copy(above).multiply(heading).multiply(rest[k])
+  bone.updateMatrixWorld(true)
+ })
+ for(const [side,arm,first,hand,finger] of [[1,16,17,18,19],[-1,29,30,31,32]]){
+  const swing=Math.sin((actor.phase+(side>0?0:.5))*2*Math.PI)*actor.stride*.55
+  point(bones,arm,first,swing+.03,side*.2,-1)
+  point(bones,first,hand,swing*1.25+.28+.25*actor.stride,side*.02,-1)
+  point(bones,hand,finger,swing*1.25+.2,side*-.04,-1)
+ }
 }
 function sampleUpper(actor,a,old,mix,code,speed,crouch,motion,idle){
  const {bones}=actor

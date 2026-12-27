@@ -7,7 +7,7 @@ import {ammunition} from './ammunition.mjs'
 import {eyeFloor} from './public/local-motion.js'
 import {location,landmarks} from './locations.mjs'
 import {map,mapName,nav} from './arena.mjs'
-import {pursue} from './tactics.mjs'
+import {pursue,escorting} from './tactics.mjs'
 import {strideLength} from './public/gait.js'
 import {advance,tag,recoverTag} from './public/movement.js'
 import {drop,recover,onDeath,checkPickup,advanceDrops} from './equipment.mjs'
@@ -26,6 +26,7 @@ import {launch,step,FUSE,LOOK,SMOKE} from './grenade.mjs'
 import {pinTicks} from './public/timing.js'
 import {cover} from './cover.mjs'
 import {movingCover} from './public/solids.js'
+import {placeHostages,stepHostages,reachable,lead,waiting,allSaved,punish,rescueTime} from './hostages.mjs'
 import {fixtures,paneBetween} from './public/fixtures.js'
 let shotHulls,shotFixtures
 export const penetrate=cover(map.collision,tree=>{shotHulls=movingCover(map,tree);shotFixtures=fixtures(map,tree)})
@@ -361,7 +362,7 @@ function ai(a,b,s,visible,heard,inputs){
  const reaction=botReaction(s,a.id)
  const peek=a.heardDefuse!=null&&s.frame-a.heardDefuse>=reaction&&s.frame-a.heardDefuse<reaction+300
  const post=peek?null:covering?guards[Number(s.bomb[0]<0)][Math.floor(a.id/2)]:a.post
- let goal=dust?post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:defense):recent?a.lastSeen:pursue(a,s,plan)
+ let goal=dust?post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:defense):recent&&!escorting(a,s)?a.lastSeen:pursue(a,s,plan)
  let holding=false
  if(leader){
   const separation=dist(p,leader.p)
@@ -563,6 +564,11 @@ const overlaps=(p,b)=>p[0]+16>b[0]&&p[0]-16<b[3]&&p[1]+16>b[1]&&p[1]-16<b[4]&&p[
 function touch(m,a,i){
  if(m.gate==null&&map.gate?.near.some(b=>overlaps(a.p,b)))m.gate=m.frame
  const pressed=i.use&&!a.pressing;a.pressing=!!i.use
+ if(m.hostages&&a.team){
+  const h=reachable(m,a,openTo)
+  if(h&&pressed)return lead(m,a,h)
+  if(h&&h.leader!==a.id)a.prompt='LEAD HOSTAGE'
+ }
  if(!pressed||!m.physics)return
  for(const [k,[x,y,z,cx,cy,cz,cans]] of (map.soda||[]).entries()){
   const e=eye(a.p),d=[x-e[0],y-e[1],z-e[2]],far=Math.hypot(...d),c=Math.cos(a.pitch)
@@ -572,6 +578,20 @@ function touch(m,a,i){
   m.physics.handle(m,'move',cans[sold[0]++],{at:[cx+8,cy,cz],velocity:[70,Math.sin(m.frame)*25,20],spin:[4,0,3]})
   sold[1]=m.frame
  }
+}
+const openTo=(a,b)=>w.trace(a.p[0],a.p[1],a.p[2]+50,b.p[0]-a.p[0],b.p[1]-a.p[1],b.p[2]-a.p[2],0)===1
+const hostageTools={map,waypoint,open:openTo,move:(p,i,h)=>move(p,i,h,[])}
+// Hostages get hurt by whoever shoots or bombs them, and that costs.
+function hurtHostage(m,a,h,weapon,amount,region,dir,force,head=false,through=false){
+ const hp=h.hp
+ damage(h,amount,region,1)
+ if(h.hp<hp)h.hurtFrame=m.frame
+ shove(m,h,dir,force,region)
+ if(h.hp)return
+ h.leader=null
+ m.physics?.fall(h,joints(h,m.frame,w),dir,w,shoves.get(h))
+ punish(a)
+ m.feed.push({from:a.id,to:h.id,weapon,head,through,frame:m.frame})
 }
 // The small junk props can be displaced without blocking a player's hull.
 function pushProps(m,p,blast=false){
@@ -640,6 +660,11 @@ function explode(m,at,owner,power=1){
  if(m.mode?.hit)for(const {id,at:to} of m.physics?.handle?.(m,'list')??[]){
   const d=to.map((x,j)=>x-at[j]),far=Math.hypot(...d)
   if(far<330&&w.trace(...at,...d,0)*far>=far-32)m.mode.hit({prop:id,from:owner.id,weapon:'he',amount:98*power*Math.exp(-4.5*(far/384)**2),at:to})
+ }
+ for(const h of m.hostages||[])if(waiting(h)){
+  const e=eye(h.p),amount=heDamage(at,{p:[e[0],e[1],e[2]-h.p[7]+8],eyes:h.p[7]-8,yaw:h.yaw,pitch:0},reach,m)*power
+  const d=[h.p[0]-at[0],h.p[1]-at[1],h.p[2]+36-at[2]],len=Math.hypot(...d)||1
+  if(amount>=1)hurtHostage(m,owner,h,'he',amount,'chest',d.map(x=>x/len),blastShove(amount))
  }
  for(const b of m.players){
   if(m.result)break
@@ -775,6 +800,10 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight})
   const hit=intersectRig(start,dir,joints(pose,pose===b?m.frame:pose.frame,w),melee?7:0)
   if(hit.range+from<nearest){nearest=hit.range+from;victim=b;region=hit.region;bone=hit.bone}
  }
+ for(const h of m.hostages||[])if(waiting(h)&&!(flying&&farOff(start,dir,nearest-from,h.p))){
+  const hit=intersectRig(start,dir,joints(h,m.frame,w),melee?7:0)
+  if(hit.range+from<nearest){nearest=hit.range+from;victim=h;region=hit.region;bone=hit.bone}
+ }
  // Walls are measured from the muzzle, so a slow bullet loses as much in them as a fast one.
  if(flying&&!victim)nearest=range
  let f=w.trace(...e,...dir.map(v=>v*nearest),0),path,normal,expired=false
@@ -829,6 +858,12 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight})
   return true
  }
  const head=!melee&&region==='head',through=!!path?.holes.length
+ if(victim.unarmed){
+  hurtHostage(m,a,victim,gun.id,hitDamage(gun,region,nearest,as,path),region,dir,melee?knifeShove:ammunition[gun.id].force*shoveScale,head,through)
+  m.impacts.push([++m.mark,m.frame,a.id,+melee,...e.map((v,j)=>Math.round((v+dir[j]*nearest)*16)/16),...dir.map(v=>Math.round(-v*1000)/1000),victim.id,+head,0])
+  if(m.impacts.length>48)m.impacts.shift()
+  return true
+ }
  // Whoever shoots through a wall or smoke is not told that they hit: it would give the place away.
  const blindly=through||obscured(m,e,dir.map(v=>v*nearest))
  const dx=victim.p[0]-a.p[0],dy=victim.p[1]-a.p[1]
@@ -948,6 +983,8 @@ export class Match{
   for(const a of this.players){
    for(let tick=0;tick<80&&!a.p[6];tick++)move(a.p,idle)
   }
+  this.hostages=map.hostages&&!this.mode?.custom?placeHostages(map,hostageTools.move):undefined;this.saved=undefined
+  if(this.hostages)this.time=rescueTime
   this.carrier=dust?2*((this.round-1)%this.size):null
   this.looseBomb=null;this.droppedBy=null;this.drops=[];this.itemId=0
   this.losses=this.score[0]+this.score[1]?this.losses:[0,0]
@@ -1221,6 +1258,11 @@ export class Match{
     })
     i=ai(a,visible||enemies[0]||this.players[1-a.team],this,!!visible,heard,inputs)
    }
+   // A bot asks the hostages it comes across to follow.
+   if(this.hostages&&a.team&&!inputs[a.id]&&this.frame%20===a.id){
+    const h=reachable(this,a,openTo,-1)
+    if(h&&h.leader==null)lead(this,a,h)
+   }
    i=turned(a,i)
    if(inputs[a.id])i=this.taking(a,i)
    if(this.mode?.command)i=this.mode.command(a,i)
@@ -1262,7 +1304,6 @@ export class Match{
    if(a.throwDelay===36)this.release(a)
    nudge(this,a,i)
    pushProps(this,a.p)
-   touch(this,a,i)
    // Bots put an elbow through a window that is in their way.
    if(map.glass&&!inputs[a.id]&&i.f&&this.frame%12===a.id){
     const e=eye(a.p),r=i.r||0,c=Math.cos(a.yaw)*i.f+Math.sin(a.yaw)*r,d=Math.sin(a.yaw)*i.f-Math.cos(a.yaw)*r,k=paneBetween(map,this.broken,e,[e[0]+30*c,e[1]+30*d,e[2]])
@@ -1311,7 +1352,7 @@ export class Match{
     recoil(a,gun,i.zoom,this.spreadSeed^Math.imul(this.round,7919)^Math.imul(a.id+1,65537)^a.shots)
    }
    if(this.result)return
-   if(this.mode?.custom){checkPickup(this,w,a,!inputs[a.id]);continue}
+   if(this.mode?.custom){touch(this,a,i);checkPickup(this,w,a,!inputs[a.id]);continue}
    const can=a.team?this.bomb&&dist(a.p,this.bomb)<80:this.carrier===a.id&&site(a.p)
    a.prompt=can?(a.team?'DEFUSE':'PLANT '+can):''
    const using=i.use&&!i.fire||a.c4&&i.fire
@@ -1322,6 +1363,7 @@ export class Match{
     }
    }
    if(a.progress){a.reload=a.burstLeft=0}
+   touch(this,a,i)
    checkPickup(this,w,a,!inputs[a.id])
    if(a.progress>=(a.team?(a.kit?300:600):180)){
     if(a.team){credit(a,300);return this.win(1,'CT  /  Bomb defused')}
@@ -1331,10 +1373,18 @@ export class Match{
    }
    if(!enemies.some(b=>b.hp)&&(!this.bomb||!a.team))return this.win(a.team,(a.team?'CT':'T')+'  /  Elimination')
   }
+  if(this.hostages){
+   stepHostages(this,hostageTools)
+   for(const h of this.hostages)if(waiting(h)&&h.leader!=null){
+    if(this.gate==null&&map.gate?.near.some(b=>overlaps(h.p,b)))this.gate=this.frame
+    if(h.going&&this.frame%12===0)smashAlong(this,eye(h.p),[h.p[0]+30*Math.cos(h.yaw),h.p[1]+30*Math.sin(h.yaw),eye(h.p)[2]],0)
+   }
+   if(allSaved(this))return this.win(1,'CT  /  Hostages rescued')
+  }
   updateRadar(this)
   if(--this.time<=0&&!this.mode?.timeout()){
    if(this.bomb)detonate(this)
-   this.win(this.bomb?0:1,this.bomb?'T  /  Detonation':'CT  /  Time expired')
+   this.win(this.bomb||this.hostages?0:1,this.bomb?'T  /  Detonation':this.hostages?'T  /  Hostages not rescued':'CT  /  Time expired')
   }
  }
 }

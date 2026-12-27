@@ -62,7 +62,8 @@ export function updateDeaths(s,id){
  // Packets are self-contained. A dropped packet must not lose the fatal event.
  const recent=s.feed.filter(f=>s.frame-f.frame<320)
  const fatal=!s.players[id].hp&&s.feed.findLast(f=>f.to===id)
- const {dealt,taken,roundShots=0}=s.players[id]
+ const {dealt,taken,roundShots=0}=s.players[id],names=[...s.names]
+ for(const h of s.hostages||[])names[h.id]='Hostage'
  const key=JSON.stringify([s.round,s.result,recent,fatal,s.names,dealt,taken,roundShots])
  if(key===feedKey)return
  feedKey=key
@@ -84,7 +85,7 @@ export function updateDeaths(s,id){
  feed.replaceChildren()
  for(const f of recent){
   const row=document.createElement('div')
-  write(row,f,s.names,false,s.guns)
+  write(row,f,names,false,s.guns)
   feed.append(row)
  }
  if(fatal)write(death,fatal,s.names,true,s.guns)

@@ -4915,6 +4915,7 @@
     "size": 89055,
     "sha256": "cff76d8cd0a74eb42ec1ad46491fe27fe68fe67d8d1d6f9e18cb311152de5820"
   },
+  "runtime/public/civilian.js": "source",
   "runtime/public/classic.css": "source",
   "runtime/public/collection.js": "source",
   "runtime/public/combat-fx.js": "source",

@@ -6,7 +6,7 @@ import {scoreboard} from './scoreboard.js'
 import {studioIndices} from './studio.js'
 import {idlePhase,worldCode} from './timing.js'
 import {combatFX} from './combat-fx.js'
-import {library,makeActors,poseActor,fallen} from './actors.js'
+import {library,makeActors,poseActor,fallen,makeCivilians,poseCivilian} from './actors.js'
 import {touchTarget} from './target.js'
 import {recordButtons} from './presses.js'
 import {trigger} from './shots.js'
@@ -508,6 +508,7 @@ function effects(s,mix,prior){
 }
 
 const avatars=makeActors(scene,tex,allyIcon,feet.length)
+const workers=map.hostages?makeCivilians(scene,map.hostages.length):[]
 const combat=combatFX(scene,hands,avatars,tex)
 
 // Clones share geometry and textures with held models. The wrapper rotates
@@ -569,7 +570,7 @@ import {bulletHoles} from './impacts.js'
 let mute=false
 let team,id,state,prev,yaw=0,pitch=0,fire=false,kick=0,round=-1,weapon=0,seq=0,stamp=0,arrived=0
 let drift=0,secondary=false,altTap=false,notice='',noticeUntil=0
-let tuckUntil=0,jumpUntil=0,reloadUntil=0,tapped=false,unlocked=false,hit=0,shellUntil=0,hurt=0,lobby,joining=false,offline=false
+let useUntil=0,tuckUntil=0,jumpUntil=0,reloadUntil=0,tapped=false,unlocked=false,hit=0,shellUntil=0,hurt=0,lobby,joining=false,offline=false
 const keys=new Set(),buttons=[...document.querySelectorAll('#lobby .row button:not([id])')]
 const key=k=>+keys.has(k)
 const sim=local.instance.exports
@@ -922,6 +923,11 @@ function receive(s){
   notice='Picked up '+gunOf(me,me.acquired.code).name
   noticeUntil=performance.now()+950
  }
+ for(const [k,h] of (s.hostages||[]).entries()){
+  const boss=s.players[h.leader]
+  if(boss&&s.round===prev.round&&prev.hostages?.[k].leader!==h.leader)audio.play(voices[1][calls.indexOf('Follow me')],.3,h.leader===id?null:[boss.p[0],boss.p[1],boss.p[2]+60],240,'radioVolume')
+ }
+ if(s.saved&&s.saved.frame!==prev.saved?.frame&&s.round===prev.round){notice=s.saved.by===id?'Hostage rescued  ·  $1000':'Hostage rescued';noticeUntil=performance.now()+1800}
  if(old.hp&&!me.hp){clearInput();toggleRadio(false);night=false}
  if(!me.hp&&!s.players[following]?.hp)following=s.players.find(a=>a.hp&&a.team===team)?.id??null
 
@@ -964,7 +970,7 @@ function clearInput(){
  presses.reset()
  pad.reset()
  touch.reset()
- keys.clear();secondary=altTap=fire=tapped=false;reloadUntil=tuckUntil=jumpUntil=hops=0
+ keys.clear();secondary=altTap=fire=tapped=false;reloadUntil=useUntil=tuckUntil=jumpUntil=hops=0
 }
 function releaseAim(){
  clearInput();aimRequest=null;wantsAim=unlocked=false;surface.style.cursor=''
@@ -1133,6 +1139,7 @@ function pressAction(code){
  if(code==='Space'||code==='KeyY')jumpUntil=worldNow()+50
  if(code==='KeyY')tuckUntil=worldNow()+550
  keys.add(code)
+ if(code==='KeyE')useUntil=worldNow()+50
  if(code==='KeyR')reloadUntil=worldNow()+250
  if(code==='KeyN'&&state.players[id].nv)night=!night
  if(code==='KeyM')mute=audio.mute()
@@ -1330,7 +1337,7 @@ function sendInput(simulate=true){
  if(!state||offline)return
  const hop=hops>0&&!jumped
  if(hop)hops--
- const i={aspect:Math.round(camera.aspect*100)/100,deepScope:zoom===2||undefined,yaw,turn,pitch,knife,c4,seenFrame,grenade:armed?grenade:undefined,zoom:!!zoom&&!state.players[id].bolt,secondary:secondary||altTap,fire:fire||tapped,weapon,round,seq:++seq,f:touch.f||pad.f||key('KeyW')-key('KeyS'),r:touch.r||pad.r||key('KeyD')-key('KeyA'),jump:hop||worldNow()<jumpUntil||!!key('Space')||!!key('KeyY'),walk:pad.walk||either('Shift'),duck:either('Control')||!!key('KeyV')||!!key('KeyY')||worldNow()<tuckUntil,use:!!key('KeyE'),reload:worldNow()<reloadUntil||!!key('KeyR')}
+ const i={aspect:Math.round(camera.aspect*100)/100,deepScope:zoom===2||undefined,yaw,turn,pitch,knife,c4,seenFrame,grenade:armed?grenade:undefined,zoom:!!zoom&&!state.players[id].bolt,secondary:secondary||altTap,fire:fire||tapped,weapon,round,seq:++seq,f:touch.f||pad.f||key('KeyW')-key('KeyS'),r:touch.r||pad.r||key('KeyD')-key('KeyA'),jump:hop||worldNow()<jumpUntil||!!key('Space')||!!key('KeyY'),walk:pad.walk||either('Shift'),duck:either('Control')||!!key('KeyV')||!!key('KeyY')||worldNow()<tuckUntil,use:!!key('KeyE')||worldNow()<useUntil,reload:worldNow()<reloadUntil||!!key('KeyR')}
  autoPressed=simulate&&automatic(i)
  if(autoPressed)i.fire=true
  jumped=i.jump
@@ -1348,6 +1355,11 @@ function label(node,value){
  if(node.textContent!==value)node.textContent=value
 }
 let lastRadar=0
+function hostageTask(s){
+ const safe=s.hostages.filter(h=>h.rescued).length,alive=s.hostages.filter(h=>h.hp&&!h.rescued),mine=alive.filter(h=>h.leader===id).length
+ if(!team)return alive.length?'Guard the hostages  ·  '+alive.length+' held':''
+ return mine?'Lead '+(mine===1?'the hostage':mine+' hostages')+' to the rescue zone':'Rescue the hostages  ·  '+safe+' / '+s.hostages.length+' safe'
+}
 function radar(p,heading){
  const ctx=$('radar').getContext('2d')
  ctx.clearRect(0,0,164,164)
@@ -1356,10 +1368,10 @@ function radar(p,heading){
  for(const [x,y,z,u,v] of paths)ctx.fillRect((x-p[0])/12,(p[1]-v)/12,(u-x)/12,(v-y)/12)
  ctx.font='bold 18px Arial';ctx.textAlign='center'
  const objective=!team&&(state.looseBomb||(state.carrier!=null&&state.carrier!==viewer&&state.players[state.carrier].p))
- for(const [x,y,tag] of [...(onDust?[[1160,2480,'A'],[-1536,2680,'B']]:[]),...(state.bomb?[[...state.bomb.slice(0,2),'✹']]:objective?[[...objective.slice(0,2),'C4']]:[])]){
+ for(const [x,y,tag] of [...(onDust?[[1160,2480,'A'],[-1536,2680,'B']]:[]),...(state.hostages?[...(team?map.rescue.map(b=>[(b[0]+b[3])/2,(b[1]+b[4])/2,'R']):[]),...state.hostages.filter(h=>h.p&&h.hp).map(h=>[h.p[0],h.p[1],'H'])]:[]),...(state.bomb?[[...state.bomb.slice(0,2),'✹']]:objective?[[...objective.slice(0,2),'C4']]:[])]){
   const dx=x-p[0],dy=p[1]-y,k=Math.max(12,Math.hypot(dx,dy)/65)
   ctx.save();ctx.translate(dx/k,dy/k);ctx.rotate(Math.PI/2-heading)
-  ctx.fillStyle=tag==='✹'?'#ff6655':tag==='C4'?'#fff26b':'#ffd88a';ctx.fillText(tag,0,6);ctx.restore()
+  ctx.fillStyle=tag==='✹'?'#ff6655':tag==='C4'?'#fff26b':tag==='H'?'#8dff9a':'#ffd88a';ctx.fillText(tag,0,6);ctx.restore()
  }
  if(radio&&performance.now()<radioUntil){
   const dx=radio.p[0]-p[0],dy=p[1]-radio.p[1],k=Math.max(12,Math.hypot(dx,dy)/67)
@@ -1404,6 +1416,30 @@ function radar(p,heading){
   ctx.restore()
  }
  ctx.restore();ctx.fillStyle='#d2ff9c';ctx.font='bold 16px Arial';ctx.fillText('▲',74,87)
+}
+// Hostages stand in the shadows' places that no player uses.
+const civil={pitch:0,loadout:[],weapon:0,unarmed:true,throwDelay:0,reload:0,shots:0,progress:0}
+function drawHostages(s,motion,mix,now,dt,time,delta){
+ for(const [k,worker] of workers.entries()){
+  const a=motion.to.hostages?.[k],{body,bones}=worker,slot=s.players.length+k,spare=slot<feet.length
+  body.visible=!!a?.p
+  if(spare)feet[slot].z=-5000
+  if(!body.visible){worker.fellAt=null;continue}
+  const before=motion.from.hostages?.[k],old=!before?.p||a.placedAt>motion.from.frame?a:before
+  if(a.hp)worker.fellAt=null
+  else worker.fellAt??=now
+  worker.frame=motion.from.frame+(motion.to.frame-motion.from.frame)*mix
+  if(!a.hp)fallen(worker,{...civil,...a},now,sim,old.rag?old:undefined,mix)
+  else{
+   body.position.set(...[0,1,2].map(j=>T.MathUtils.lerp(old.p[j],a.p[j],mix)))
+   body.rotation.z=shortest(old.yaw,a.yaw,mix)
+   worker.clock=idlePhase(worker.frame)
+   poseCivilian(worker,{...civil,...a},{...civil,...old},mix,now,dt,sim)
+  }
+  if(spare){bones[a.hp?3:0].getWorldPosition(feet[slot]);bones[a.hp?7:12].getWorldPosition(contact[slot]);if(a.hp){feet[slot].z-=4;contact[slot].z-=4;heads[slot].set(body.position.x,body.position.y,body.position.z+70,1);muzzles[slot].copy(heads[slot]).setZ(body.position.z+50)}}
+  const sky=sunshine(worker,bones[12].getWorldPosition(lightPoint),time,delta)
+  for(const part of body.children)if(part.isSkinnedMesh)part.material.color.setRGB(.63+.37*sky,.67+.33*sky,.73+.27*sky)
+ }
 }
 let last=performance.now(),viewer=-1,lastVz=0,compression=0,landingAt=0
 // Only the local benchmark opts in. Avoid per-frame diagnostics in play.
@@ -1543,6 +1579,7 @@ function frame(now){
     if(lightPoint.distanceToSquared(camera.position)<450000&&lightVisible(lightPoint.x,lightPoint.y,lightPoint.z))pulse.set(lightPoint.x,lightPoint.y,lightPoint.z,avatar.flash.material.opacity)
    }
   }
+  drawHostages(s,motion,mix,then,step,now,dt)
   const pistol=watch.weapon,code=watch.loadout[pistol],spec=gunOf(watch,code)
   const held=watch.throwDelay>24?watch.thrownKind:watch.selected?watch.selected:watch.c4||watch.progress&&!watch.team?'c4':watch.knife||!code?'knife':code
   lookThrough(watch,watch===me)
@@ -1575,7 +1612,7 @@ function frame(now){
    $('nightButton').hidden=!me.hp||!me.nv
    label($('nightButton'),night?'Disable night vision':'Enable night vision')
   }
-  const task=s.bomb?(team?'Defuse':'Defend')+' C4':team?'':s.carrier===id?'C4  ·  You':s.looseBomb?'Recover C4':s.carrier!=null?'C4  ·  '+s.names[s.carrier]:''
+  const task=s.hostages?hostageTask(s):s.bomb?(team?'Defuse':'Defend')+' C4':team?'':s.carrier===id?'C4  ·  You':s.looseBomb?'Recover C4':s.carrier!=null?'C4  ·  '+s.names[s.carrier]:''
   label($('task'),s.result?'':task)
   historyLines.hidden=chat.hidden&&now>=hideLogAt
   $('task').classList.toggle('urgent',!!s.looseBomb||!!s.bomb)
@@ -1617,7 +1654,7 @@ function frame(now){
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!key('Tab')
   if(key('Tab'))scoreboard($('board'),s,id)
-  if(!offline)label($('message'),named(s.result,s.names)||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
+  if(!offline)label($('message'),named(s.result,s.names)||(now<noticeUntil&&(!pickup||notice!=='Dropped')?notice:'')||(!me.hp?(watch===me?'Eliminated':'Watching '+s.names[watch.id]+(pad.active?'  ·  '+pad.hint('KeyQ')+' next':touch.active?'':'  ·  '+hint('KeyQ')+' next')):!pad.active&&!touch.active&&!document.pointerLockElement&&!unlocked?'Click to aim   ·   '+hint('KeyL')+' to leave':s.frame<s.freeze?'Ready in '+Math.ceil((s.freeze-s.frame)/60):pickup?(pad.active?pad.hint('KeyE')+'  ·  Pick up ':touch.active?'Pick up ':hint('KeyE')+'  ·  Pick up ')+pickup:me.prompt==='LEAD HOSTAGE'?(pad.active?pad.hint('KeyE')+'  ·  ':touch.active?'':hint('KeyE')+'  ·  ')+'Lead the hostage':me.prompt?(pad.active?'Hold '+pad.hint('KeyE')+'  ·  ':touch.active?'Hold  ·  ':'Hold '+hint('KeyE')+'  ·  ')+me.prompt+'  '+Math.floor(me.progress/(team?(me.kit?3:6):1.8))+'%':''))
   if(s.hud||drawMod)(drawMod??=hudLayer($('hud'),at=>{
    const p=new T.Vector3(...at).project(camera)
    return p.z<1&&Math.abs(p.x)<=1&&Math.abs(p.y)<=1?[50+50*p.x,50-50*p.y]:null

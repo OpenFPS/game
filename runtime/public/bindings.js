@@ -1,3 +1,4 @@
+import {mapInfo} from './maps.js'
 import {preferences} from './settings.js'
 // Logical codes are the original default actions. Touch sends logical codes
 // directly, so a desktop remap cannot change a touch button's meaning.
@@ -59,7 +60,7 @@ export function bindings(){
  function refresh(){
   reverse=new Map(Object.entries(map).map(([k,v])=>[v,k]))
   const key=label
-  $('helpKeys').textContent=[['KeyW','KeyA','KeyS','KeyD'].map(key).join(' ')+'  Move',key('Space')+'  Jump',key('KeyY')+'  Crouch jump',key('ShiftLeft')+'  Walk',key('ControlLeft')+' / '+key('KeyV')+'  Crouch',key('KeyF')+'  Fullscreen',key('Tab')+'  Scores',['KeyZ','KeyX','KeyC'].map(key).join(' / ')+'  Radio',key('KeyK')+'  Aim settings',key('KeyB')+'  Buy',key('KeyQ')+'  Last item',key('Enter')+'  Chat',key('KeyU')+'  Team chat',key('KeyR')+'  Reload','Hold '+key('KeyE')+'  Plant or defuse'].join('　 ·　')
+  $('helpKeys').textContent=[['KeyW','KeyA','KeyS','KeyD'].map(key).join(' ')+'  Move',key('Space')+'  Jump',key('KeyY')+'  Crouch jump',key('ShiftLeft')+'  Walk',key('ControlLeft')+' / '+key('KeyV')+'  Crouch',key('KeyF')+'  Fullscreen',key('Tab')+'  Scores',['KeyZ','KeyX','KeyC'].map(key).join(' / ')+'  Radio',key('KeyK')+'  Aim settings',key('KeyB')+'  Buy',key('KeyQ')+'  Last item',key('Enter')+'  Chat',key('KeyU')+'  Team chat',key('KeyR')+'  Reload',mapInfo.goal==='Hostage rescue'?key('KeyE')+'  Lead a hostage':'Hold '+key('KeyE')+'  Plant or defuse'].join('　 ·　')
   $('shopKeys').textContent=['Digit1','Digit2','Digit3','Digit4','Digit5','KeyG','KeyH','KeyN'].map(k=>key(k)+'  '+actions[k]).join('　 ')
   $('auto').firstElementChild.textContent='A / '+key('F1')+'　'
   $('rebuy').firstElementChild.textContent='R / '+key('F2')+'　'

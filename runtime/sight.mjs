@@ -110,6 +110,12 @@ export function known(match,team){
   if(!(frame-last[e.id]<linger))delete since[e.id]
   else since[e.id]??=frame
  }
+ // The Terrorists know where they left the hostages. One that has been led away they have to see.
+ if(!team)for(const h of match.hostages||[])if(h.led&&h.hp&&!h.rescued){
+  const id=h.id,pairs=sides.pairs[0],kept=frame-(last[id]??-99)<linger
+  if(!kept&&ears.some(a=>inSight(a.p,h.p,pairs[a.id*16+id*1000]??={view:0,walls:[]})))last[id]=frame
+  if(!(frame-last[id]<linger))delete since[id];else since[id]??=frame
+ }
  // A dropped bomb is only a surprise to the side that has not come across it.
  const b=match.looseBomb
  sides.bomb[team]=!b||ears.some(a=>views(a.p,b).some(e=>clear(e,[b[0],b[1],b[2]+6])))

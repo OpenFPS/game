@@ -2,6 +2,7 @@ import {paint,dressGloves} from './paint.js'
 import {manifest,binary} from './payload.js'
 import {studioIndices} from './studio.js'
 import * as T from './three.module.min.js'
+import {civilian} from './civilian.js'
 export const library=await manifest('players.json')
 const bytes=await binary(library.file)
 const frames=new Float32Array(bytes)
@@ -74,6 +75,22 @@ export function makeActors(scene,tex,icon,count=6){
   const transition=bones.map(()=>({p:new T.Vector3(),q:new T.Quaternion()}))
   return {body,bones,fingers,dress,transition,marker,guns:{},stride:0,phase:id/6}
  })
+}
+// Hostages: one body each, no outfit to change and nothing in their hands.
+export function makeCivilians(scene,count){
+ const inverses=library.actors[0].inverse.map(data=>data?new T.Matrix4().fromArray(data):new T.Matrix4())
+ return Array.from({length:count},(_,k)=>{
+  const body=new T.Group(),bones=parents.map(()=>new T.Bone()),fingers=new T.Bone()
+  parents.forEach((parent,j)=>(parent<0?body:bones[parent]).add(bones[j]))
+  const mesh=new T.SkinnedMesh(civilian(k),new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide}))
+  mesh.bind(new T.Skeleton(bones,inverses),new T.Matrix4());mesh.frustumCulled=false
+  body.add(mesh);body.visible=false;scene.add(body)
+  return {body,bones,fingers,marker:new T.Object3D(),transition:bones.map(()=>({p:new T.Vector3(),q:new T.Quaternion()})),guns:{},stride:0,phase:k/4}
+ })
+}
+export function poseCivilian(actor,a,old,mix,now,dt,sim){
+ poseBody(actor,a,old,mix,'none',null,now,dt)
+ if(sim)plantFeet(actor,sim,(mix<.5?old:a).p[6],a.landedAt)
 }
 function heldModel(actor,code,models){
  if(actor.current===code&&actor.gun.visible)return

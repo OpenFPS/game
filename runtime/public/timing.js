@@ -12,6 +12,7 @@ export const idlePhase=frame=>(frame%120)/120
 
 // The same held item must drive live, rewound and rendered poses.
 export function worldCode(a){
+ if(a.unarmed)return 'none'
  const gun=a.loadout[a.weapon]
  if(a.throwDelay>24)return a.thrownKind
  if(a.selected)return a.selected

@@ -190,6 +190,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
   if(s===prev){clocks.clear();clatter.clear();strides.clear();nextBeep=0;play('stinger',.27,null,0,'music')}
   if(prev.frame<=s.freeze&&s.frame>s.freeze)play('go',.26,null,220,'radioVolume')
   if(!prev.bomb&&s.bomb){play(map.sounds[6],.2,null,220,'radioVolume');play('plant',.35,s.bomb)}
+  if(s.saved&&s.saved.frame!==prev.saved?.frame)play('go',.3,null,220,'radioVolume')
   if(!prev.result&&s.result){
    if(s.result.includes('defused'))play(map.sounds[7],.2,null,220,'radioVolume')
    if(s.result.includes('Detonation'))play(map.sounds[9],.68,s.bomb,1100)

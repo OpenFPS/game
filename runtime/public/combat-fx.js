@@ -120,7 +120,7 @@ export function combatFX(scene,hands,actors,tex){
  function impact(record,self,players){
   const [id,,by,knife,x,y,z,nx,ny,nz,victim,head,armor]=record
   if(!knife)trace(id,players[by],x,y,z)
-  if(victim!=null)actors[victim].impulse=[-nx,-ny,-nz]
+  if(actors[victim])actors[victim].impulse=[-nx,-ny,-nz]
   if(victim===self){
    bearing=Math.atan2(ny,nx);until=performance.now()+480
    return
