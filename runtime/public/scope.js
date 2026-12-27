@@ -5,7 +5,47 @@ import * as T from './three.module.min.js'
 // of focus. It is drawn small, and left out where that would cost too much.
 const reticles={awp:1,scout:2,g3sg1:3,sg550:4,aug:5,sg552:6}
 const wide=new T.PerspectiveCamera(74,1,4,10000)
+const narrow=new T.PerspectiveCamera(6,1,4,10000)
 const corner=new T.Vector2(),full=new T.Vector2()
+// The glass at the back of each scope on the first-person guns: bone, center and radius in the space
+// the model is bound in, where the barrel points along -y and z is up.
+const glasses={
+ awp:[3,[-.01,-1.58,11.13],.635],scout:[3,[0,-5.55,10.75],.7],g3sg1:[3,[.02,-9.27,9.31],.955],
+ sg550:[51,[-.02,7.17,14.95],.685],aug:[3,[-.1,3.24,6.41],.415],sg552:[55,[-.12,-3.45,7.29],.71]
+}
+const shared={seen:{value:null}}
+let pane
+// A pane for the glass of this gun, to add to its model.
+export function eyepiece(code){
+ if(!glasses[code])return
+ const [bone,center,radius]=glasses[code]
+ pane??=new T.ShaderMaterial({uniforms:shared,side:T.DoubleSide,
+  vertexShader:'varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`
+  varying vec2 at;
+  uniform sampler2D seen;
+  void main(){
+   float r=length(at),soft=fwidth(r);
+   // Strongest in the middle. Toward the rim more and more is squeezed in, as in a thick lens,
+   // and the picture gets softer.
+   vec2 p=at*(.42+.2*r*r+.38*r*r*r*r*r*r);
+   vec3 color=texture2D(seen,p*.5+.5).rgb*2.;
+   vec2 blur=vec2(.004+.03*r*r*r,0.);
+   color+=texture2D(seen,p*.5+.5+blur.xy).rgb+texture2D(seen,p*.5+.5-blur.xy).rgb+texture2D(seen,p*.5+.5+blur.yx).rgb+texture2D(seen,p*.5+.5-blur.yx).rgb;
+   color/=6.;
+   // The inside of the tube around the picture, and light on the curved glass.
+   color*=1.-.97*smoothstep(.74,.95,r);
+   float glint=exp(-90.*pow(length(at-vec2(.12,-.16))-.86,2.))*smoothstep(.25,1.,dot(at,vec2(-.6,.8)));
+   color+=glint*.22+.02;
+   gl_FragColor=vec4(color,1.);
+   if(r>1.+soft)discard;
+  }`})
+ const mesh=new T.Mesh(new T.PlaneGeometry(2.1,2.1),pane)
+ // Upright and the right way round for the eye behind it.
+ mesh.userData={bone,level:new T.Quaternion(),place:new T.Matrix4().set(-radius,0,0,center[0], 0,0,radius,center[1], 0,radius,0,center[2], 0,0,0,1)}
+ mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;mesh.visible=false
+ return mesh
+}
 export function createScope(renderer,fov){
  const uniforms={around:{value:null},seen:{value:0},aspect:{value:1},pixel:{value:.002},kind:{value:1},open:{value:0},lean:{value:new T.Vector2()}}
  const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
@@ -50,11 +90,9 @@ export function createScope(renderer,fov){
     float near=length(p-lean*.11)/edge;
     float shade=smoothstep(.84,1.02,near);
     shade=max(shade*shade*.96,smoothstep(edge-.018,edge,r));
-    float coat=smoothstep(.86,.97,r/edge)*(1.-smoothstep(.97,1.,r/edge));
     float turn=dot(way,vec2(-.6,.8));
-    vec3 tint=mix(vec3(.42,.2,.95),vec3(.08,.75,.85),.5+.5*turn);
     float glint=smoothstep(.72,.8,r/edge)*(1.-smoothstep(.8,.94,r/edge))*pow(max(0.,turn),7.);
-    color=tint*coat*.3*(.25+.75*abs(turn))+vec3(.8,.9,1.)*glint*.075;
+    color=vec3(glint*.07);
     cover=shade;
     color*=1.-shade*.6;
     // Reticle. The lines are as thin as before, and the middle is always on the aim.
@@ -96,8 +134,27 @@ export function createScope(renderer,fov){
  const stage=new T.Scene(),eye=new T.Camera()
  stage.add(lens)
  let texture,since=0,turns=0,last=0,aim=[0,0]
+ let small,looks=0,shown
+ const placed=new T.Matrix4(),spun=new T.Quaternion(),spot=new T.Vector3(),size=new T.Vector3()
+ // Draw what a camera sees into a corner of the screen and keep it as a texture.
+ function capture(scene,eye,kept,width,height){
+  if(kept?.image.width!==width||kept.image.height!==height){
+   kept?.dispose()
+   kept=new T.FramebufferTexture(width,height)
+   kept.minFilter=kept.magFilter=T.LinearFilter
+  }
+  renderer.getSize(full)
+  renderer.setViewport(0,0,width,height);renderer.setScissor(0,0,width,height);renderer.setScissorTest(true)
+  renderer.clear();renderer.render(scene,eye)
+  renderer.copyFramebufferToTexture(kept,corner)
+  renderer.setScissorTest(false);renderer.setViewport(0,0,full.x,full.y)
+  return kept
+ }
  return {
-  ready:()=>renderer.compileAsync(stage,eye),
+  ready(){
+   const pane=new T.Scene();pane.add(eyepiece('awp'));pane.children[0].visible=true
+   return Promise.all([renderer.compileAsync(stage,eye),renderer.compileAsync(pane,eye)])
+  },
   // Call before the scenery is culled. Returns the camera that sees the most this frame.
   begin(code,camera,surroundings,now,yaw,pitch){
    if(!reticles[code])return since=0,camera
@@ -123,17 +180,29 @@ export function createScope(renderer,fov){
    if(!since||!surroundings||turns++&1)return
    renderer.getSize(full)
    const width=Math.min(320,Math.round(full.x/3)),height=Math.max(1,Math.round(width*full.y/full.x))
-   if(texture?.image.width!==width||texture.image.height!==height){
-    texture?.dispose()
-    texture=new T.FramebufferTexture(width,height)
-    texture.minFilter=texture.magFilter=T.LinearFilter
-    uniforms.around.value=texture
-   }
-   renderer.setViewport(0,0,width,height);renderer.setScissor(0,0,width,height);renderer.setScissorTest(true)
-   renderer.clear();renderer.render(scene,wide)
-   renderer.copyFramebufferToTexture(texture,corner)
-   renderer.setScissorTest(false);renderer.setViewport(0,0,full.x,full.y)
+   uniforms.around.value=texture=capture(scene,wide,texture,width,height)
    uniforms.seen.value=1
+  },
+  // The live picture in the glass of the gun in hand. It looks where the gun points, so it swings
+  // away during a reload. `view` is the camera for the hands.
+  through(scene,camera,view,glass,allowed){
+   if(shown&&shown!==glass)shown.visible=false
+   shown=glass
+   if(!glass)return
+   if(!allowed)return glass.visible=false
+   placed.multiplyMatrices(glass.parent.matrix,glass.matrix)
+   placed.decompose(spot,spun,size)
+   if(glass.visible&&looks++&1)return
+   narrow.quaternion.copy(camera.quaternion).multiply(spun).multiply(glass.userData.level)
+   narrow.position.copy(camera.position)
+   // The middle is twice as large as without the scope.
+   const apparent=size.x/Math.max(1,-spot.z)*Math.tan(camera.fov*Math.PI/360)/Math.tan(view.fov*Math.PI/360)
+   narrow.fov=2*Math.atan(apparent/2/.42)*180/Math.PI
+   narrow.updateProjectionMatrix();narrow.updateMatrixWorld()
+   renderer.getSize(full)
+   const width=Math.min(256,full.x,full.y)
+   shared.seen.value=small=capture(scene,narrow,small,width,width)
+   glass.visible=true
   },
   front(){
    if(!since)return

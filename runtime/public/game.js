@@ -1579,6 +1579,7 @@ function frame(now){
  if(!state)scopeCode=''
  cullScenery(scope.begin(scopeCode,camera,surroundings,now,yaw,pitch))
  scope.behind(scene,surroundings)
+ scope.through(scene,camera,view,state?firstPerson.glass:undefined,surroundings)
  renderer.clear();renderer.render(scene,camera)
  if(state){
   // Frame arms independently of the world projection and scope.
