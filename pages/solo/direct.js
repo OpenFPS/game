@@ -109,7 +109,9 @@ export function host(){
       await g.pc.setRemoteDescription({type:'answer',sdp})
       await new Promise((ready,no)=>{
         g.ready=ready;g.fail=reason=>no(Error(reason))
-        setTimeout(()=>{if(!g.id){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}},25000)
+        // Once the browsers have found each other, a slow device gets longer to say hello.
+        const late=()=>{if(!g.id){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}}
+        setTimeout(()=>{if(g.pc.connectionState==='connected')setTimeout(late,35000);else late()},25000)
       })
     }
   }

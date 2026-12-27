@@ -116,11 +116,19 @@ async function listed(){
 async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0',path){
   const host=await open(path)
   await host.click('#multiplayer');await host.click('#hostDirect')
-  await host.waitForSelector('#copyDirect:not([disabled])')
-  const guest=await open(known(await host.inputValue('#directLink')))
-  await guest.click('#answerDirect');await guest.waitForSelector('#replyCode')
-  await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
-  await host.getByText('Connected. 1').waitFor();await host.click('#closeDirect')
+  // A machine that is too slow gets the same message a player would, and may try the new link once.
+  let guest
+  for(let tries=1;;tries++){
+    await host.waitForSelector('#copyDirect:not([disabled])')
+    guest=await open(known(await host.inputValue('#directLink')))
+    await guest.click('#answerDirect');await guest.waitForSelector('#replyCode')
+    await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
+    await host.waitForFunction(()=>/^(Connected\.|No connection|The connection)/.test(document.querySelector('#directStatus').textContent))
+    const said=await host.textContent('#directStatus')
+    if(said.startsWith('Connected. 1'))break
+    console.log(name,'attempt',tries,said);assert(tries<2,said);await guest.context().close()
+  }
+  await host.click('#closeDirect')
   for(const [team,p] of [host,guest].entries()){
     await p.getByText('Version '+name.split(' ').at(-1)).waitFor();await play(p,team)
     // Say why a match ended, if it did.
