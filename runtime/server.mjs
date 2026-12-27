@@ -14,7 +14,7 @@ import {promisify} from 'node:util'
 import fs from 'node:fs'
 import os from 'node:os'
 import {WebSocketServer} from 'ws'
-let wrtc=process.env.LIVE_MODE?null:(await import('@roamhq/wrtc')).default
+import {ready,connect} from './webrtc.mjs'
 import {snapshot} from './snapshot.mjs'
 import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
@@ -96,16 +96,9 @@ let relay=null,fast=0
 const mostFast=40
 if(live)process.on('message',async({ice})=>{
  if(!ice)return
- try{wrtc??=(await import('@roamhq/wrtc')).default;relay=ice}
- catch(error){console.error('WebSocket only',error.message)}
-})
-// Resolves once the peer has an address worth sending: a relayed one, or all there are.
-const addressed=(pc,relayed)=>new Promise(resolve=>{
- const check=()=>{if(pc.iceGatheringState==='complete'||relayed&&/ typ relay/.test(pc.localDescription?.sdp))resolve()}
- pc.addEventListener('icecandidate',check)
- pc.addEventListener('icegatheringstatechange',check)
- setTimeout(resolve,3000).unref()
- check()
+ relay=ice
+ try{await ready()}
+ catch(error){relay=null;console.error('WebSocket only',error.message)}
 })
 // Browsers may hide their own address behind a local name. Looking that up here is of no use.
 const numbered=sdp=>sdp.split(/\r?\n|\r/).filter(l=>!l.startsWith('a=candidate:')||/^[\d.]+$|:/.test(l.split(' ')[4])).join('\r\n')
@@ -358,9 +351,9 @@ function collapse(error){
 }
 async function negotiate(s,offer){
  if(s.pc||s.control||offer.type!=='offer'||typeof offer.sdp!=='string')return s.close()
- const pc=s.pc=new wrtc.RTCPeerConnection({iceServers:[]})
- pc.ondatachannel=({channel:c})=>{
-  if(s.pc!==pc||s.readyState!==1||!['control','motion'].includes(c.label)||s[c.label])return c.close()
+ const pc=s.pc=connect({ice:{iceServers:[]},offer:{type:'offer',sdp:offer.sdp},labels:['control','motion'],patience:1600})
+ pc.onchannel=c=>{
+  if(s.pc!==pc||s.readyState!==1||s[c.label])return c.close()
   s[c.label]=c
   c.onmessage=e=>{
    if(s.pc!==pc||s.readyState!==1||s[c.label]!==c)return
@@ -369,12 +362,9 @@ async function negotiate(s,offer){
   }
   c.onclose=()=>{if(pc===s.pc)s.close(4100)}
  }
- pc.onconnectionstatechange=()=>{if(pc===s.pc&&pc.connectionState==='failed')s.close(4100)}
- await pc.setRemoteDescription(offer)
- if(s.pc!==pc)return
- await pc.setLocalDescription(await pc.createAnswer())
- for(let n=0;n<40&&s.pc===pc&&pc.iceGatheringState!=='complete';n++)await new Promise(r=>setTimeout(r,40))
- if(s.readyState===1&&s.pc===pc)send(s,{answer:pc.localDescription})
+ pc.onend=()=>{if(pc===s.pc)s.close(4100)}
+ const sdp=await pc.answer
+ if(s.readyState===1&&s.pc===pc)send(s,{answer:{type:'answer',sdp}})
 }
 // Back to the WebSocket. The seat and the match go on.
 function slow(s){
@@ -385,24 +375,22 @@ function slow(s){
 }
 async function hasten(s,offer){
  if(!relay||s.pc||!seats.includes(s)||fast>=mostFast||(s.offers=(s.offers||0)+1)>4||offer?.type!=='offer'||typeof offer.sdp!=='string')return
- const pc=s.pc=new wrtc.RTCPeerConnection(relay),mine=()=>s.pc===pc
+ const relayed=relay.iceTransportPolicy==='relay'
+ const pc=s.pc=connect({ice:relay,offer:{type:'offer',sdp:numbered(offer.sdp)},labels:['motion'],relayed,patience:3000}),mine=()=>s.pc===pc
  fast++
  const end=()=>{if(mine())slow(s)}
  const late=setTimeout(()=>{if(s.motion===s)end()},10000).unref()
- pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState))end()}
- pc.ondatachannel=({channel:c})=>{
-  if(!mine()||c.label!=='motion'||s.motion!==s)return c.close()
+ pc.onend=end
+ pc.onchannel=c=>{
+  if(!mine()||s.motion!==s)return c.close()
   clearTimeout(late)
   s.motion=c
   c.onmessage=e=>{if(mine()&&s.readyState===1&&seats.includes(s))consume(s,e.data,true)}
   c.onclose=end
  }
  try{
-  await pc.setRemoteDescription({type:'offer',sdp:numbered(offer.sdp)})
-  await pc.setLocalDescription(await pc.createAnswer())
-  await addressed(pc,relay.iceTransportPolicy==='relay')
+  const sdp=await pc.answer
   if(!mine()||s.readyState!==1)return
-  const {sdp}=pc.localDescription
   // The relay did not reply. The browser may ask again.
   if(!sdp.includes('a=candidate:'))throw Error('No address')
   send(s,{answer:{type:'answer',sdp}})
@@ -501,10 +489,11 @@ function tick(){
  for(const [j,s] of seats.entries()){
   if(!s||s.readyState!==1)continue
   const channel=match.result||match.frame===0?s.control:s.motion
-  if(channel&&(channel===s||channel.readyState==='open')&&channel.bufferedAmount<65536){
+  if(channel===s?s.bufferedAmount<65536:channel?.readyState==='open'){
    const view=views[j%2]??=snapshot(match,names(),human,acks,j%2)
    const text=s.delta?updates.wire(j%2,view,s.got):view
-   try{channel.send(s.pack?press(text):text)}catch{live&&s.pc?slow(s):s.close(4100)}
+   const data=s.pack?press(text):text
+   try{channel===s?s.send(data):channel.update(data)}catch{live&&s.pc?slow(s):s.close(4100)}
   }
  }
 }

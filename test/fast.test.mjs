@@ -2,7 +2,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import net from 'node:net'
-import {fork} from 'node:child_process'
+import {fork,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
 import {existsSync,readFileSync} from 'node:fs'
 import WebSocket from 'ws'
@@ -69,6 +69,16 @@ test('the host passes on a crosshair, and only a real one',{skip,timeout:30000},
  c.link.command({look});await until(()=>mine()===look,'the crosshair')
  for(const bad of [look+'.1','x',7,{}])c.link.command({look:bad})
  await c.playing('playing on');assert.equal(mine(),look)
+})
+test('a crash in the WebRTC library costs a moment on the WebSocket, not the match',{skip,timeout:60000},async t=>{
+ const {child,log,url}=await host(t,{iceServers:[]}),c=await player(t,url)
+ await until(()=>c.kind()==='WebRTC','the data channel');await c.playing('playing on it')
+ const {frame,round}=c.last,seat=c.seats.length
+ process.kill(Number(execFileSync('pgrep',['-P',String(child.pid)]).toString().trim()),'SIGSEGV')
+ await until(()=>c.kind()==='WebSocket','coming back');await c.playing('playing on the WebSocket')
+ assert(c.last.frame>frame);assert.equal(c.last.round,round);assert.equal(c.seats.length,seat);assert.match(log(),/WebRTC stopped/)
+ await until(()=>c.kind()==='WebRTC','a new data channel');await c.playing('playing on that')
+ assert.equal(child.exitCode,null);assert.equal(child.signalCode,null)
 })
 test('without a way to reach it the match stays on the WebSocket',{skip,timeout:30000},async t=>{
  const {url}=await host(t),c=await player(t,url),before=peers.length

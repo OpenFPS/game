@@ -147,7 +147,7 @@ export function connect(geo,receive,notice,endpoint,admission){
    }
    mine.slow=slow;setTimeout(()=>{if(!mine.open)slow()},8000)
    const addressed=new Promise(resolve=>{
-    const check=()=>{if(peer.iceGatheringState==='complete'||/ typ srflx/.test(peer.localDescription?.sdp))resolve()}
+    const check=e=>{if(peer.iceGatheringState==='complete'||/ typ srflx/.test(e?.candidate?.candidate))resolve()}
     peer.addEventListener('icecandidate',check)
     peer.addEventListener('icegatheringstatechange',check)
     mine.check=check;setTimeout(resolve,2000)
