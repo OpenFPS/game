@@ -1,4 +1,4 @@
-import {blend,share} from './mix.js'
+import {awpSpeed,blend,share} from './mix.js'
 // Community weapon_*.txt MaxPlayerSpeed, in map units per second.
 const runSource={
  glock18:250,usp:250,p228:250,deagle:250,fiveseven:250,elite:250,
@@ -38,8 +38,14 @@ export function limit(a,i,predictCarrier){
   if(a.knife||a.c4)return run.knife
  }
  const code=a.loadout[slot],own=a.guns?.[code]?.custom.runSpeed
- if(i.zoom&&scoped[code]&&(slot!==a.weapon||!a.reload&&!a.bolt&&!cyclingBolt(a)))return own?own*scoped[code]/run[code]:scoped[code]
- return own??run[code]??run.knife
+ // By Source's rules the AWP is still part CS:GO: `awp` in mix.js.
+ const of=(set,go)=>code==='awp'&&set!==go?blend(set.awp,go.awp,awpSpeed(a)):set[code]
+ const usual=of(run,runGo)
+ if(i.zoom&&scoped[code]&&(slot!==a.weapon||!a.reload&&!a.bolt&&!cyclingBolt(a))){
+  const aiming=of(scoped,scopedGo)
+  return own?own*aiming/usual:aiming
+ }
+ return own??usual??run.knife
 }
 // What a mode may change with its `movement` setting: [default, least, most].
 const settings={gravity:[800,0,4000],friction:[4,0,20],airAcceleration:[10,0,1000],jumpHeight:[57,0,1000],stamina:[1,0,4],hopCap:[1.1,0,100],topSpeed:[3500,100,10000]}

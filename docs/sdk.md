@@ -156,7 +156,7 @@ New public mode types need an upstream implementation, validation limits, tests 
 
 ## Between Source and CS:GO
 
-Classic plays three quarters like Counter-Strike: Source (0) and one quarter like CS:GO (1). Both ends are [measured](../test/reference/README.md), and everything between is a weighted average.
+Classic plays three quarters like Counter-Strike: Source (0) and one quarter like CS:GO (1). Both ends are [measured](../test/reference/README.md), and everything between is a weighted average. The AWP is the exception, with a share of its own.
 
 | Setting | What it covers |
 | --- | --- |
@@ -168,6 +168,7 @@ Classic plays three quarters like Counter-Strike: Source (0) and one quarter lik
 | falls | Fall damage |
 | timing | How long drawing, reloading and silencers take |
 | grenades | Throws, bounces, HE damage and flash times |
+| awp | The AWP's draw time, running and scoped speed, and loss of aim when moving. Classic sets this to 0.75, so it handles slower than in Source |
 
 Two more are sizes, from 0 to 2, where 1 is what both original games do:
 
@@ -183,7 +184,7 @@ GAME_MIX=0 npm run classic
 GAME_MIX='{"damage":0.75,"recoil":1}' npm run classic
 ```
 
-A mode's `mix` wins over `GAME_MIX`. Players' browsers receive it from the server. For solo games and friends' rooms, edit `usual` in [mix.js](../runtime/public/mix.js) and build. Movement is separate: it is `game`, one or the other.
+A mode's `mix` wins over `GAME_MIX`. Players' browsers receive it from the server. For solo games and friends' rooms, edit `usual` in [mix.js](../runtime/public/mix.js) and build. Movement is separate: it is `game`, one or the other. Only the speed with an AWP lies between.
 
 `npm run balance` lets every gun duel the others of its class at four distances, with three levels of skill, with and without armor. It prints how far win rates lie apart, so lower is more even:
 

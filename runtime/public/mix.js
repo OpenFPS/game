@@ -13,13 +13,16 @@ const usual={
  falls:.25,
  timing:.25,   // drawing, reloading, silencers
  grenades:.25, // throws, bounces, blasts and flashes
+ // The AWP alone leans on CS:GO, where it is slower to handle: drawing it, walking with it and
+ // through its scope, and how much a step costs its aim.
+ awp:.75,
  // These two are not shares but sizes, from 0 to 2. 1 is what the original games do.
  kick:.85,     // how far recoil and hits move the aim
  pin:.8        // how long pulling the pin of a grenade takes
 }
 const sizes=['kick','pin']
 // `game: 'csgo'` changes movement. These belong to it, so they follow unless set.
-const follows=['slowdown','falls','grenades']
+const follows=['slowdown','falls','grenades','awp']
 export function mixture(custom,game,base=stock){
  if(typeof custom==='number')custom=Object.fromEntries(Object.keys(usual).map(k=>[k,sizes.includes(k)?1:custom]))
  if(custom!==undefined&&(!custom||typeof custom!=='object'||Array.isArray(custom)))throw Error('mix must be a number from 0 to 1, or settings')
@@ -33,8 +36,12 @@ export function mixture(custom,game,base=stock){
 const env=globalThis.process?.env?.GAME_MIX
 export const stock=mixture(env?JSON.parse(env):undefined,undefined,usual)
 // What a host says it plays. Hosts from before December 26, 2026 only said so when it was not half and half.
-const before={...Object.fromEntries(Object.keys(usual).map(k=>[k,.5])),kick:1,pin:1}
+const before={...Object.fromEntries(Object.keys(usual).map(k=>[k,.5])),kick:1,pin:1,awp:undefined}
 export const told=mix=>({...before,...mix})
 // `a` is a player or anything else that carries a `mix`.
 export const share=(a,k)=>(a?.mix??stock)[k]
+// The same for what a gun handles like. Older hosts do not send `awp`: there the AWP
+// follows the other guns, and moves as in Source.
+export const handling=(a,k,code)=>code==='awp'?share(a,'awp')??share(a,k):share(a,k)
+export const awpSpeed=a=>share(a,'awp')??0
 export const blend=(source,go,much)=>source+(go-source)*much
