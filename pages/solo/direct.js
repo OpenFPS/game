@@ -58,11 +58,16 @@ function listen(link,heard,ended){
 }
 const socket=()=>({readyState:0,bufferedAmount:0,say(m){this.onmessage?.({data:JSON.stringify(m)})},shut(code){if(this.readyState!==3){this.readyState=3;this.onclose?.({code})}}})
 export function host(){
-  const room=socket(),guests=new Map(),asked=new Map()
+  const room=socket(),guests=new Map(),asked=new Map(),early=new Set()
   let mode,build,next=1
   room.send=text=>{
     const m=JSON.parse(text)
-    if(m.key==='new'&&!mode){({mode,build}=m);return room.say({created:'direct'})}
+    if(m.key==='new'&&!mode){
+      ({mode,build}=m);room.say({created:'direct'})
+      // Friends who said hello while this page was still loading.
+      for(const g of early)admit(g,g.hello)
+      return early.clear()
+    }
     if(m.end){
       for(const g of guests.values())pass(g.control,'{"over":4016}')
       return room.shut(4016)
@@ -91,11 +96,15 @@ export function host(){
       asked.set(id,g)
       if(asked.size>mostGuests){const [old,first]=asked.entries().next().value;asked.delete(old);first.pc.close()}
       listen(g,m=>{
-        if(!g.id)return m.mode?admit(g,m):undefined
+        if(!g.id){
+          if(!m.mode||g.hello)return
+          g.hello=m
+          return mode?admit(g,m):early.add(g)
+        }
         if(typeof m.data==='string')room.say({from:g.id,data:m.data,frame:m.frame===true})
       },()=>{
         g.fail?.('The connection did not work out. Try again with a new link.')
-        pc.close()
+        pc.close();early.delete(g)
         if(g.id&&guests.delete(g.id))room.say({left:g.id})
       })
       await pc.setLocalDescription(await pc.createOffer())
@@ -112,7 +121,7 @@ export function host(){
       joined.finally(()=>clearTimeout(timer)).catch(()=>{})
       await g.pc.setRemoteDescription({type:'answer',sdp})
       // Once the browsers have found each other, a slow device gets longer to say hello.
-      const late=()=>{if(!g.id){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}}
+      const late=()=>{if(!g.hello){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}}
       timer=setTimeout(()=>{if(g.pc.connectionState==='connected')timer=setTimeout(late,35000);else late()},25000)
       return joined
     }

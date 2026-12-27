@@ -64,6 +64,8 @@ export function enableHosting(start){attach(start)}
     button.id='multiplayer'
     button.textContent='Multiplayer'
     button.setAttribute('aria-haspopup','dialog')
+    // Somebody else's game must be here before it can be hosted, or its page would host the stock one.
+    button.disabled=!!wanted
     button.onclick=()=>setup(button)
     bar.append(button)
   }
@@ -264,7 +266,12 @@ async function copy(field,button){
   catch{field.select();button.textContent='Copy the selected text'}
   setTimeout(()=>button.textContent=label,2000)
 }
-if(wanted){given=await fetchGame(wanted);if(peer)peer.given=given}
+if(wanted){
+  given=await fetchGame(wanted)
+  if(peer)peer.given=given
+  const button=document.querySelector('#multiplayer')
+  if(button)button.disabled=false
+}
 if(peer?.code!=null){
   if(peer.key==='new')peer.room=inviting()
   else{

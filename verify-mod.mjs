@@ -115,6 +115,12 @@ async function listed(){
 }
 async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0',path){
   const host=await open(path)
+  // As on a slow connection: whoever is quick with the mouse still hosts the game the page is for.
+  if(path){
+    await host.route('**/quickjs.wasm',async r=>{await new Promise(q=>setTimeout(q,3000));await r.fallback()})
+    await host.reload()
+    assert(await host.isDisabled('#multiplayer'))
+  }
   await host.click('#multiplayer');await host.click('#hostDirect')
   // A machine that is too slow gets the same message a player would, and may try the new link once.
   let guest
@@ -123,7 +129,7 @@ async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').
     guest=await open(known(await host.inputValue('#directLink')))
     await guest.click('#answerDirect');await guest.waitForSelector('#replyCode')
     await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
-    await host.waitForFunction(()=>/^(Connected\.|No connection|The connection)/.test(document.querySelector('#directStatus').textContent))
+    await host.waitForFunction(()=>!/^(Connecting|Each friend)/.test(document.querySelector('#directStatus').textContent))
     const said=await host.textContent('#directStatus')
     if(said.startsWith('Connected. 1'))break
     console.log(name,'attempt',tries,said);assert(tries<2,said);await guest.context().close()

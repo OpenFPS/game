@@ -39,9 +39,14 @@ test('a friend who is quicker than the host still gets in',async t=>{
   }
   const print=Array.from({length:32},()=>'AB').join(':'),sdp='a=ice-ufrag:abcd\r\na=ice-pwd:'+'x'.repeat(24)+'\r\na=fingerprint:sha-256 '+print+'\r\n'
   const before=globalThis.RTCPeerConnection;globalThis.RTCPeerConnection=Fake;t.after(()=>{globalThis.RTCPeerConnection=before})
-  const {host,encode}=await import('../pages/solo/direct.js'),room=host(),wire=room.open()
-  wire.send(JSON.stringify({key:'new',mode:'classic',build:'b'}))
-  const id=JSON.parse(Buffer.from(await room.invite(),'base64url'))[2]
-  await Promise.race([room.accept(encode('answer',id,sdp)),new Promise((_,no)=>{const late=setTimeout(()=>no(Error('Still connecting')),500);t.after(()=>clearTimeout(late))})])
-  assert.equal(room.guests,1);assert(!made[0].closed)
+  const {host,encode}=await import('../pages/solo/direct.js')
+  // Also while the page of the host is still loading its game, and has not said what it plays.
+  for(const loading of [false,true]){
+    const room=host(),wire=room.open(),begin=()=>wire.send(JSON.stringify({key:'new',mode:'classic',build:'b'}))
+    if(!loading)begin()
+    const id=JSON.parse(Buffer.from(await room.invite(),'base64url'))[2],accepted=room.accept(encode('answer',id,sdp))
+    if(loading){await new Promise(r=>setTimeout(r,20));assert.equal(room.guests,0);begin()}
+    await Promise.race([accepted,new Promise((_,no)=>{const late=setTimeout(()=>no(Error('Still connecting')),500);t.after(()=>clearTimeout(late))})])
+    assert.equal(room.guests,1);assert(!made.at(-1).closed)
+  }
 })
