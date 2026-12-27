@@ -1,0 +1,13 @@
+// The maps that ship with the game. map.json holds Dust2 together with the weapons, players and sounds
+// that every map shares. Another map has a file of its own with just what is different.
+export const maps={
+ dust2:{title:'Dust II',name:'Classic Dust2',goal:'Bomb defusal',data:'map.json',radar:'radar.json',nav:'nav.json',view:[1320,2150,202,2.05,-.17]},
+ office:{title:'Office',name:'Classic Office',goal:'Hostage rescue',data:'office.json',radar:'office-radar.json',nav:'office-nav.json',view:[-1330,-1500,-250,1.05,.02]}
+}
+// A page says which map it is for, a worker is started for one, and a server is told with GAME_MAP.
+const asked=globalThis.process?.env?.GAME_MAP||globalThis.document?.querySelector?.('meta[name=map]')?.content||
+ new URLSearchParams(globalThis.location?.search??'').get('map')||'dust2'
+if(!Object.hasOwn(maps,asked))throw Error('Unknown map '+asked+'. Use one of: '+Object.keys(maps).join(', '))
+export const mapName=asked,mapInfo=maps[asked]
+export const mapFiles=[...new Set(['map.json',mapInfo.data])]
+export const combine=([shared,own])=>own?{...shared,...own}:shared
