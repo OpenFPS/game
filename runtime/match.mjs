@@ -655,7 +655,7 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
 }
 // What a bullet meets on its way from `e`. All of the way at once, or for one that takes its time only
 // the stretch `from`..`to`: then `as` holds the shooter's gun as it was. True once the bullet is gone.
-function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a}){
+function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight}){
  const melee=gun.id==='knife',flying=as!==a,start=from?e.map((v,j)=>v+dir[j]*from):e
  let nearest=Math.min(range,to),victim,region,bone
  if(!m.range)for(const b of m.players){
@@ -686,7 +686,7 @@ function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a}){
   if(m.impacts.length>48)m.impacts.shift()
  }
  if(f>0&&f<1&&!melee&&weaponProfile(as,gun).penetration>0){
-  path=penetrate(e,dir,nearest,gun,as)
+  path=penetrate(e,dir,nearest,gun,as,flight)
   for(const [distance,...n] of path.holes)if(!flying||distance>from&&distance<=to)mark(distance,n,true)
   expired=path.expired
   normal=path.normal;f=path.stop/nearest
@@ -743,12 +743,13 @@ function farOff(from,dir,length,p){
 const mostBullets=256
 function launchBullet(m,a,gun,e,dir,range,speed,shell){
  let f=w.trace(...e,...dir.map(v=>v*range),0),far=f*range
+ const flight={}
  const as={id:a.id,mix:a.mix,guns:a.guns,suppressed:{...a.suppressed},modes:{...a.modes},scoped:a.scoped}
- if(f>0&&f<1&&weaponProfile(as,gun).penetration>0)far=penetrate(e,dir,range,gun,as).stop
+ if(f>0&&f<1&&weaponProfile(as,gun).penetration>0)far=penetrate(e,dir,range,gun,as,flight).stop
  const id=m.lastBullet=(m.lastBullet||0)+1,round=(v,n)=>Math.round(v*n)/n
  // Browsers work out the rest of the way by themselves, up to where the first thing stops it.
  const record=[id,a.id,m.frame,...e.map(v=>round(v,16)),...dir.map(v=>round(v,1e5)),speed,Math.round(far)]
- const b={id,record,gun,e,dir,as,range,speed,shell,at:0}
+ const b={id,record,gun,e,dir,as,range,speed,shell,flight,at:0}
  if(flyOn(m,b))return
  m.bullets??=[]
  if(m.bullets.length>=mostBullets)m.bullets.shift()
@@ -757,7 +758,7 @@ function launchBullet(m,a,gun,e,dir,range,speed,shell){
 // One tick of the way. True once it is over.
 function flyOn(m,b){
  const a=m.players[b.record[1]],{shell}=b,hits=a.hits,damage=shell?.damage,to=Math.min(b.range,b.at+b.speed/60)
- const over=land(m,a,b.gun,b.e,b.dir,{range:b.range,shell,from:b.at,to,as:b.as})
+ const over=land(m,a,b.gun,b.e,b.dir,{range:b.range,shell,from:b.at,to,as:b.as,flight:b.flight})
  b.at=to
  if(shell){
   shell.hits=(shell.hits||0)+a.hits-hits

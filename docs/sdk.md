@@ -70,13 +70,14 @@ A mod runs in a small JavaScript engine of its own, inside WebAssembly, in solo,
 | --- | --- |
 | weapons | `give` |
 | players | `respawn`, `place`, `speed`, `health` |
-| damage | the `damageScale` hook |
+| damage | the `damageScale` hook, `bullets.remove` |
 | input | the `command` hook |
 | chat | the `say` hook |
 | props | `props.move`, `hold`, `freeze`, `hide`, `show`, `tie` |
 | explosions | `explode` |
 | score | `finish`, `clock` |
-| rules | settings such as `movement`, `game`, `mix`, `customObjective`, `lockedLoadout`, `freeForAll` |
+| time | `timeScale` |
+| rules | settings such as `movement`, `weapons`, `game`, `mix`, `customObjective`, `lockedLoadout`, `freeForAll` |
 
 `name` has up to 32 characters, `version` three numbers, and the optional `description` up to 240 characters.
 
@@ -115,7 +116,7 @@ Work is counted in steps, not in time, so a mod costs the same on a fast and a s
 | size, align, color | `'small'` or `'large'`, `'left'` or `'right'`, and `'#rrggbb'` |
 | team | 0 or 1 to show it to one side only |
 
-The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `match` has frame, freeze (the frame play starts), time (ticks left), round, score, size, result, bomb and players. Each player has an id, team, human, hp, armor, loadout, weapon, ammo, reserve, cash, kills, deaths, yaw, pitch, grounded and a movement array p. Positions occupy indices 0–2 and velocity occupies 3–5. Z points up. Input changes made only on the server may cause prediction corrections.
+The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `match` has frame, freeze (the frame play starts), time (ticks left), timeScale, round, score, size, result, bomb and players. Each player has an id, team, human, hp, armor, loadout, weapon, ammo, reserve, cash, kills, deaths, yaw, pitch, grounded and a movement array p. Positions occupy indices 0–2 and velocity occupies 3–5. Z points up. Input changes made only on the server may cause prediction corrections.
 
 - Return `movement` to change how players move. Simulation and prediction both use it, so it causes no corrections:
 
@@ -133,10 +134,12 @@ The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `ma
   For example, `movement: {airAcceleration: 100, stamina: 0, autoHop: true, hopCap: 0}` for bunny hopping, or `{airAcceleration: 150}` for surfing. Set `damageScale` to 0 for falls as well.
 - Return `game: 'csgo'` to play by CS:GO's rules instead of Source's: run speeds, friction, air control, jump stamina and bunny hop cap, [measured from the game](../test/reference/README.md). `movement` settings still apply on top. The default is `'source'`. It also sets the `slowdown`, `falls` and `grenades` shares of the [mix](#between-source-and-csgo) to 1 unless you set them.
 - Return `mix` to choose [how much of each game](#between-source-and-csgo) the guns, hits and grenades take after.
+- Return `weapons` to change [what the guns do](#weapon-stats-bullets-and-time).
 - `api.give(id, code)` equips a catalog primary or pistol on a living player. It returns false for invalid gear.
 - `api.speed(id, scale)` sets how fast a player runs, from 0.1 to 3 times. Browsers predict it too.
 - `api.health(id, hp, armor)` sets the health of a living player, from 1 to 100, and optionally armor. To kill, use `damageScale`, so that somebody gets the credit.
 - `api.clock(ticks)` sets what is left of the round.
+- `api.timeScale(scale)` sets [how fast time passes](#weapon-stats-bullets-and-time), from 0.1 to 2.
 - `api.after(ticks, callback)` returns a cancellation function. Delays are positive integer ticks. Up to 256 timers may be pending in a match. Timers stop at round end.
 - `api.respawn(id)` recreates a dead player on their current team. Resolve the player by ID again after respawn. Schedule respawns from death with `api.after(180, () => api.respawn(event.to))` so the original shot finishes first.
 - `api.place(id, {at, velocity, turn})` moves a living player to the feet position `at`, sets their velocity, and turns their view `turn` radians to the left. Leave out what should stay. The view turns on the player's screen too, and lag compensation does not follow them back through the jump. Pick a clear spot: the hull is 32 wide and 72 tall. A portal, a jump pad and a checkpoint:
@@ -203,6 +206,52 @@ A mode's `mix` wins over `GAME_MIX`. Players' browsers receive it from the serve
 
 The damage setting decides most of this and recoil little, so recoil needs no correction of its own. The AK-47 beats the M4 about two times in three in every mix. These are simulated players who stand still and ignore prices, so play your mix before you trust it.
 
+## Weapon stats, bullets and time
+
+Return `weapons` to change guns for everybody in the match. `all` goes for every gun, and a gun's own stats come on top. What you leave out stays as it is:
+
+```js
+weapons: {
+  all: {bulletSpeed: 3000},
+  ak47: {name: 'Blaster', damage: 45, rate: 450, magazine: 40, recoil: .3}
+}
+```
+
+| Stat | Range | Meaning |
+| --- | --- | --- |
+| name | 24 characters | What the screen calls it |
+| auto | true, false | Whether it keeps firing while the trigger is held |
+| damage | 0–1000 | Per bullet, before distance, armor and where it hits |
+| falloff | 0–1 | Damage left after each 500 units. 1 loses none |
+| armorPiercing | 0–1 | Share of the damage that gets through armor |
+| headshot | 0–100 | Multiple of the damage for the head |
+| range | 100–16000 | How far bullets go, in units |
+| penetration | 0–10 | Multiple of the usual power to go through walls. 0 stops at the first |
+| rate | 10–1800 | Shots per minute |
+| magazine, reserve | 1–500, 0–1000 | Bullets in the gun, and spare |
+| pellets | 1–24 | Bullets per shot |
+| price | 0–16000 | In the buy menu |
+| spread, recoil | 0–10, 0–5 | Multiples of the usual. 0 turns it off |
+| reloadSpeed, drawSpeed | .1–10 | 2 is twice as fast |
+| runSpeed | 50–1000 | Units per second with this gun in hand |
+| bulletSpeed | 0, or 100–20000 | Units per second. 0 hits at once, as usual |
+
+A wrong name or value ends the match at the start with a message that says which one. The stats are fixed for the match. To change them for one player, give them another gun, or use `damageScale`.
+
+With a `bulletSpeed`, bullets take their time, everybody sees them fly, and one can step aside. They do the same damage and go through the same walls as usual. `api.bullets.list()` tells which are under way: `{id, from, weapon, at, dir, speed}`. `api.bullets.remove(id)` stops one. They fly straight, without gravity. At most 256 are under way at once, and the oldest go first. They hit players where they are, not where the shooter saw them, so with much lag aim further ahead. Bots aim ahead too.
+
+`api.timeScale(.3)` slows everything alike for everybody: players, bullets, grenades, props, animations and the round clock, and sounds get deeper. Aiming stays at full speed. 1 is normal again, and every round starts there. Only the time between ticks changes, so nothing plays out differently. Timers and `api.clock` count ticks, so they slow down as well. At a tenth of the speed there are six ticks per second, so a key press can take up to a sixth of a second to count.
+
+Time that moves only when somebody does:
+
+```js
+tick() {
+  const fastest = Math.max(...api.match.players.filter(a => a.human && a.hp).map(a => Math.hypot(a.p[3], a.p[4])))
+  const scale = Math.max(.1, Math.min(1, fastest / 250))
+  if (Math.abs(scale - api.match.timeScale) > .05) api.timeScale(scale)
+}
+```
+
 ## Props
 
 `api.look(id, reach)` tells what a living player points at: `{from, dir, at, distance, normal, prop, player}`. `prop` or `player` is the ID of what was hit, if any. It returns null for the dead.
@@ -258,6 +307,8 @@ Start from [team deathmatch](../sdk/team-deathmatch.mjs). The host tracks points
 | Gun game | death, give, lockedLoadout | Weapon ladder, final weapon and disconnect policy |
 | Zombie | damageScale, movement speed, respawn | Infection roles, targeting and role-aware prediction |
 | Hide and seek | command, zone, timeout | Hiding phase, seek AI and per-viewer visibility filtering |
+| Slow motion | timeScale, weapons, bullets | Dodging animations and trails behind bullets |
+| Shooter with its own guns | weapons, game, mix, movement | Its own models, sounds and art |
 | Surf, bunny hop | movement, zone, crossed, place, timer, damageScale | A map with ramps |
 | Portals | place, crossed, look, command, hud | Drawing the view through a portal. Move props through with `props.move` |
 | Prop hunt, gravity gun | look, props, damageScale, command | Drawing players as props. Only the map's own movable props exist. `hide` and `show` them as needed |

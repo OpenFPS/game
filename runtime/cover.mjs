@@ -41,10 +41,10 @@ export function barrier(tree,wooden=new Set(),bind){
   }
   return found
  }
- return function penetrate(origin,dir,length,gun,shooter){
-  const stop=w.trace(...origin,...dir.map(v=>v*length),0)*length
+ // Where the line enters and leaves each of them, nearest first.
+ function crossings(origin,dir,length){
   const spans=[]
-  for(const k of solids(origin,dir,stop)){
+  for(const k of solids(origin,dir,length)){
    let enter=0,exit=Infinity,front,back
    for(let i=k+2,end=i+data[k]*4;i<end;i+=4){
     const x=data[i],y=data[i+1],z=data[i+2]
@@ -55,8 +55,14 @@ export function barrier(tree,wooden=new Set(),bind){
     else if(gap/speed<exit){exit=gap/speed;back=i}
     if(enter>=exit)break
    }
-   if(enter<exit&&enter<stop&&front&&back)spans.push({enter,exit,front,back,into:material.get(k),out:material.get(k)})
+   if(enter<exit&&enter<length&&front&&back)spans.push({enter,exit,front,back,into:material.get(k),out:material.get(k)})
   }
+  return spans.sort((a,b)=>a.enter-b.enter)
+ }
+ // These solids never move, so a bullet that takes its time looks for them once and keeps them in `flight`.
+ return function penetrate(origin,dir,length,gun,shooter,flight){
+  const stop=w.trace(...origin,...dir.map(v=>v*length),0)*length
+  const spans=flight?(flight.spans??=crossings(origin,dir,gun.range)).filter(o=>o.enter<stop):crossings(origin,dir,stop)
   const profile=weaponProfile(shooter,gun)
   const {penetration,falloff,damage}=profile
   const limit=gun.range??profile.range
@@ -66,7 +72,6 @@ export function barrier(tree,wooden=new Set(),bind){
   const result=more=>({holes,scales:[bullet.scale,go],inside,...more})
   // Adjacent solids can describe the same obstacle. Charge the way in
   // once and measure the entire path, including oblique shots.
-  spans.sort((a,b)=>a.enter-b.enter)
   for(let i=0;i<spans.length;i++){
    let {enter,exit,front,back,into,out}=spans[i]
    while(i+1<spans.length&&spans[i+1].enter<=exit+.001){
