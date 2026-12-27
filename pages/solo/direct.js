@@ -106,13 +106,15 @@ export function host(){
       const {id,sdp}=decode(text,'answer'),g=asked.get(id)
       if(!g)throw Error('This reply belongs to another link. Send your friend the newest one.')
       asked.delete(id)
+      // Listen first: a quick friend can be in before the next line has finished.
+      const joined=new Promise((ready,no)=>{g.ready=ready;g.fail=reason=>no(Error(reason))})
+      let timer
+      joined.finally(()=>clearTimeout(timer)).catch(()=>{})
       await g.pc.setRemoteDescription({type:'answer',sdp})
-      await new Promise((ready,no)=>{
-        g.ready=ready;g.fail=reason=>no(Error(reason))
-        // Once the browsers have found each other, a slow device gets longer to say hello.
-        const late=()=>{if(!g.id){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}}
-        setTimeout(()=>{if(g.pc.connectionState==='connected')setTimeout(late,35000);else late()},25000)
-      })
+      // Once the browsers have found each other, a slow device gets longer to say hello.
+      const late=()=>{if(!g.id){g.fail('No connection. One of your networks may not allow direct play. Try another network, or a room on the server browser.');g.pc.close()}}
+      timer=setTimeout(()=>{if(g.pc.connectionState==='connected')timer=setTimeout(late,35000);else late()},25000)
+      return joined
     }
   }
 }

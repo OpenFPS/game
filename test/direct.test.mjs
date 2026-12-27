@@ -23,3 +23,25 @@ test('anything else is refused with a reason',()=>{
  for(const [k,v] of bad)assert.throws(()=>decode(raw(good.with(k,v)),'offer'),/invite is incomplete/,k+' '+JSON.stringify(v))
  for(const text of ['','   ','#','not a code!','a'.repeat(5000),raw({}),raw(null),raw([])])assert.throws(()=>decode(text,'answer'),/complete reply code/)
 })
+test('a friend who is quicker than the host still gets in',async t=>{
+  const channel=()=>({readyState:'open',sent:[],send(m){this.sent.push(m)}}),made=[]
+  class Fake{
+    iceGatheringState='complete'
+    connectionState='new'
+    channels={}
+    constructor(){made.push(this)}
+    createDataChannel(name){return this.channels[name]=channel()}
+    async createOffer(){return {type:'offer',sdp}}
+    async setLocalDescription(d){this.localDescription=d}
+    // The connection is up and the friend says hello before this has finished.
+    async setRemoteDescription(){this.channels.control.onmessage({data:JSON.stringify({mode:'classic',build:'b'})})}
+    close(){this.closed=true}
+  }
+  const print=Array.from({length:32},()=>'AB').join(':'),sdp='a=ice-ufrag:abcd\r\na=ice-pwd:'+'x'.repeat(24)+'\r\na=fingerprint:sha-256 '+print+'\r\n'
+  const before=globalThis.RTCPeerConnection;globalThis.RTCPeerConnection=Fake;t.after(()=>{globalThis.RTCPeerConnection=before})
+  const {host,encode}=await import('../pages/solo/direct.js'),room=host(),wire=room.open()
+  wire.send(JSON.stringify({key:'new',mode:'classic',build:'b'}))
+  const id=JSON.parse(Buffer.from(await room.invite(),'base64url'))[2]
+  await Promise.race([room.accept(encode('answer',id,sdp)),new Promise((_,no)=>{const late=setTimeout(()=>no(Error('Still connecting')),500);t.after(()=>clearTimeout(late))})])
+  assert.equal(room.guests,1);assert(!made[0].closed)
+})
