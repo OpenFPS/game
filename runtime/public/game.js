@@ -15,7 +15,8 @@ import {bindings} from './bindings.js'
 import {advance} from './movement.js'
 import {winsToMatch,shop,gunOf,calls,radioGroups,scopes} from './catalog.js'
 import {settle,seen,calm} from './recoil.js'
-import {panels,icons,scopeStyle} from './panels.js'
+import {panels,icons,scopeStyle,onLook} from './panels.js'
+import {packLook,readLook,defaults as plainLook} from './look.js'
 import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id)
 import {world,feet,contact,heads,muzzles,castStart,castEnd,pulse,propMaterial} from './lighting.js'
@@ -71,8 +72,14 @@ function matchCursor(){
  $('mouseSpeed').value=clamp(angle/countAngle,.5,20).toFixed(2)
 }
 $('mouseMatch').onclick=()=>{preferences.setItem('dust.mouseSpeed','');matchCursor()}
-let scopeFov=0,scopeCode=''
-const scope=createScope(renderer,viewFov,scopeStyle)
+let scopeFov=0,scopeCode='',facing=[0,0]
+// The crosshair on the screen: yours, or that of the player you are watching.
+let shownLook=scopeStyle(),lookText
+function lookThrough(watch,own){
+ if(own){shownLook=scopeStyle();lookText=undefined;return}
+ if(lookText!==(watch.look??'')){lookText=watch.look??'';shownLook=readLook(lookText)||plainLook}
+}
+const scope=createScope(renderer,viewFov,()=>shownLook)
 // Only your settings and the scope change how fast the view turns.
 function lookSpeed(up){
  // Counter-Strike slows a scoped mouse by the ratio of the horizontal fields of view.
@@ -653,6 +660,10 @@ const loadout=armory(worldGuns,tex,change=>{
  if(change.team!=null)chosen[change.team]=null
  net.customize(change)
 })
+// Others see your crosshair while they watch you.
+let telling
+function tellLook(){clearTimeout(telling);telling=setTimeout(()=>{if(id!=null)net.command({look:packLook(scopeStyle())})},150)}
+onLook(tellLook)
 const net=connect(map.geo,receive,(msg,closed)=>{
  $('load').textContent=msg
  if(closed){
@@ -840,7 +851,7 @@ function receive(s){
   updateLobby();return
  }
  if(s.busy){releaseAim();joining=false;updateLobby();$('load').textContent='Side full. Choose the other team.';return}
- if(s.team!=null){team=s.team;id=s.id;$('load').textContent='Starting match…';return}
+ if(s.team!=null){team=s.team;id=s.id;tellLook();$('load').textContent='Starting match…';return}
  if(id==null||s.round<round||state&&s.round===round&&s.frame<=state.frame)return
  if(!state){audio.join();$('lobby').style.display='none';$('hud').hidden=false}
  const me=s.players[id]
@@ -1498,7 +1509,10 @@ function frame(now){
   }
   const pistol=watch.weapon,code=watch.loadout[pistol],spec=gunOf(watch,code)
   const held=watch.throwDelay>24?watch.thrownKind:watch.selected?watch.selected:watch.c4||watch.progress&&!watch.team?'c4':watch.knife||!code?'knife':code
-  scopeFov=held!==code||watch.bolt||watch.reload||watch!==me||!zoom?0:scopes[code]?.[Number(zoom)-1]||0
+  lookThrough(watch,watch===me)
+  facing=watch===me?[yaw,pitch]:[viewYaw,viewPitch]
+  const level=watch===me?Number(zoom):watch.zoom||0
+  scopeFov=held!==code||watch.bolt||watch.reload||!level?0:scopes[code]?.[level-1]||0
   const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:viewFov
   scopeCode=scopeFov?code:''
   if(camera.fov!==fov){
@@ -1562,7 +1576,7 @@ function frame(now){
   if(s.physics&&$('net').dataset.physics!==s.physics)$('net').dataset.physics=s.physics
   label($('net'),net.info()+(s.physics==='sweep'?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
   $('shellHit').hidden=now>=shellUntil||watch!==me
-  ui.draw(watch,watch===me&&now<hit,fov,!!scopeFov&&!ownCrosshair(code,scopeStyle())||held===code&&spec?.group==='Snipers')
+  ui.draw(watch,watch===me&&now<hit,fov,!!scopeFov&&!ownCrosshair(code,shownLook)||held===code&&spec?.group==='Snipers',shownLook)
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!key('Tab')
   if(key('Tab'))scoreboard($('board'),s,id)
@@ -1577,7 +1591,7 @@ function frame(now){
  // A phone draws the world once, and so does the lowest quality.
  const surroundings=!handheld&&quality.value!=='low'&&(quality.value!=='auto'||tier>0)
  if(!state)scopeCode=''
- cullScenery(scope.begin(scopeCode,camera,surroundings,now,yaw,pitch))
+ cullScenery(scope.begin(scopeCode,camera,surroundings,now,...facing))
  scope.behind(scene,surroundings)
  scope.through(scene,camera,view,state?firstPerson.glass:undefined,surroundings)
  renderer.clear();renderer.render(scene,camera)

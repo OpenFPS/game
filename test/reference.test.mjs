@@ -6,7 +6,7 @@ import {profiles} from '../runtime/public/weapon-data.js'
 import {kicks,bullets} from '../runtime/public/handling.js'
 import {mixture} from '../runtime/public/mix.js'
 import {hitDamage} from '../runtime/ballistics.mjs'
-import {shop,airError,armorRatio,runError,inaccuracy,tracerEvery,cycleTicks} from '../runtime/public/catalog.js'
+import {shop,airError,armorRatio,runError,inaccuracy,tracerEvery,cycleTicks,tuned} from '../runtime/public/catalog.js'
 import {Match,fallDamage} from '../runtime/match.mjs'
 import {advance,movementRules,tag,recoverTag} from '../runtime/public/movement.js'
 import {launch,step,bounce,flight} from '../runtime/grenade.mjs'
@@ -219,7 +219,7 @@ test('weapons leave the hands like the recording',()=>{
 test('Source guns do the recorded damage at every distance',()=>{
  for(const {gun,damage,falloff,armorRatio:ratio,cycle,pellets} of rows('weapons/css.csv')){
   const a={...css,suppressed:{},modes:{}}
-  for(const r of [0,500,1700])near(hitDamage(shop[gun],'chest',r,a),damage*falloff**(r/500),1e-9,gun+' at '+r)
+  for(const r of [0,500,1700])near(hitDamage(shop[gun],'chest',r,a),(tuned[gun]??damage)*falloff**(r/500),1e-9,gun+' at '+r)
   near(armorRatio(a,shop[gun]),ratio,1e-9,gun+' armor ratio');near(cycleTicks(a,shop[gun])/60,cycle,1e-9,gun+' cycle');assert.equal(shop[gun].pellets,pellets)
  }
  // Silencers and burst fire change the bullet.

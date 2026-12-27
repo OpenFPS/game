@@ -1,4 +1,5 @@
 import {unpackLoadout} from './profile-data.mjs'
+import {readLook} from './public/look.js'
 import {sessions} from './sessions.mjs'
 import {visitor,share} from './visitor.mjs'
 import {tickTime,due} from './pace.mjs'
@@ -199,7 +200,7 @@ function lobby(){
 // Freeze only personal weapon finishes. Picked-up guns keep their own finish.
 function startLoadout(a,s){
  const {models,skins,glove}=s.profile.data
- a.style={models,glove,skins:{...skins}}
+ a.style={models,glove,skins:{...skins},look:s.look}
  if(s.readyState===1)send(s,{roundSkins:a.style.skins,glove})
 }
 function updateProfile(s,award){
@@ -218,6 +219,13 @@ function customize(s,change){
 function receive(s,i){
  if(!i||typeof i!=='object')return
  if(i.customize)return customize(s,i.customize)
+ if(i.look!=null){
+  if(!readLook(i.look))return
+  s.look=i.look
+  const style=match?.players[seats.indexOf(s)]?.style
+  if(style)style.look=i.look
+  return
+ }
  if(Number.isFinite(i.ping))return send(s.control,{pong:i.ping})
  if(seats.includes(s)){
   const id=seats.indexOf(s)
@@ -296,7 +304,7 @@ function resume(s,{resume:token,pack,delta}){
  const old=holder(token)
  if(!old)return s.close(4006)
  const id=seats.indexOf(old)
- for(const key of ['token','name','serial','seq','done','tx','action'])s[key]=old[key]
+ for(const key of ['token','name','look','serial','seq','done','tx','action'])s[key]=old[key]
  s.pack=pack===true;s.delta=delta===true
  if(live)s.profile.data=old.profile.data
  seats[id]=s

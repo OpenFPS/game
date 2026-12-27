@@ -6301,5 +6301,6 @@
     "size": 541625,
     "sha256": "69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a"
   },
-  "runtime/public/scope.js": "source"
+  "runtime/public/scope.js": "source",
+  "runtime/public/look.js": "source"
 }

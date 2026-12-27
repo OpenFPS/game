@@ -37,7 +37,8 @@ export function eyepiece(code){
    vec3 color=texture2D(seen,p*.5+.5).rgb*2.;
    vec2 blur=vec2(.004+.03*r*r*r,0.);
    color+=texture2D(seen,p*.5+.5+blur.xy).rgb+texture2D(seen,p*.5+.5-blur.xy).rgb+texture2D(seen,p*.5+.5+blur.yx).rgb+texture2D(seen,p*.5+.5-blur.yx).rgb;
-   color/=6.;
+   // Coated glass lets less light through, and the most in the middle.
+   color*=(.74-.14*r*r)/6.;
    // The inside of the tube around the picture, and light on the curved glass.
    color*=1.-.97*smoothstep(.74,.95,r);
    float glint=exp(-90.*pow(length(at-vec2(.12,-.16))-.86,2.))*smoothstep(.25,1.,dot(at,vec2(-.6,.8)));

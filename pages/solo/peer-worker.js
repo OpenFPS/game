@@ -6,6 +6,7 @@ import {snapshot} from './snapshot.js'
 import {tickTime,due} from './pace.js'
 import {intent,consumeInput,validCommand} from './input.js'
 import {blank,choose,grant,unpackLoadout} from './profile-data.js'
+import {readLook} from './public/look.js'
 import {canPack,pack} from './public/packing.js'
 import {sender} from './public/delta.js'
 
@@ -68,7 +69,7 @@ function tick(){
 }
 function equip(id,c){
   const {skins,models,glove}=c.profile
-  match.players[c.slot].style={models,glove,skins:{...skins}}
+  match.players[c.slot].style={models,glove,skins:{...skins},look:c.look}
   send(id,{roundSkins:skins,glove})
 }
 function join(c,i){
@@ -155,6 +156,12 @@ function take({data:{id,add,leave,data,motion,restore,rtt}}){
   if(i.customize){
     choose(c.profile,i.customize)
     return send(id,{profile:c.profile})
+  }
+  if(i.look!=null){
+    if(!readLook(i.look))return
+    c.look=i.look
+    if(j!=null&&match.players[j].style)match.players[j].style.look=i.look
+    return
   }
   if(j==null)return join(c,i)
   const {round}=match

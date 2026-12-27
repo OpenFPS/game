@@ -1,4 +1,5 @@
 import {equipped} from './public/collection.js'
+import {lookOf} from './public/look.js'
 import {cyclingBolt} from './public/movement.js'
 import {known} from './sight.mjs'
 // Every packet stands alone. Keep the exact WASM state for prediction replay.
@@ -20,7 +21,7 @@ function player(a,frame,finished){
   landedAt:frame-a.landedAt<5?a.landedAt:undefined,
   hurtFrame:frame-a.hurtFrame<36?a.hurtFrame:undefined,
   fired:frame-a.fired<72?a.fired:undefined,firedCode:frame-a.fired<72?a.firedCode:undefined,
-  model:a.style?.models[team]??Math.floor(id/2)%4,finish:equipped(a,knife?'knife':loadout[weapon])||undefined,acquired:a.acquired,roundShots:recap?a.roundShots||0:undefined,dealt:recap?a.dealt:undefined,bolt:cyclingBolt(a)||undefined,wait:gunClock(a,frame),rag:a.rag,cycle:Math.round((a.cycle??id/6)*100000)/100000,prime:a.prime||undefined,selected:a.selected,c4:a.c4,pickup:a.pickup??undefined,yaw:Math.round(a.yaw*1e6)/1e6,pitch:Math.round(a.pitch*1e6)/1e6,
+  model:a.style?.models[team]??Math.floor(id/2)%4,look:lookOf(a),zoom:a.scoped?a.deepScope?2:1:undefined,finish:equipped(a,knife?'knife':loadout[weapon])||undefined,acquired:a.acquired,roundShots:recap?a.roundShots||0:undefined,dealt:recap?a.dealt:undefined,bolt:cyclingBolt(a)||undefined,wait:gunClock(a,frame),rag:a.rag,cycle:Math.round((a.cycle??id/6)*100000)/100000,prime:a.prime||undefined,selected:a.selected,c4:a.c4,pickup:a.pickup??undefined,yaw:Math.round(a.yaw*1e6)/1e6,pitch:Math.round(a.pitch*1e6)/1e6,
   hp,ammo,reserve,reload,shells:reload?a.shells:undefined,shots,progress,kills,deaths,hits,suppressed,modes,attach,
   cash,loadout,weapon,spare,grenades,nv,rebuy,kit,helmet,armor,
   recoil:Math.round(a.recoil*1e6)/1e6,drift:Math.round(a.drift*1e6)/1e6,
@@ -29,7 +30,7 @@ function player(a,frame,finished){
   blind,throwDelay,buy,knife,stab,prompt,thrownKind}
 }
 // What the other side may know about a player. Money and supplies are nobody else's business.
-const secret={cash:0,reserve:0,spare:undefined,grenades:{},kit:false,nv:false,rebuy:undefined,buy:0,prompt:'',pickup:undefined,acquired:undefined,wait:undefined}
+const secret={cash:0,reserve:0,spare:undefined,grenades:{},kit:false,nv:false,rebuy:undefined,buy:0,prompt:'',pickup:undefined,acquired:undefined,wait:undefined,look:undefined,zoom:undefined}
 // Out of sight and hearing: still in the match, but nowhere in particular.
 const nowhere=[0,0,-5000,0,0,0,1,72,0,0]
 function foe(a,frame,finished,seen){

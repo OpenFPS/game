@@ -1,13 +1,13 @@
 import {preferences} from './settings.js'
 import {shop,gunOf,price,unavailable,shotSpread} from './catalog.js'
+import {shapes,scopes,ranges,defaults} from './look.js'
 const $=id=>document.getElementById(id)
-const defaults={shape:'cross',color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100,scope:'original',scopeColor:'#090909',scopeWidth:1}
 let style={...defaults}
 try{Object.assign(style,JSON.parse(preferences.getItem('dust.reticle.v1')))}catch{}
 // What the scope should show. See scope.js.
 export const scopeStyle=()=>style
-function paint(canvas,spread,hit=false,scoped=false){
- const ctx=canvas.getContext('2d'),c=style
+function paint(canvas,spread,hit=false,scoped=false,c=style){
+ const ctx=canvas.getContext('2d')
  ctx.clearRect(0,0,160,160)
  const gap=Math.min(68-c.length,Math.round(c.gap+(c.dynamic?spread*c.response/100:0)))
  const w=c.width,l=c.length
@@ -66,16 +66,14 @@ function sampleScope(canvas){
  if(scope==='chevron')go([-.1*R,.1*R],[0,0],[.1*R,.1*R])
  ctx.restore();ctx.strokeStyle='#14181b';ctx.lineWidth=7;ctx.beginPath();ctx.arc(80,80,R+3,0,7);ctx.stroke()
 }
-const shapes={cross:'Cross',circle:'Circle',ring:'Circle and cross',chevron:'Chevron ^',tee:'T shape',dot:'Dot'}
-const scopes={original:'Original',weapon:'One for each gun',chevron:'Chevron ^',circle:'Circle and cross',ring:'Ring and dot',dot:'Dot',dots:'Mil dots',ticks:'Range ticks'}
 const scopeFields=['scope','scopeColor','scopeWidth']
-const fields={shape:['Shape',shapes],color:['Color'],dynamic:['Dynamic'],length:['Length',1,24],gap:['Gap',0,20],width:['Thickness',1,7],outline:['Outline',0,4],alpha:['Opacity',15,100],response:['Spread response',0,200],dot:['Center dot'],scope:['Reticle',scopes],scopeColor:['Color'],scopeWidth:['Thickness',1,4]}
+const fields={shape:['Shape',shapes],color:['Color'],dynamic:['Dynamic'],length:['Length'],gap:['Gap'],width:['Thickness'],outline:['Outline'],alpha:['Opacity'],response:['Spread response'],dot:['Center dot'],scope:['Reticle',scopes],scopeColor:['Color'],scopeWidth:['Thickness']}
 function controls(){
  $('fields').replaceChildren();$('scopeFields').replaceChildren()
  if(!Object.hasOwn(shapes,style.shape))style.shape=defaults.shape
  if(!Object.hasOwn(scopes,style.scope))style.scope=defaults.scope
- for(const [key,[name,min,max]] of Object.entries(fields)){
-  const choices=typeof min==='object'&&min,label=document.createElement('label'),input=document.createElement(choices?'select':'input'),value=document.createElement('span')
+ for(const [key,[name,choices]] of Object.entries(fields)){
+  const [min,max]=ranges[key]||[],label=document.createElement('label'),input=document.createElement(choices?'select':'input'),value=document.createElement('span')
   label.textContent=name
   if(choices)for(const [id,title] of Object.entries(choices))input.add(new Option(title,id))
   else input.type=/color/i.test(key)?'color':typeof style[key]==='boolean'?'checkbox':'range'
@@ -90,7 +88,12 @@ function controls(){
   label.append(input,value);$(scopeFields.includes(key)?'scopeFields':'fields').append(label)
  }
 }
-function save(){try{preferences.setItem('dust.reticle.v1',JSON.stringify(style))}catch{}}
+let told=()=>{}
+export const onLook=listen=>told=listen
+function save(){
+ try{preferences.setItem('dust.reticle.v1',JSON.stringify(style))}catch{}
+ told()
+}
 controls()
 $('defaults').onclick=()=>{style={...defaults};controls();save()}
 // Accelerator order from the pack's cstrike_english.txt and Buy*.res.
@@ -109,7 +112,7 @@ let category=3,sub=false,last='',tx=0,feedback='',expires=0
 export function panels(get,command,release,resume,sfx,loadout){
  const dialog=$('panel')
  $('lobbyPad').disabled=$('controls').disabled=$('mix').disabled=$('customize').disabled=false
- let mode='',lastAim=''
+ let mode='',lastAim='',lastLook
  function close(){
   if(!dialog.open)return
   dialog.close();mode='';lastAim='';resume()
@@ -235,13 +238,13 @@ export function panels(get,command,release,resume,sfx,loadout){
    sfx(s.error?"click":"confirm");feedback=s.error||(shop[s.key]?'Purchased '+shop[s.key].name:'Loadout updated');expires=performance.now()+2200;last=''
   },
   // With a sniper rifle in hand there are no lines, only the mark of a hit.
-  draw(a,hit,fov,scoped){
+  draw(a,hit,fov,scoped,look){
    const gun=gunOf(a,a.loadout[a.weapon])
    const radians=!gun||a.knife||a.c4||a.selected||a.throwDelay>24?0:shotSpread(a,gun,fov<74)
    const spread=Math.tan(radians)*innerHeight/(2*Math.tan(fov*Math.PI/360))
-   const next=Math.round(style.gap+(style.dynamic?spread*style.response/100:0))+'-'+hit+scoped
-   if(next===lastAim)return
-   lastAim=next;paint($('aim'),spread,hit,scoped)
+   const next=Math.round(look.gap+(look.dynamic?spread*look.response/100:0))+'-'+hit+scoped
+   if(next===lastAim&&look===lastLook)return
+   lastAim=next;lastLook=look;paint($('aim'),spread,hit,scoped,look)
   },update
  }
 }

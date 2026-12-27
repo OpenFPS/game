@@ -62,6 +62,14 @@ test('a seated player moves to the data channel, and back when it falls silent e
  }
  assert.equal(child.exitCode,null)
 })
+test('the host passes on a crosshair, and only a real one',{skip,timeout:30000},async t=>{
+ const {url}=await host(t),c=await player(t,url),{defaults,packLook}=await import('../runtime/public/look.js')
+ await c.playing('playing')
+ const look=packLook({...defaults,shape:'chevron',scope:'ring'}),mine=()=>c.last.players[c.seats[0]].look
+ c.link.command({look});await until(()=>mine()===look,'the crosshair')
+ for(const bad of [look+'.1','x',7,{}])c.link.command({look:bad})
+ await c.playing('playing on');assert.equal(mine(),look)
+})
 test('without a way to reach it the match stays on the WebSocket',{skip,timeout:30000},async t=>{
  const {url}=await host(t),c=await player(t,url),before=peers.length
  await c.playing('playing');await pause(500)

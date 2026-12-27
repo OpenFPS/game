@@ -1124,6 +1124,7 @@ export class Match{
     const zoom=scopes[gun?.id]
     if(zoom)a.sightSlope=Math.tan((zoom[+!!i.deepScope]??zoom[0])*Math.PI/360)*.75
    }
+   a.deepScope=!!i.deepScope
    raiseScope(a,gun,!!i.zoom&&!a.reload&&!a.knife&&!a.selected&&!a.c4)
    const impact=this.locomotion(a,i)
    a.walking=!!i.walk
