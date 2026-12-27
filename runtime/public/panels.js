@@ -136,6 +136,15 @@ export function panels(get,command,release,resume,sfx,loadout){
   update()
  }
  dialog.oncancel=e=>{e.preventDefault();close()}
+ // Clicking beside the menu closes it. The press has to start there too, so that dragging a slider
+ // past the edge, or the tap that opened the menu, does not.
+ let pressed=false
+ const beside=e=>{
+  const r=dialog.getBoundingClientRect()
+  return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)
+ }
+ window.addEventListener('pointerdown',e=>{pressed=dialog.open&&beside(e)},true)
+ dialog.addEventListener('click',e=>{if(pressed&&beside(e))close();pressed=false})
  for(const id of ['auto','rebuy'])$(id).onclick=()=>buy(id)
  $('dismiss').onclick=close
  $('controls').onclick=()=>toggle('keys')
