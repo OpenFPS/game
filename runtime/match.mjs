@@ -632,6 +632,15 @@ function advanceGrenades(m){
   return false
  })
 }
+// What cost a player health in this life, for the summary after dying: one row for each opponent,
+// and one each for falls and the bomb.
+function suffered(b,source,weapon,lost,head,through){
+ const row=(b.taken??={})[source]??={damage:0,hits:0,weapons:[]}
+ row.damage+=lost;row.hits++
+ if(!row.weapons.includes(weapon))row.weapons.push(weapon)
+ if(head)row.head=(row.head||0)+1
+ if(through)row.through=(row.through||0)+1
+}
 function hurt(m,a,b,weapon,amount,region,ratio,through=false,shell,blindly=false){
  if(m.mode?.scale){
   amount=m.mode.scale(a.id,b.id,weapon,region,amount,through)
@@ -647,6 +656,7 @@ function hurt(m,a,b,weapon,amount,region,ratio,through=false,shell,blindly=false
   flinch(b,region,covered,amount,(Math.imul(m.frame*31+b.id,0x9e3779b1)>>>0)/4294967296)
  }
  if(hp>b.hp&&!blindly)b.struckFrame=m.frame
+ if(hp>b.hp)suffered(b,weapon==='c4'?'c4':a.id,weapon,hp-b.hp,region==='head',through)
  if(!foes(m,a,b)||hp<=b.hp)return
  const row=a.dealt[b.id]??={damage:0,hits:0}
  if(shell){
@@ -838,7 +848,7 @@ export class Match{
   const old=this.players[id]
   this.physics?.revive?.(id)
   const a={...spawn(old.team,this.round+Math.floor(id/2)),id,kills:old.kills,deaths:old.deaths,
-    hits:old.hits,dealt:old.dealt,roundShots:old.roundShots,style:old.style,paint:old.paint,spawnFrame:this.frame,game:old.game,mix:old.mix,guns:old.guns}
+    hits:old.hits,dealt:old.dealt,taken:{},roundShots:old.roundShots,style:old.style,paint:old.paint,spawnFrame:this.frame,game:old.game,mix:old.mix,guns:old.guns}
   a.turn=(old.turn||0)+a.yaw-old.yaw
   loadout(a,old)
   this.players[id]=a
@@ -854,7 +864,7 @@ export class Match{
    const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,
     // What a bot wears comes from this: other skins and another crosshair every round.
     paint:prev?Math.imul(prev.paint^this.round,0x2c1b3c6d)>>>1:Math.floor(Math.random()*2**31),
-    hits:0,dealt:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix,guns:this.guns}
+    hits:0,dealt:{},taken:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix,guns:this.guns}
    loadout(a,prev)
    return a
   })
@@ -1171,8 +1181,9 @@ export class Match{
    // A real landing disturbs aim. Tiny curb and incline contacts do not.
    if(gun&&!a.knife&&!a.c4&&!a.selected)unsettle(a,gun,a.scoped,impact)
    if(impact>580){
-    const loss=fallDamage(impact,this)
+    const loss=fallDamage(impact,this),before=a.hp
     a.hp=Math.max(0,a.hp-Math.floor(this.mode?.scale?.(a.id,a.id,'fall','fall',loss)??loss))
+    if(a.hp<before)suffered(a,'fall','fall',before-a.hp)
     if(!a.hp){
      kill(this,a,a,'fall')
      if(this.result)return

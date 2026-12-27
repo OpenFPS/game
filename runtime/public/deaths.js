@@ -20,8 +20,25 @@ function icon(node,glyph,label){
  }
  node.append(mark)
 }
+const gunName=(code,guns)=>(guns?.[code]??shop[code])?.name||({knife:'Knife',fall:'Fall',c4:'C4'})[code]||code
+// A heading with the total, then one line for each opponent.
+function table(box,title,rows,note=''){
+ const part=document.createElement('section'),head=document.createElement('b')
+ head.textContent=[title+'  '+rows.reduce((sum,r)=>sum+parseInt(r[1]),0)+' HP',note].filter(Boolean).join('  ·  ')
+ part.append(head)
+ for(const row of rows){
+  const line=document.createElement('div')
+  for(const text of row){
+   const cell=document.createElement('span')
+   cell.textContent=Array.isArray(text)?text.filter(Boolean).join('  ·  '):text
+   line.append(cell)
+  }
+  part.append(line)
+ }
+ box.append(part)
+}
 function write(node,f,names,personal,guns){
- const weapon=(guns?.[f.weapon]??shop[f.weapon])?.name||({knife:'Knife',fall:'Fall',c4:'C4'})[f.weapon]||f.weapon
+ const weapon=gunName(f.weapon,guns)
  const self=f.from===f.to||f.weapon==='fall'
  if(personal){
   node.textContent=f.weapon==='fall'?'You fell to your death':f.weapon==='c4'?'Killed by the bomb':self?'Killed by your own '+weapon:'Killed by '+names[f.from]+'  ·  '+weapon
@@ -45,27 +62,24 @@ export function updateDeaths(s,id){
  // Packets are self-contained. A dropped packet must not lose the fatal event.
  const recent=s.feed.filter(f=>s.frame-f.frame<320)
  const fatal=!s.players[id].hp&&s.feed.findLast(f=>f.to===id)
- const {dealt,roundShots=0}=s.players[id]
- const key=JSON.stringify([s.round,s.result,recent,fatal,s.names,dealt,roundShots])
+ const {dealt,taken,roundShots=0}=s.players[id]
+ const key=JSON.stringify([s.round,s.result,recent,fatal,s.names,dealt,taken,roundShots])
  if(key===feedKey)return
  feedKey=key
- const rows=Object.entries(dealt||{}).sort(([,a],[,b])=>b.damage-a.damage)
- const total=rows.reduce((sum,[,r])=>sum+r.damage,0)
  const recap=document.getElementById('recap')
  recap.classList.toggle('finished',!!s.result)
- const summary=['Damage dealt  '+total+' HP',roundShots+' shot'+(roundShots===1?'':'s')+' fired']
- if(s.result)summary.splice(1,0,'Taken  '+(100-s.players[id].hp)+' HP')
- recap.textContent=s.players[id].hp&&!s.result?'':summary.join('  ·  ')
- // One line for each enemy hit.
- if(recap.textContent)for(const [i,r] of rows){
-  const line=document.createElement('div')
-  const notes=[r.saved?r.saved+' HP saved by armor':'',r.through?r.through+' through cover':''].filter(Boolean).join('  ·  ')
-  for(const text of [s.names[i],r.damage+' HP',r.hits+' hit'+(r.hits===1?'':'s'),notes]){
-   const cell=document.createElement('span')
-   cell.textContent=text
-   line.append(cell)
-  }
-  recap.append(line)
+ recap.replaceChildren()
+ if(!s.players[id].hp||s.result){
+  // Who and what cost you your health, the killer first. Then what you did to them.
+  const last=fatal&&(fatal.weapon==='c4'||fatal.weapon==='fall'?fatal.weapon:String(fatal.from))
+  const who=source=>source==='c4'?'Bomb':source==='fall'?'Fall':+source===id?'Yourself':s.names[source]
+  const count=(n,word)=>n+' '+word+(n===1?'':'s')
+  table(recap,'Damage taken',Object.entries(taken||{}).sort(([i,a],[j,b])=>(j===last)-(i===last)||b.damage-a.damage)
+   .map(([source,r])=>[who(source),r.damage+' HP',isNaN(source)?'':count(r.hits,'hit'),
+    [isNaN(source)?'':r.weapons.map(k=>gunName(k,s.guns)).join(', '),r.head?count(r.head,'headshot'):'',r.through?r.through+' through cover':'']]))
+  table(recap,'Damage dealt',Object.entries(dealt||{}).sort(([,a],[,b])=>b.damage-a.damage)
+   .map(([i,r])=>[s.names[i],r.damage+' HP',count(r.hits,'hit'),
+    [r.saved?r.saved+' HP saved by armor':'',r.through?r.through+' through cover':'']]),count(roundShots,'shot')+' fired')
  }
  feed.replaceChildren()
  for(const f of recent){

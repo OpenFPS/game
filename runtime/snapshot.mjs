@@ -21,7 +21,7 @@ function player(a,frame,finished){
   landedAt:frame-a.landedAt<5?a.landedAt:undefined,
   hurtFrame:frame-a.hurtFrame<36?a.hurtFrame:undefined,
   fired:frame-a.fired<72?a.fired:undefined,firedCode:frame-a.fired<72?a.firedCode:undefined,
-  model:a.style?.models[team]??Math.floor(id/2)%4,look:lookOf(a),zoom:a.scoped?a.deepScope?2:1:undefined,finish:equipped(a,knife?'knife':loadout[weapon])||undefined,acquired:a.acquired,roundShots:recap?a.roundShots||0:undefined,dealt:recap?a.dealt:undefined,bolt:cyclingBolt(a)||undefined,wait:gunClock(a,frame),rag:a.rag,cycle:Math.round((a.cycle??id/6)*100000)/100000,prime:a.prime||undefined,selected:a.selected,c4:a.c4,pickup:a.pickup??undefined,yaw:Math.round(a.yaw*1e6)/1e6,pitch:Math.round(a.pitch*1e6)/1e6,
+  model:a.style?.models[team]??Math.floor(id/2)%4,look:lookOf(a),zoom:a.scoped?a.deepScope?2:1:undefined,finish:equipped(a,knife?'knife':loadout[weapon])||undefined,acquired:a.acquired,roundShots:recap?a.roundShots||0:undefined,dealt:recap?a.dealt:undefined,taken:recap?a.taken:undefined,bolt:cyclingBolt(a)||undefined,wait:gunClock(a,frame),rag:a.rag,cycle:Math.round((a.cycle??id/6)*100000)/100000,prime:a.prime||undefined,selected:a.selected,c4:a.c4,pickup:a.pickup??undefined,yaw:Math.round(a.yaw*1e6)/1e6,pitch:Math.round(a.pitch*1e6)/1e6,
   hp,ammo,reserve,reload,shells:reload?a.shells:undefined,shots,progress,kills,deaths,hits,suppressed,modes,attach,
   cash,loadout,weapon,spare,grenades,nv,rebuy,kit,helmet,armor,
   recoil:Math.round(a.recoil*1e6)/1e6,drift:Math.round(a.drift*1e6)/1e6,
