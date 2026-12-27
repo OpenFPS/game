@@ -49,6 +49,15 @@ export async function checkGames({b,browser,p,base,release,directory,errors}){
     await game.waitForSelector('#net[data-physics=ophysics]',{state:'attached'})
     const score=await game.textContent('#score')
     await game.waitForFunction(old=>document.getElementById('score').textContent!==old,score,{timeout:12000})
+    // A click beside the match menu goes back to the game. One inside it, or a drag that ends outside, does not.
+    const open=()=>game.evaluate(()=>document.getElementById('panel').open)
+    for(let n=0;n<5&&!await open();n++){await game.keyboard.press('Escape');await game.waitForTimeout(300)}
+    assert(await game.isVisible('#pauseMenu'));const ammo=await game.textContent('#ammo')
+    const box=await game.locator('#panel').boundingBox(),inside=[box.x+6,box.y+6],outside=[box.x/2,box.y+box.height/2]
+    assert(outside[0]>4);await game.mouse.click(...inside);assert(await open(),'a click inside')
+    await game.mouse.move(...inside);await game.mouse.down();await game.mouse.move(...outside);await game.mouse.up();assert(await open(),'a drag to the outside')
+    await game.mouse.click(...outside);await game.waitForTimeout(500);assert(!await open(),'a click outside')
+    assert.equal(await game.textContent('#ammo'),ammo,'closing the menu fired a shot')
     await game.close()
     assert.deepEqual(errors,[])
     console.log(browser.name(),'rendered Classic with an advancing clock')
