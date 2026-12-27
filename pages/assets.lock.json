@@ -4891,6 +4891,10 @@
   "runtime/public/collection.js": "source",
   "runtime/public/combat-fx.js": "source",
   "runtime/public/controller.js": "source",
+  "runtime/public/cover-guns.jpg": {
+    "size": 181746,
+    "sha256": "267ab4fc0e50ea4e055729f5acece8fe58dcc7e700cffaf7673ded98ecc1c9e1"
+  },
   "runtime/public/cs-logo.png": {
     "size": 4713,
     "sha256": "7e2cba031b70dd3b32f707c889b17f289d39dcc6b035521965fd26dc6b69c32b"

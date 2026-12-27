@@ -11,6 +11,7 @@ import {present} from '../runtime/own-mod.mjs'
 import {sandbox} from '../runtime/sandbox.mjs'
 import {buildSolo} from './solo/build.mjs'
 import {pending} from './releases.mjs'
+import {covers as modCovers} from '../runtime/public/mod-info.js'
 export const root=fileURLToPath(new URL('../',import.meta.url))
 export const primary=Object.keys(shop).filter(id=>shop[id].slot===0&&shop[id].cap)
 export const covers=['classic-team4','classic-ak47']
@@ -46,6 +47,7 @@ export function buildShared(out,live){
   mkdirSync(out+'/'+pending,{recursive:true})
   for(const file of ['project.js','policy.js','live.js','listing.js'])writeFileSync(out+'/'+pending+'/'+file,read('pages/'+file).toString().replace('../runtime/public/mod-info.js','./mod-info.js'))
   copyFileSync(root+'runtime/public/mod-info.js',out+'/'+pending+'/mod-info.js')
+  for(const name of modCovers)copyFileSync(root+'runtime/public/cover-'+name+'.jpg',out+'/cover-'+name+'.jpg')
   for(const shot of covers)copyFileSync(root+'docs/screenshots/'+shot+'.jpg',out+'/'+shot+'.jpg')
   writeFileSync(out+'/'+pending+'/deployment.js','export const live='+JSON.stringify(live)+'\n')
 }

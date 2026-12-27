@@ -855,7 +855,11 @@ function receive(s){
   $('size').disabled=!!s.size
   $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'CUSTOM':'BOMB DEFUSAL')
   $('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
-  if(mod){$('lobby').classList.add('modLobby');$('lobby').querySelector('h1').textContent=mod.name}
+  if(mod){
+   $('lobby').classList.add('modLobby')
+   const title=$('lobby').querySelector('h1');title.textContent=mod.name
+   if(mod.cover){const img=document.createElement('img');img.src='cover-'+mod.cover+'.jpg';img.alt='';title.prepend(img)}
+  }
   if(!joining)$('load').textContent=s.live||s.lan||s.invite?'Connected · Choose a team to join.':'Local play · Start in LAN mode for other devices.'
   updateLobby();return
  }

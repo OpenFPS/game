@@ -74,6 +74,7 @@ A mod runs in a small JavaScript engine of its own, inside WebAssembly, in solo,
 `name` has up to 32 characters, `version` three numbers, and the optional `description` up to 240 characters.
 Players see it under the title. The optional `about` is the long description below it, up to 4000 characters.
 Both may use Markdown: `**bold**`, `*italics*` and `` `code` `` in either, and headings, lists, quotes and rules in `about`. Links, pictures and HTML stay plain text.
+`cover:'guns'` gives your game that picture in the list and beside its title. Covers ship with the engine, so to add one, send its `cover-NAME.jpg` in a pull request and add the name to `covers` in [mod-info.js](../runtime/public/mod-info.js).
 
 ```js
 export const info={

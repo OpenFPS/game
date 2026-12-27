@@ -117,6 +117,8 @@ test('what a mod says about itself and shows is plain and short',()=>{
  assert.equal(modLine({name:'Gun game',version:'1.2.0',uses:['weapons','score']}),'Mod: Gun game 1.2.0 · Can give weapons, decide rounds')
  const about='# Rules\n\n- one\n\t- two'
  assert.equal(checkInfo({name:'a',version:'1.0.0',about}).about,about);assert(!('about' in checkInfo({name:'a',version:'1.0.0'})))
+ assert.equal(checkInfo({name:'a',version:'1.0.0',cover:'guns'}).cover,'guns');assert(!('cover' in checkInfo({name:'a',version:'1.0.0'})))
+ for(const cover of ['','../x','https://example.com/a.jpg',7,null])assert.throws(()=>checkInfo({name:'a',version:'1.0.0',cover}),/info.cover/)
  for(const bad of [7,null,'a\u202eb','a\u0000b','x'.repeat(4001)])assert.throws(()=>checkInfo({name:'a',version:'1.0.0',about:bad}),/info.about/)
  const items=cleanHud([null,7,{},{text:{}},{text:'a\u202eb\n'+'c'.repeat(99),x:1e9,y:NaN,color:'red;background:url(x)',size:'huge',onclick:'x'},{bar:7,at:[1,2,1/0]},{text:'ok',at:[1,2,3],team:1},...Array(50).fill({text:'x'})])
  assert(items.length<=64);assert.deepEqual(items[0],{text:'a b '+'c'.repeat(76),x:98,y:12});assert.deepEqual(items[1],{bar:1,x:50,y:12});assert.deepEqual(items[2],{text:'ok',at:[1,2,3],team:1})
