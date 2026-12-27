@@ -35,7 +35,16 @@ export const finishes=[
 ]
 export function equipped(a,code){
  if(a.loadout?.[a.weapon]===code&&a.picked?.[a.weapon]!=null)return a.picked[a.weapon]
- return a.style?.skins[code]||0
+ return ownStyle(a,code)
+}
+// What a player chose, or for a bot the paint it drew for this match.
+export const ownStyle=(a,code)=>!code?0:a.style?a.style.skins[code]||0:drawn(a.paint??0,code)
+function drawn(seed,code){
+ let h=seed
+ for(const c of code)h=Math.imul(h^c.charCodeAt(),0x01000193)
+ const next=n=>{h=Math.imul(h^h>>>15,0x2c1b3c6d)+0x9e3779b9|0;return((h^h>>>13)>>>0)%n}
+ const any=()=>1+next(finishes.length-1),part=()=>next(2)?any():0
+ return packStyle(any(),part(),part())
 }
 
 export const finishOrder=finishes.map((_,i)=>i).sort((a,b)=>finishes[a].kills-finishes[b].kills)

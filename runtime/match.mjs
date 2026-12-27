@@ -800,7 +800,7 @@ export class Match{
   const old=this.players[id]
   this.physics?.revive?.(id)
   const a={...spawn(old.team,this.round+Math.floor(id/2)),id,kills:old.kills,deaths:old.deaths,
-    hits:old.hits,dealt:old.dealt,roundShots:old.roundShots,style:old.style,spawnFrame:this.frame,game:old.game,mix:old.mix,guns:old.guns}
+    hits:old.hits,dealt:old.dealt,roundShots:old.roundShots,style:old.style,paint:old.paint,spawnFrame:this.frame,game:old.game,mix:old.mix,guns:old.guns}
   a.turn=(old.turn||0)+a.yaw-old.yaw
   loadout(a,old)
   this.players[id]=a
@@ -813,7 +813,7 @@ export class Match{
   if(this.score.includes(winsToMatch)){this.score=[0,0];this.players=[]}
   this.players=Array.from({length:this.size*2},(_,id)=>{
    const prev=this.players?.[id]
-   const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,
+   const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,paint:prev?.paint??Math.floor(Math.random()*2**31),
     hits:0,dealt:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix,guns:this.guns}
    loadout(a,prev)
    return a
