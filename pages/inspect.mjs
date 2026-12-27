@@ -18,7 +18,7 @@ const COMPILED={
   // The engine for mods. sdk/quickjs/build.mjs makes the same bytes from the published packages.
   'runtime/public/quickjs.wasm':'69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a',
   // Movement and collision. Built from runtime/motion.cpp with the flags in docs/development.md.
-  'runtime/public/motion.wasm':'5cb6307975000683560b642fa13a2c414c7aecb2317e0857ec58d8ecb06cf1bd'
+  'runtime/public/motion.wasm':'4b20413293bf3c778d9c365ad0281cf89236a85eae7a6a96d6f622eb7a51cb8d'
 }
 const HASHED=/^[0-9a-f]{20}\.(bin|jpg|png|wav|mp3|ttf|otf)$/
 const fail=why=>{throw Error(why)}
@@ -187,6 +187,25 @@ function skinned(b,parts,bones){
     return [at,end]
   })
 }
+// People who are held: their points, then the corners of each level of detail as short numbers.
+function staff(b,list,bones){
+  return list.flatMap(([picture,parts])=>{
+    need(/\.jpg$/.test(picture)&&parts.length>0&&parts.length<=2,'a person is wrong')
+    return parts.flatMap(([at,count,...levels])=>{
+      need([at,count].every(Number.isInteger)&&at>=0&&at%4===0&&count>0&&count<65536&&at+count*40<=b.length&&levels.length>0,'a person lies outside the file')
+      const mid=at+count*40,a=floats(b.subarray(at,mid))
+      need(within(a,10,0,3,200)&&units(a,10,3,3,.05)&&within(a,10,6,8,1.01),'a person has impossible geometry')
+      weights(b.subarray(at,mid),bones,32,40)
+      return [[at,mid],...levels.map(([from,n])=>{
+        const end=from+n*2,whole=end+(end%4)
+        need(Number.isInteger(from)&&Number.isInteger(n)&&from>=0&&from%4===0&&n>0&&n%3===0&&whole<=b.length,'corners of a person lie outside the file')
+        need(new Uint16Array(b.buffer.slice(b.byteOffset+from,b.byteOffset+end)).every(i=>i<count),'a person points at a corner that does not exist')
+        need(b.subarray(end,whole).every(v=>v===0),'something is hidden between the parts')
+        return [from,whole]
+      })]
+    })
+  })
+}
 function motion(b,at,frames,bones){
   need([at,frames,bones].every(Number.isInteger)&&at>=0&&at%4===0&&frames>0&&bones>0,'animation is wrong')
   const end=at+frames*bones*28
@@ -305,12 +324,13 @@ export async function inspect(root='.',base){
   }
   if(map)attempt(pub+file,()=>{
     for(const key of ['geo','renderGeo'])if(map[key])role(map[key],world)
-    for(const part of [map.far,map.gate])if(part)role(part.geo,world)
+    for(const part of [map.far,map.gate,map.panes])if(part)role(part.geo,world)
     for(const key of ['collision','baseCollision'])if(map[key])role(map[key],collision)
     const changed=()=>fail('packed part does not match its name')
     for(const [file,spans] of [['images','slices'],['bundle','offsets'],['propBundle','propOffsets']])
       if(map[file])bundle(map[file],map[spans]??{},changed)
-    const {slices,offsets,propOffsets,...rest}=map
+    if(map.people)role(map.people.file,b=>covered(staff(b,map.people.list,manifests['players.json'].data.parents.length),b.length))
+    const {slices,offsets,propOffsets,people,...rest}=map
     parts(rest)
     for(const name of Object.keys({...offsets,...propOffsets}))if(name.endsWith('.bin'))role(name,mesh)
   })
