@@ -98,7 +98,7 @@ Work is counted in steps, not in time, so a mod costs the same on a fast and a s
 | state() | Each snapshot. Return compact public JSON, at most 4096 serialized characters. Keep secrets and server-only state out |
 | hud() | Once per tick. Return what to show on the screen, see below |
 
-`hud()` returns up to 16 items. The game draws them, as plain text and bars:
+`hud()` returns a list of items. The game draws them, as plain text and bars:
 
 | Field | Meaning |
 | --- | --- |
@@ -107,6 +107,9 @@ Work is counted in steps, not in time, so a mod costs the same on a fast and a s
 | at | A point `[x,y,z]` in the map instead. Hidden while it is out of view |
 | size, align, color | `'small'` or `'large'`, `'left'` or `'right'`, and `'#rrggbb'` |
 | team | 0 or 1 to show it to one side only |
+| player | A player's id to show it to that player only |
+
+Each player sees up to 16 items, out of 64 in the list. Mods do not learn names. Write `{3}` in a text, or in the reason for `api.finish`, and players read the name of player 3.
 
 The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `match` has frame, freeze (the frame play starts), time (ticks left), timeScale, round, score, size, result, bomb and players. Each player has an id, team, human, hp, armor, loadout, weapon, ammo, reserve, cash, kills, deaths, yaw, pitch, grounded and a movement array p. Positions occupy indices 0–2 and velocity occupies 3–5. Z points up. Input changes made only on the server may cause prediction corrections.
 
@@ -127,7 +130,7 @@ The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `ma
 - Return `game: 'csgo'` to play by CS:GO's rules instead of Source's: run speeds, friction, air control, jump stamina and bunny hop cap, [measured from the game](../test/reference/README.md). `movement` settings still apply on top. The default is `'source'`. It also sets the `slowdown`, `falls` and `grenades` shares of the [mix](#between-source-and-csgo) to 1 unless you set them.
 - Return `mix` to choose [how much of each game](#between-source-and-csgo) the guns, hits and grenades take after.
 - Return `weapons` to change [what the guns do](#weapon-stats-bullets-and-time).
-- `api.give(id, code)` equips a catalog primary or pistol on a living player. It returns false for invalid gear.
+- `api.give(id, code)` equips a catalog primary or pistol on a living player. It returns false for invalid gear. `api.give(id, code, {only: true})` takes the other gun away, and `api.give(id, 'knife')` takes both.
 - `api.speed(id, scale)` sets how fast a player runs, from 0.1 to 3 times. Browsers predict it too.
 - `api.health(id, hp, armor)` sets the health of a living player, from 1 to 100, and optionally armor. To kill, use `damageScale`, so that somebody gets the credit.
 - `api.clock(ticks)` sets what is left of the round.
@@ -149,7 +152,7 @@ The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `ma
   }
   ```
 
-- `freeForAll: true` lets everybody hurt everybody. Bots fight their teammates as well, and team markers and radar contacts are hidden. Pair it with `customObjective` and count kills in `death`.
+- `freeForAll: true` lets everybody hurt everybody. Bots fight their teammates as well and look for a fight all over the map. Team markers, the team score and radar contacts are hidden, and the scoreboard is one list. Pair it with `customObjective` and count kills in `death`.
 - `customObjective: true` disables the bomb carrier, site interaction and automatic elimination wins. Use `api.finish(team, reason)` to score a round. The standard clock awards CT the round on timeout unless overridden. Call `api.clock` in `round` for another length. Bot navigation still follows the stock map.
 
 New public mode types need an upstream implementation, validation limits, tests and an explicit schema version. Surfing works on any collision steeper than about 45 degrees. Loading a new map, and entirely new bot behaviors, still require engine work.
@@ -297,7 +300,7 @@ Start from [team deathmatch](../sdk/team-deathmatch.mjs). The host tracks points
 | Mode | Reusable pieces | Additional work before publishing |
 | --- | --- | --- |
 | Deathmatch | Example, respawns, team scoring, freeForAll, place | Spawn safety, scoreboard and spawn-aware bots |
-| Gun game | death, give, lockedLoadout | Weapon ladder, final weapon and disconnect policy |
+| Gun game | death, give with `only`, freeForAll, place, hud with `player` | Weapon ladder, spawn spots and what late joiners get |
 | Zombie | damageScale, movement speed, respawn | Infection roles, targeting and role-aware prediction |
 | Hide and seek | command, zone, timeout | Hiding phase, seek AI and per-viewer visibility filtering |
 | Slow motion | timeScale, weapons, bullets | Dodging animations and trails behind bullets |

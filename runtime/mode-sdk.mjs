@@ -126,14 +126,22 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode,bullets}){
       if(!(power>0&&power<=10))throw Error('Expected a power from 0 to 10')
       if(!match.result)explode([...at],by,power)
     },
-    give(id,code){
+    // `only` takes the other gun away. A 'knife' always comes alone.
+    give(id,code,{only=false}={}){
       const a=match.players[id]
+      if(Number.isInteger(id)&&code==='knife'&&a?.hp){
+        Object.assign(a,{loadout:[null,null],weapon:0,ammo:0,reserve:0,spare:[0,0],
+          knife:true,c4:false,selected:null,prime:null,throwDelay:0,attach:0,trigger:null,
+          reload:0,burstLeft:0,bloom:0,windup:0,...calm(),delay:drawTicks('knife',a)})
+        return true
+      }
       if(!Number.isInteger(id)||typeof code!=='string'||!a?.hp||!Object.hasOwn(shop,code))return false
       const gun=gunOf(a,code)
       if(!gun.cap||![0,1].includes(gun.slot))return false
       const other=gun.slot===a.weapon?a.spare:[a.ammo,a.reserve]
       a.loadout[gun.slot]=code
-      Object.assign(a,{weapon:gun.slot,ammo:gun.cap,reserve:gun.reserve,spare:other,
+      if(only)a.loadout[1-gun.slot]=null
+      Object.assign(a,{weapon:gun.slot,ammo:gun.cap,reserve:gun.reserve,spare:only?[0,0]:other,
         knife:false,c4:false,selected:null,prime:null,throwDelay:0,attach:0,trigger:null,
         reload:0,burstLeft:0,bloom:0,...calm(),delay:drawTicks(code,a),
         // Browsers keep asking for the slot they last chose until told otherwise.

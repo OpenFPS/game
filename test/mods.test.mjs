@@ -10,7 +10,9 @@ import {intent,consumeInput} from '../runtime/input.mjs'
 import {historical} from '../runtime/rewind.mjs'
 import {box,ramp,buildCollision} from '../runtime/collision.mjs'
 import {sandbox} from '../runtime/sandbox.mjs'
-import {advance,movementRules} from '../runtime/public/movement.js'
+import {advance,limit,movementRules} from '../runtime/public/movement.js'
+import {cleanHud,named} from '../runtime/public/hud.js'
+import {location} from '../runtime/locations.mjs'
 
 const example=name=>sandbox(readFileSync(new URL('../sdk/'+name+'.mjs',import.meta.url),'utf8'),{wasm:readFileSync(new URL('../runtime/public/quickjs.wasm',import.meta.url))})
 function world(solids){
@@ -216,4 +218,40 @@ test('a gun a mode gives stays in hand',()=>{
  let api;const m=new Match(1,0,null,a=>{api=a;return {version:1}})
  m.step([null,null]);api.give(0,'awp')
  const {acquired}=m.players[0];assert.equal(acquired.slot,0);assert.equal(acquired.draw,true);assert.equal(acquired.code,'awp')
+})
+test('a mode can leave a player with one gun, or with only a knife',()=>{
+ let api;const m=new Match(1,0,null,a=>{api=a;return {version:1,customObjective:true,lockedLoadout:true}})
+ const press={yaw:0,pitch:0,f:0,r:0,weapon:0},[a]=m.players
+ m.step([press,null]);assert.equal(api.give(0,'ak47'),true);assert.deepEqual(a.loadout,['ak47','glock18'],'as before')
+ assert.equal(api.give(0,'awp',{only:true}),true);assert.deepEqual(a.loadout,['awp',null]);assert.deepEqual(a.spare,[0,0])
+ m.step([{...press,weapon:1},null]);assert.equal(a.weapon,0,'there is no other gun to change to')
+ api.give(0,'p228',{only:true});assert.deepEqual([a.loadout,a.weapon,a.ammo],[[null,'p228'],1,13])
+ assert.equal(api.give(0,'knife'),true)
+ // Whatever they press, the knife is in hand, and it cuts.
+ for(let t=0;t<60;t++)m.step([{...press,weapon:t%2},null])
+ assert.deepEqual([a.loadout,a.knife],[[null,null],true]);const {shots}=a
+ m.step([{...press,fire:true},null]);assert.equal(a.firedCode,'knife');assert.equal(a.shots,shots+1)
+ assert.equal(limit(a,{weapon:1}),250)
+ api.give(0,'mp5');m.step([press,null]);assert.deepEqual([a.knife,a.loadout[0]],[false,'mp5'])
+ assert.equal(api.give(0,'spoon'),false)
+})
+test('in a free-for-all bots look for a fight all over the map, and run at people with a knife',()=>{
+ const spots=[[-1525,-575,131],[1413,2913,132],[1425,213,-190],[-437,1400,-123],[-2112,1150,33],[400,2213,97],[575,638,3],[-1225,2150,3]]
+ let api;const m=new Match(5,0,null,a=>{api=a;return {version:1,customObjective:true,lockedLoadout:true,freeForAll:true,
+  spawn(p){api.place(p.id,{at:spots[(p.id*3+api.match.frame)%spots.length]});api.give(p.id,'ak47')},death:({to})=>api.after(120,()=>api.respawn(to))}})
+ m.spreadSeed=1;const been=new Set()
+ for(let t=0;t<60*60;t++){m.step(m.players.map(()=>null));if(t>1200)for(const a of m.players)if(a.hp)been.add(location(a.p))}
+ assert.ok(been.size>=14,[...been].join())
+ assert.ok(m.players.reduce((n,a)=>n+a.kills,0)>12)
+ // One bot with a knife, one player standing 500 units ahead of it at mid.
+ const duel=new Match(1,0,null,a=>{api=a;return {version:1,customObjective:true,lockedLoadout:true,freeForAll:true}})
+ duel.step([null,null]);api.give(1,'knife');api.place(0,{at:[-437,1400,-120]});api.place(1,{at:[-437,900,-20],turn:Math.PI/2-duel.players[1].yaw})
+ for(let t=0;t<900&&duel.players[0].hp;t++)duel.step([{yaw:0,pitch:0,f:0,r:0,weapon:1},null])
+ assert.equal(duel.players[0].hp,0);assert.equal(duel.feed.at(-1).weapon,'knife')
+})
+test('text on the screen can be for one player, and names players it never learns',()=>{
+ const own=Array.from({length:20},(_,player)=>({text:'Level '+player,player}))
+ assert.deepEqual(cleanHud(own).map(o=>o.player),own.map(o=>o.player));assert.equal(cleanHud(Array(99).fill({text:'x'})).length,64)
+ for(const player of [-1,64,1.5,'0',null])assert.equal(cleanHud([{text:'x',player}])[0].player,undefined)
+ assert.equal(named('{1} beat {0}, not {7}',['Ann','<b>Bo</b>']),'<b>Bo</b> beat Ann, not {7}');assert.equal(named('{0}'),'{0}')
 })

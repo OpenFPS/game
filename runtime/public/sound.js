@@ -191,7 +191,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
   if(!prev.result&&s.result){
    if(s.result.includes('defused'))play(map.sounds[7],.2,null,220,'radioVolume')
    if(s.result.includes('Detonation'))play(map.sounds[9],.68,s.bomb,1100)
-   play(s.result.startsWith('CT')?'ct':'t',.3,null,220,'radioVolume')
+   if(!s.freeForAll)play(s.result.startsWith('CT')?'ct':'t',.3,null,220,'radioVolume')
    play('stinger',.32,null,0,'music')
   }
   if(!s.result&&s.bomb&&now>=nextBeep){
