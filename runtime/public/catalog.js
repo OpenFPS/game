@@ -1,5 +1,5 @@
 import {steadiness,bullets,busy} from './handling.js'
-import {blend,share,stock} from './mix.js'
+import {blend,handling,share,stock} from './mix.js'
 import {profiles} from './weapon-data.js'
 export const winsToMatch=10
 import {limit} from './movement.js'
@@ -7,11 +7,11 @@ export const shop={}
 // A gun as this player's match has it: see arms.js.
 export const gunOf=(a,code)=>a?.guns?.[code]??shop[code]
 // Ticks each action takes for player `a`: see `busy` in handling.js.
-const ticks=(a,pair)=>Math.round(blend(pair[0],pair[1],share(a,'timing'))*60)
+const ticks=(a,pair,much=share(a,'timing'))=>Math.round(blend(pair[0],pair[1],much)*60)
 export const silencerTime=(code,a)=>busy[code]?.silencer?ticks(a,busy[code].silencer):0
 // From pulling a weapon out until it can fire.
 const quicker=(code,a,k)=>a?.guns?.[code]?.custom[k]??1,faster=(n,k)=>k===1?n:Math.max(1,Math.round(n/k))
-export const drawTicks=(code,a)=>busy[code]?faster(ticks(a,busy[code].draw),quicker(code,a,'drawSpeed')):30
+export const drawTicks=(code,a)=>busy[code]?faster(ticks(a,busy[code].draw,handling(a,'timing',code)),quicker(code,a,'drawSpeed')):30
 // The stages of filling a tube magazine, or null for guns with a box magazine.
 export function tube(code,a){
  const {start,shell,end}=busy[code]
@@ -181,7 +181,7 @@ const takeoff=Math.sqrt(302)
 export const airError=speed=>Math.max(0,Math.min(2,(Math.sqrt(Math.abs(speed))/takeoff-.25)/.75))
 export function inaccuracy(a,gun,zoomed){
  const {stand,crouch,move}=accuracy(a,gun,zoomed)
- const running=blend(move[0]*runFraction(a,zoomed),move[1]*runError(a,zoomed),share(a,'accuracy'))
+ const running=blend(move[0]*runFraction(a,zoomed),move[1]*runError(a,zoomed),handling(a,'accuracy',gun.id))
  // The lasting part of the airborne error is in bloom, so it outlives the landing. See unsettle.
  const air=a.p[6]?0:weaponProfile(a,gun).jumpInitial*airError(a.p[5])
  return ((a.p[6]&&a.p[7]===54?crouch:stand)+running+air+(a.bloom||0))*.001*(gun.custom?.spread??1)

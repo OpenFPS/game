@@ -133,9 +133,9 @@ export function createScope(renderer,fov,style){
     }
     if(kind==8)ink=cross;
     if(kind==9)ink=stroke(p.y+q.x,.0045+thin)*step(q.x,.075);
-    if(kind==10)ink=max(cross,stroke(r-.17,thin));
+    if(kind==10)ink=max(stroke(r-.17,.001+thin),1.-smoothstep(.009+thin,.009+thin+pixel,r));
     if(kind==11)ink=1.-smoothstep(.005+thin,.005+thin+pixel,r);
-    if(kind==12)ink=max(stroke(r-.085,.0025+thin),1.-smoothstep(.004+thin,.004+thin+pixel,r));
+    if(kind==12)ink=max(stroke(r-.085,.0025+thin),1.-smoothstep(.009+thin,.009+thin+pixel,r));
     ink*=.93;
     color=mix(color,tint,ink);cover=max(cover,ink);
     color=mix(color,vec3(1.,.13,.06),red);cover=max(cover,red);
