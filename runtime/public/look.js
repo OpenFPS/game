@@ -1,6 +1,6 @@
 // A player's crosshair and scope reticle, and the short text that shows them to whoever is watching.
-export const shapes={cross:'Cross',circle:'Circle',ring:'Circle and cross',chevron:'Chevron ^',tee:'T shape',dot:'Dot'}
-export const scopes={original:'Original',weapon:'One for each gun',chevron:'Chevron ^',circle:'Circle and cross',ring:'Ring and dot',dot:'Dot',dots:'Mil dots',ticks:'Range ticks'}
+export const shapes={cross:'Cross',circle:'Circle',ring:'Circle and dot',chevron:'Chevron ^',tee:'T shape',dot:'Dot'}
+export const scopes={original:'Original',weapon:'One for each gun',chevron:'Chevron ^',circle:'Circle and dot',ring:'Small circle and dot',dot:'Dot',dots:'Mil dots',ticks:'Range ticks'}
 export const defaults={shape:'cross',color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100,scope:'original',scopeColor:'#090909',scopeWidth:1}
 export const ranges={length:[1,24],gap:[0,20],width:[1,7],outline:[0,4],alpha:[15,100],response:[0,200],scopeWidth:[1,4]}
 const lists={shape:Object.keys(shapes),scope:Object.keys(scopes)}

@@ -31,12 +31,12 @@ function paint(canvas,spread,hit=false,scoped=false,c=style){
    const apart=Math.max(0,gap-c.gap)*.7,end=apart+l*1.3
    if(apart<1)trace(()=>{ctx.moveTo(-end,end);ctx.lineTo(0,0);ctx.lineTo(end,end)})
    else trace(()=>{ctx.moveTo(-end,end);ctx.lineTo(-apart,apart);ctx.moveTo(apart,apart);ctx.lineTo(end,end)})
-  }else if(shape!=='circle'&&shape!=='dot')for(let j=0;j<4;j++){
-   if(!(shape==='tee'&&j===2))ring?line(-Math.floor(w/2),gap+l,w,Math.ceil(l*.7)):line(-Math.floor(w/2),gap,w,l)
+  }else if(!ring&&shape!=='dot')for(let j=0;j<4;j++){
+   if(!(shape==='tee'&&j===2))line(-Math.floor(w/2),gap,w,l)
    ctx.rotate(Math.PI/2)
   }
   const d=shape==='dot'?w+2:w
-  if(c.dot||shape==='dot')line(-Math.floor(d/2),-Math.floor(d/2),d,d)
+  if(c.dot||shape==='dot'||shape==='ring')line(-Math.floor(d/2),-Math.floor(d/2),d,d)
  }
  if(hit){
   ctx.rotate(Math.PI/4);ctx.globalAlpha=1
@@ -56,12 +56,12 @@ function sampleScope(canvas){
  ctx.strokeStyle=ctx.fillStyle=own?'#090909':scopeColor;ctx.lineWidth=own?1:scopeWidth
  const go=(...points)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}
  const ring=r=>{ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke()},dot=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
- if(['original','weapon','dots','ticks','circle'].includes(scope)){go([-R,0],[R,0]);go([0,-R],[0,R])}
+ if(['original','weapon','dots','ticks'].includes(scope)){go([-R,0],[R,0]);go([0,-R],[0,R])}
  if(own){ctx.lineWidth=3;go([-R,0],[-.42*R,0]);go([R,0],[.42*R,0]);go([0,-R],[0,-.42*R]);go([0,R],[0,.42*R])}
  if(scope==='dots')for(let k=1;k<6;k++)for(const s of [-k,k]){dot(s*.1*R,0,1.4);dot(0,s*.1*R,1.4)}
  if(scope==='ticks')for(let k=1;k<8;k++)for(const s of [-k,k]){const h=k%5?2:4;go([s*.08*R,-h],[s*.08*R,h]);go([-h,s*.08*R],[h,s*.08*R])}
- if(scope==='circle')ring(.17*R)
- if(scope==='ring'){ring(.12*R);dot(0,0,1.2+scopeWidth/2)}
+ if(scope==='circle'){ring(.17*R);dot(0,0,1.6+scopeWidth/2)}
+ if(scope==='ring'){ring(.12*R);dot(0,0,1.6+scopeWidth/2)}
  if(scope==='dot')dot(0,0,1.5+scopeWidth/2)
  if(scope==='chevron')go([-.1*R,.1*R],[0,0],[.1*R,.1*R])
  ctx.restore();ctx.strokeStyle='#14181b';ctx.lineWidth=7;ctx.beginPath();ctx.arc(80,80,R+3,0,7);ctx.stroke()
