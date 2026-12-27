@@ -49,7 +49,7 @@ const partAt=tick=>parts.findLast(p=>p.from<=tick)
 // Before the tick is played.
 export function stage(match,tick,staged){
  const p=partAt(tick),k=tick-p.from
- if(!tick)match.spreadSeed=seed
+ if(!tick){match.spreadSeed=seed;for(const a of match.players)a.paint=a.id}
  if(!staged)return
  for(const a of match.players.slice(0,2)){
   if(!k){

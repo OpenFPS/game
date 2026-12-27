@@ -1,3 +1,4 @@
+import {ownStyle} from './public/collection.js'
 import {shop,drawTicks} from './public/catalog.js'
 import {toss as lob} from './toss.mjs'
 
@@ -34,7 +35,7 @@ function gunAt(a,slot){
  const code=a.loadout[slot]
  if(!code)return
  const [ammo,reserve]=slot===a.weapon?[a.ammo,a.reserve]:a.spare
- return {code,ammo,reserve,finish:a.picked?.[slot]??a.style?.skins[code]??0,quiet:a.suppressed[code],burst:a.modes[code]}
+ return {code,ammo,reserve,finish:a.picked?.[slot]??ownStyle(a,code),quiet:a.suppressed[code],burst:a.modes[code]}
 }
 function put(m,a,p,gun,toss=false){
  if(m.drops.length>=24)m.drops.shift()
