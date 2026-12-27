@@ -175,7 +175,7 @@ body:not(.mobile) #radioMenu button{text-align:left;min-height:0;padding:6px 10p
 @font-face{font-family:ClassicIcons;src:url(cstrike.ttf);font-display:swap}
 #caption[data-mode=buy]::before{content:"c";background:none;font:1em/1 ClassicIcons;width:auto}
 #lobby .row button:has(img){align-items:center;padding:10px 8px;gap:4px;font-size:14px}
-#lobby .row button img{width:36px;height:36px;filter:url(#badge);margin:0}
+#lobby .row button img{width:36px;height:36px;filter:none;margin:0}
 #hud #board{background:linear-gradient(120deg,#111b22fa,#0b1015f2);box-shadow:0 16px 60px #0007;border:1px solid #ffffff32;border-radius:9px;padding:clamp(10px,2vw,24px);width:min(720px,95vw);font:500 clamp(12px,1.2vw,16px)/1.25 Menu,Arial;color:#edf1f4;text-shadow:none;white-space:normal;z-index:12;top:50%;font-variant-numeric:tabular-nums}
 #board header,#board .teamline{display:flex;align-items:center;gap:12px}
 #board header{justify-content:space-between;color:#b9c7cb;font-size:.82em;letter-spacing:.12em}
@@ -184,7 +184,7 @@ body:not(.mobile) #radioMenu button{text-align:left;min-height:0;padding:6px 10p
 #board .gold{--team:#ffca77}
 #board .teamline{margin-top:1em;color:var(--team);border-bottom:2px solid var(--team);padding-bottom:5px}
 #board .teamline strong{font:1.32em Hud}
-#board .teamline img{filter:url(#badge) brightness(1.24);width:2.3em;height:2.3em}
+#board .teamline img{width:2.3em;height:2.3em}
 #board .teamline span{opacity:.85;font-size:.85em}
 #board .teamline b{margin-left:auto;font:2.1em Hud;color:inherit}
 #board .statline{display:grid;grid-template-columns:2.6fr 1fr 1fr .7fr .8fr;align-items:center;text-align:right;gap:.5em;padding:.58em .7em;background:#ffffff08;border-bottom:1px solid #ffffff12}

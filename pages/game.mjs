@@ -48,6 +48,7 @@ export function buildShared(out,live){
   for(const file of ['project.js','policy.js','live.js','listing.js'])writeFileSync(out+'/'+pending+'/'+file,read('pages/'+file).toString().replace('../runtime/public/mod-info.js','./mod-info.js'))
   copyFileSync(root+'runtime/public/mod-info.js',out+'/'+pending+'/mod-info.js')
   for(const name of modCovers)copyFileSync(root+'runtime/public/cover-'+name+'.jpg',out+'/cover-'+name+'.jpg')
+  for(const name of ['logo.png','icon.png'])copyFileSync(root+'runtime/public/'+name,out+'/'+name)
   for(const shot of covers)copyFileSync(root+'docs/screenshots/'+shot+'.jpg',out+'/'+shot+'.jpg')
   writeFileSync(out+'/'+pending+'/deployment.js','export const live='+JSON.stringify(live)+'\n')
 }

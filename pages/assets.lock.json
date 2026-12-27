@@ -4904,8 +4904,8 @@
     "sha256": "ce77a969f609093d9a164a9bd50e5b6397aa1569bda428c16f46f99b39b7bab9"
   },
   "runtime/public/ct-logo.png": {
-    "size": 252032,
-    "sha256": "0f5e86ddf67885ea68779742da7d80165ae3f331fffcb985c3ebf82c72ffeca2"
+    "size": 36525,
+    "sha256": "fbb06509c7bf9ecfe9e260f85596d66b2799f040568faa3578b6506f0990b99a"
   },
   "runtime/public/cues.js": "source",
   "runtime/public/d01609ebf322c74a7d0b.bin": {
@@ -6162,8 +6162,8 @@
   "runtime/public/handling.js": "source",
   "runtime/public/hud.js": "source",
   "runtime/public/icon.png": {
-    "size": 9498,
-    "sha256": "598bb08891f540e4a10520fd7c13ca52dca924fe847a0a62baf747ead208177a"
+    "size": 42544,
+    "sha256": "fae10ebb0e8d9483fc18504deedcbee84987b79f2f8d31ddba9839657b3d9f68"
   },
   "runtime/public/impacts.js": "source",
   "runtime/public/index.html": "source",
@@ -6175,8 +6175,8 @@
   "runtime/public/living.js": "source",
   "runtime/public/local-motion.js": "source",
   "runtime/public/logo.png": {
-    "size": 9292,
-    "sha256": "250ee7fccb43ccee793cad5d1293b8e4dc40017919b4091b024c673f519e2030"
+    "size": 19880,
+    "sha256": "9a3bd11c16be484b111a4702f5e28eb34c5a66a91648e88c0e94dffb0663bc9b"
   },
   "runtime/public/look.js": "source",
   "runtime/public/map.json": {
@@ -6293,8 +6293,8 @@
   "runtime/public/timing.js": "source",
   "runtime/public/touch.js": "source",
   "runtime/public/tr-logo.png": {
-    "size": 403139,
-    "sha256": "f11f8036c34696373355af212a6bcaec4ec36e6e1b038ddda58dc8fb4e79368e"
+    "size": 23632,
+    "sha256": "2a44b5ef324bba19f1d255de5c5ee3d39d8a9982a7ece1943a62f6e0f082e4dc"
   },
   "runtime/public/unpack.js": "source",
   "runtime/public/viewmodel.js": "source",
