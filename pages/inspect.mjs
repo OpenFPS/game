@@ -340,7 +340,7 @@ export async function inspect(root='.',base){
   }
   if(!base)for(const name of names)if(/\.(js|html|css)$/.test(name))attempt(pub+name,()=>code(pub+name))
   // ---- data beside the pack, and code a person has to read
-  for(const name of ['hitboxes','nav','office-nav','wood'])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
+  for(const name of ['hitboxes','wood',...Object.values(maps).filter(m=>present.has(m.data)).map(m=>m.nav.replace('.json',''))])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
   if(base)(function walk(dir){
     for(const entry of readdirSync(join(root,dir),{withFileTypes:true})){
       const path=dir?dir+'/'+entry.name:entry.name
