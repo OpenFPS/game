@@ -85,10 +85,28 @@ float shadowFactor(vec3 pos,vec3 sun,float direct,float floorMask){
  }
  return 1.;
 }`
+// How much of the sun comes past the walls, and how much past the props. Heights are compared one by one and then
+// blended, as blending the heights themselves would draw outlines of things that are not there. A height this far
+// above, from `none` to `all` of it, keeps the sun out.
+const sunlit=`
+vec2 sunlit(sampler2D heights,vec2 at,float z,vec2 none,vec2 all){
+ vec2 low=at*2048.-1.,f=fract(low),s=vec2(0.);
+ ivec2 cell=ivec2(floor(low));
+ for(int y=0;y<3;y++)for(int x=0;x<3;x++){
+  vec2 top=texelFetch(heights,clamp(cell+ivec2(x,y),ivec2(0),ivec2(2047)),0).bg*span.y+field.z;
+  float w=(x==0?1.-f.x:x==2?f.x:1.)*(y==0?1.-f.y:y==2?f.y:1.)*.25;
+  s+=w*smoothstep(-all,-none,z-top);
+ }
+ return s;
+}`
 const fragmentShader=`
 varying vec2 base,luxel;
 varying vec3 pos;
 varying float sand;
+#ifdef CLOSE
+uniform sampler2D closeMap;
+uniform float closeness;
+#endif
 uniform sampler2D diffuseMap, lightAtlas, detailNormal, directionalAtlas;
 uniform vec3 tint, sun, field, haze;
 ${bakedLight}
@@ -99,12 +117,51 @@ uniform sampler2D layer;
 uniform sampler2D heightMap;
 ${shadows}
 uniform vec4 pulse;
+#ifdef SHADE
+uniform vec2 span;
+uniform vec3 shade;
+${sunlit}
+#endif
 float visibility(vec2 coord,float z){
  float top=textureLod(heightMap,coord,0.).g*1275.+field.z;
  return smoothstep(-13.,-5.,z-top);
 }
+#ifdef VARY
+// How far a picture may slide along itself without its joints falling out of line, as steps in one repeat, and how
+// far down it that goes. A map says so for each picture that would otherwise be seen to repeat.
+uniform vec3 vary;
+#endif
+#if defined(VARY)||defined(TONE)
+float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+#endif
 void main(){
+ vec2 dx=dFdx(base),dy=dFdy(base),other=base;
+ vec3 face=cross(dFdx(pos),dFdy(pos));
+ float part=0.;
+ #if defined(VARY)||defined(TONE)
+ vec2 along=abs(face.z)>.7*length(face)?pos.xy:vec2(pos.x+pos.y,pos.z+37.);
+ #endif
+ vec2 place=base;
+ #ifdef VARY
+ // Two copies of the picture, each slid by a number of whole steps that changes slowly along the wall.
+ float where=noise(along/vec2(150.,190.)+7.)*7.,cell=floor(where),down=step(fract(base.y),vary.z);
+ part=smoothstep(.3,.7,where-cell);
+ vec2 steps=vary.xy;
+ place+=down*floor(vec2(hash(vec2(cell,3.)),hash(vec2(cell,11.)))*steps)/max(steps,1.);
+ other+=down*floor(vec2(hash(vec2(cell+1.,3.)),hash(vec2(cell+1.,11.)))*steps)/max(steps,1.);
+ vec3 albedo=mix(textureGrad(diffuseMap,place,dx,dy).rgb,textureGrad(diffuseMap,other,dx,dy).rgb,part)*tint;
+ #else
  vec3 albedo=texture2D(diffuseMap,base).rgb*tint;
+ #endif
+ #ifdef TONE
+ // Paint, brick and snow are never quite the same colour across a room.
+ float wide=noise(along/210.)-.5,less=noise(along/67.+19.)-.5;
+ albedo*=1.+vec3(.15,.14,.12)*wide+.07*less;
+ #endif
  #ifdef TERRAIN
  float mixAmount=smoothstep(.02,.98,sand);
  vec3 sandy=texture2D(layer,base).rgb;
@@ -120,13 +177,27 @@ void main(){
  #endif
  albedo=mix(albedo,sandy,mixAmount);
  #endif
+ #ifdef CLOSE
+ // Close by, a picture at a sixth of its size stands in for the grain that this one is too coarse to hold:
+ // the same one if it is plain, or another with nothing on it that one would recognise.
+ vec2 fine=base*5.7,fx=dFdx(fine),fy=dFdy(fine);
+ float near=1.-smoothstep(.004,.02,max(length(fx),length(fy)));
+ if(near>0.){
+  vec3 plain=textureLod(closeMap,fine,4.).rgb,grit=textureGrad(closeMap,fine,fx,fy).rgb-plain;
+  albedo*=clamp(1.+near*closeness*dot(grit,vec3(.33))/max(.06,dot(plain,vec3(.33))),.6,1.45);
+ }
+ #endif
  vec3 light=texture2D(lightAtlas,luxel).rgb;
  // Local bump basis from the supplied mathlib/bumpvects.h. Project
  // tangent-space detail into the three baked lighting directions.
- vec3 N=normalize(cross(dFdx(pos),dFdy(pos)));
+ vec3 N=normalize(face);
  float modulation=1.;
  #ifdef BUMP
+ #ifdef VARY
+ vec2 xy=(mix(textureGrad(detailNormal,place,dx,dy).xy,textureGrad(detailNormal,other,dx,dy).xy,part)*2.-1.)*relief;
+ #else
  vec2 xy=(texture2D(detailNormal,base).xy*2.-1.)*relief;
+ #endif
  vec3 n=normalize(vec3(xy,sqrt(max(.001,1.-dot(xy,xy)))));
  vec3 bumpWeights=max(vec3(0.),vec3(.81649658*n.x,-.40824829*n.x+.70710678*n.y,
                               -.40824829*n.x-.70710678*n.y)+.57735027*n.z);
@@ -136,11 +207,25 @@ void main(){
  modulation=clamp(1.+response-dot(energy,vec3(1./3.)),.55,1.55);
  #endif
  vec3 irradiance=wallLight(light);
+ #ifdef SHADE
+ float level=smoothstep(.35,.88,N.z);
+ vec2 open=vec2(1.);
+ if(level>0.){
+  open=sunlit(heightMap,(pos.xy-pos.z*sun.xy/sun.z+field.xy)/span.x,pos.z,vec2(6.,1.5),vec2(10.,4.));
+  // Whatever the props keep the sun from is as light as the shade of the houses, and no darker where that is already.
+  irradiance=mix(irradiance,min(irradiance,wallLight(shade)),level*open.x*(1.-open.y));
+  irradiance*=mix(1.,texture2D(heightMap,(pos.xy+field.xy)/span.x).r,level);
+ }
+ #endif
  vec3 color=albedo*irradiance*modulation;
  // Walls and ceilings have zero floor contribution. Skip all four sun
  // samples there. The height field has a single mip level.
  #ifndef FAR
  float floorMask=smoothstep(.35,.88,N.z);
+ #ifdef SHADE
+ // Nobody casts a shadow of the sun where the roof keeps it out.
+ if(floorMask>0.)color*=shadowFactor(pos,sun,open.x*open.y*smoothstep(.08,.35,light.r),floorMask);
+ #else
  if(floorMask>0.){
   // Sun-space depth also contains the replacement props missing from the BSP.
   vec2 projected=(pos.xy-pos.z*sun.xy/sun.z+field.xy)/6144.;
@@ -150,6 +235,7 @@ void main(){
   color*=mix(vec3(1.),mix(vec3(.55,.63,.72),vec3(1.05,1.03,1.),direct),floorMask*smoothstep(.19,.5,light.r));
   color*=shadowFactor(pos,sun,direct*smoothstep(.08,.35,light.r),floorMask);
  }
+ #endif
  #endif
  if(pulse.w>0.){
   vec3 d=pulse.xyz-pos;
@@ -163,11 +249,15 @@ void main(){
  mist=.34;
  #endif
  gl_FragColor=vec4(mix(color,haze,mist),1.);
+ #ifdef GLASS
+ // The paler the glass is painted, the less one sees through it.
+ gl_FragColor.a=.38+.7*dot(albedo,vec3(.33))+.35*pow(1.-abs(dot(N,normalize(cameraPosition-pos))),4.);
+ #endif
  #include <colorspace_fragment>
 }`
 // How the sun reaches a map: which way it is, and where the picture of what it reaches begins.
 const daylight=map=>({sun:{value:new T.Vector3(...(map.sun??[-.366,-.341,.866]))},field:{value:new T.Vector3(...(map.sunField??[3584,1792,-320]))},haze:{value:new T.Vector3(...(map.haze??[.86,.77,.62]))}})
-export function world(geo,map,tex,far=false){
+export function world(geo,map,tex,far=false,glass=false){
  const atlas=tex(map.lightmap,true)
  atlas.generateMipmaps=false;atlas.minFilter=T.LinearFilter
  atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping
@@ -187,9 +277,18 @@ export function world(geo,map,tex,far=false){
   const rock=name.includes('rockwall_blend')
   const defines=rock?{TERRAIN:1,ROCK:1}:name.includes('groundsand_blend')||map.layers?.[name]?{TERRAIN:1}:{}
   if(far)defines.FAR=1
+  else if(map.sunSpan)defines.SHADE=1
+  if(glass)defines.GLASS=1
+  const vary=!far&&map.vary?.[name]
+  if(vary)defines.VARY=defines.TONE=1
   if(normal&&directional)defines.BUMP=1
-  return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{
+  const close=!far&&map.fine?.find(q=>q===name||q[0]===name),grain=Array.isArray(close)?map.ranges.find(q=>q[0]===close[1])?.[2]:file
+  if(close&&grain)defines.CLOSE=1
+  return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,transparent:glass,depthWrite:!glass,uniforms:{
    layer:{value:tex(map.layers?.[name]??map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
+   ...(defines.CLOSE?{closeMap:{value:tex(grain)},closeness:{value:Array.isArray(close)&&close[2]||(grain===file?2.2:3.4)}}:{}),
+   ...(defines.SHADE?{span:{value:new T.Vector2(...map.sunSpan)},shade:{value:new T.Vector3(...map.shade)}}:{}),
+   ...(vary?{vary:{value:new T.Vector3(...vary)}}:{}),
    detailNormal:{value:normal?tex(normal,true):white},relief:{value:normal?.85:0},
    tint:{value:new T.Color(file?0xffffff:0xbfa989)},...daylight(map)
   }})
@@ -198,15 +297,53 @@ export function world(geo,map,tex,far=false){
 }
 
 // The same sun-space depth field shades instanced cover and the map around it.
-export function propMaterial(map,tex,file,cliff,facade,receiver){
+// The light around a prop comes from its six sides, as the map has it, and the sun is added where it reaches.
+// The first number of a place on the sheet also says how open that spot is and what it is made of: `grain` is its close-up.
+const lamps=`
+vec3 side(float three){return mod(floor(vec3(three/65536.,three/256.,three)),256.)/255.;}
+vec3 energy(vec3 v){vec3 t=clamp((v-.048)/.94,0.,.97);return 340.*t/(1.-t);}
+vec3 around(vec3 n){
+ vec3 q=n*n;
+ return energy(side(n.x>0.?sidesA.x:sidesA.y))*q.x+energy(side(n.y>0.?sidesA.z:sidesB.x))*q.y+energy(side(n.z>0.?sidesB.y:sidesB.z))*q.z;
+}
+vec3 shown(vec3 e){return wallLight(.048+.94*e/(e+340.));}`
+const surface=`
+// How many units one tile of the close-up covers, how much it shows and how much the surface shines.
+const vec3 MADE[15]=vec3[15](vec3(1.,0.,.12),vec3(44.,.6,.3),vec3(44.,.6,.3),vec3(44.,.6,.3),vec3(13.,.8,.5),vec3(20.,.9,.14),vec3(14.,.8,1.),vec3(6.,.7,.35),vec3(11.,.9,.02),
+ vec3(13.,.9,.45),vec3(17.,.9,.05),vec3(26.,1.,.02),vec3(30.,.9,.1),vec3(40.,1.,1.3),vec3(9.,.9,.3));
+vec4 closeUp(int kind,vec3 p,vec3 n,out vec3 tilt){
+ vec3 a=abs(n);int up=a.x>a.y&&a.x>a.z?0:a.y>a.z?1:2;
+ int u=up==0?1:0,v=up==2?1:2;
+ if(kind>0&&kind<4&&v==kind-1){int w=u;u=v;v=w;}
+ vec2 at=vec2(p[u],p[v])/MADE[kind].x,dx=dFdx(at),dy=dFdy(at);
+ float wide=max(length(dx),length(dy)),fade=1.-smoothstep(.02,.06,wide);
+ tilt=vec3(0.);
+ if(fade<=0.)return vec4(1.,0.,0.,0.);
+ vec2 cell=vec2(float(kind%4),float(kind/4))+(16.+224.*fract(at))/256.;
+ vec3 s=textureGrad(grain,cell/4.,dx*224./1024.,dy*224./1024.).rgb*2.-1.;
+ s*=MADE[kind].y*fade;tilt[u]=s.x;tilt[v]=s.y;
+ return vec4(1.+s.z,0.,0.,0.);
+}`
+export function propMaterial(map,tex,file,cliff,facade,receiver,lit){
+ const own=lit&&map.grain&&file===map.sheet
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  defines:{...(map.cutout?.includes(file)?{CUTOUT:1}:{}),...(facade?{FACADE:1}:{}),...(receiver?{RECEIVER:1}:{})},
-  uniforms:{...shadowUniforms,...daylight(map),pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff}},
+  defines:{...(map.cutout?.includes(file)?{CUTOUT:1}:{}),...(facade?{FACADE:1}:{}),...(receiver?{RECEIVER:1}:{}),...(lit?{SIDES:1}:{}),...(own?{GRAIN:1}:{})},
+  uniforms:{...shadowUniforms,...daylight(map),span:{value:new T.Vector2(...(map.sunSpan??[6144,1275]))},pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff},grain:{value:own?tex(map.grain,true):null},sunlight:{value:new T.Vector3(...(map.sunlight??[0,0,0]))}},
   vertexShader:`
   varying vec3 wp,wn;
   #ifdef FACADE
   varying vec3 baked,front;
+  #endif
+  #ifdef SIDES
+  attribute vec3 lightA,lightB;
+  flat varying vec3 sidesA,sidesB;
+  varying float clear;
+  #endif
+  #ifdef GRAIN
+  varying vec3 lp,ln;
+  flat varying vec3 mx,my;
+  flat varying int kind;
   #endif
   varying vec2 st;
   void main(){
@@ -218,6 +355,12 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
    front=normalize(m[0].xyz);
    #endif
    st=uv;
+   #ifdef SIDES
+   sidesA=lightA;sidesB=lightB;clear=1.;
+   #endif
+   #ifdef GRAIN
+   float told=floor(uv.x);st.x-=told;clear=told<16.?1.:floor(told/16.)/15.;kind=int(mod(told,16.));lp=position;ln=normal;mx=normalize(m[0].xyz);my=normalize(m[1].xyz);
+   #endif
    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   }`,
   fragmentShader:`
@@ -226,19 +369,39 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
   varying vec3 baked,front;
   #endif
   varying vec2 st;
-  uniform sampler2D skin,depthField,sandLayer;
+  uniform sampler2D skin,depthField,sandLayer,grain;
   uniform vec4 pulse;
+  uniform vec3 sunlight;
   uniform bool cliff;
   uniform vec3 sun,field,haze;
+  uniform vec2 span;
   #ifdef RECEIVER
   ${shadows}
   #endif
   ${bakedLight}
+  #ifdef SIDES
+  flat varying vec3 sidesA,sidesB;
+  varying float clear;
+  ${lamps}
+  ${sunlit}
+  #endif
+  #ifdef GRAIN
+  varying vec3 lp,ln;
+  flat varying vec3 mx,my;
+  flat varying int kind;
+  ${surface}
+  #endif
   void main(){
    vec3 n=normalize(wn);
-   vec2 uv=(wp.xy-wp.z*sun.xy/sun.z+field.xy)/6144.;
-   float z=texture2D(depthField,uv).r*1275.+field.z;
+   vec2 uv=(wp.xy-wp.z*sun.xy/sun.z+field.xy)/span.x;
+   #ifdef SIDES
+   // A prop is in the picture itself, so what is just above does not count.
+   vec2 open=sunlit(depthField,uv,wp.z,vec2(5.),vec2(14.));
+   float lit=open.x*open.y;
+   #else
+   float z=texture2D(depthField,uv).r*span.y+field.z;
    float lit=smoothstep(-18.,-4.,wp.z-z);
+   #endif
    vec4 sampleColor=texture2D(skin,st);
    #ifdef CUTOUT
    if(sampleColor.a<.3)discard;
@@ -252,6 +415,23 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
    }
    vec3 sky=mix(vec3(.29,.28,.27),vec3(.76,.75,.73),.5+.5*n.z);
    vec3 color=base*(sky*mix(.69,1.,lit)+lit*max(0.,dot(n,sun))*vec3(.86,.78,.63));
+   #ifdef SIDES
+   float gloss=.1;
+   #ifdef GRAIN
+   vec3 tilt;
+   base*=closeUp(kind,lp,normalize(ln),tilt).x;gloss=MADE[kind].z;
+   n=normalize(n+mx*tilt.x+my*tilt.y+cross(mx,my)*tilt.z);
+   #endif
+   vec3 look=normalize(cameraPosition-wp),back=reflect(-look,n);
+   if(dot(n,look)<0.)n=normalize(n-1.02*dot(n,look)*look);
+   float crease=mix(.36,1.,smoothstep(0.,1.,clear));
+   color=base*shown(around(n)*crease+sunlight*lit*max(0.,dot(n,sun)));
+   // A soft picture of the room on whatever is polished, and the sun's own glint.
+   float rim=pow(1.-max(0.,dot(n,look)),5.);
+   color+=mix(vec3(1.),base*1.6,step(.95,gloss)*step(gloss,1.05))*shown(around(back)*crease)*gloss*(.05+.4*rim);
+   color+=sunlight/340.*lit*gloss*.55*pow(max(0.,dot(back,sun)),28.);
+   color/=1.+.34*max(0.,max(color.r,max(color.g,color.b))-.52);
+   #endif
    #ifdef FACADE
    // Keep the window plane on the same exposure as the surrounding plaster.
    // Only relief gets directional shading. Baked light already includes sun.

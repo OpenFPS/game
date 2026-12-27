@@ -36,3 +36,10 @@ test('bots fight all over the building',()=>{
  assert(been.size>=new Set(landmarks.map(l=>l[0])).size*.7,[...been].join())
  for(const a of m.players)assert(a.p[2]>-420,'nobody fell out of the map')
 })
+test('the back hall looks out through its windows, and pictures only slide by whole steps',()=>{
+ assert(!map.ranges.some(([n])=>n==='glass/offwndwc'),'not drawn as a wall');assert(map.panes.ranges.some(([n,k])=>n==='glass/offwndwc'&&k>0))
+ const known=new Set(map.ranges.map(r=>r[0]))
+ for(const [name,[x,y,down]] of Object.entries(map.vary)){assert(known.has(name),name);assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&down>=0&&down<=1,name)}
+ // Doors and windows must stay where they are in their picture.
+ for(const name of ['plaster/offwlld','plaster/offwlle','plaster/offwndwa'])assert.deepEqual(map.vary[name].slice(0,2),[0,0],name)
+})

@@ -3,8 +3,9 @@
 import * as T from './three.module.min.js'
 export const mobileSolid=name=>/dust_rusty_barrel|carparts_(tire|axel)/.test(name)
 // Which props of a map move and stop players. A map may list them itself, each as
-// [prop, where its solid is in the collision tree, mass, middle, whether it is a box].
-export const moverIds=map=>map.movers?map.movers.map(([id])=>id):map.props.flatMap(([name],id)=>mobileSolid(name)?[id]:[])
+// [prop, where its solid is in the collision tree, mass, middle, whether it is a box]. A prop of
+// several parts, like a chair, is listed once for each.
+export const moverIds=map=>map.movers?[...new Set(map.movers.map(([id])=>id))]:map.props.flatMap(([name],id)=>mobileSolid(name)?[id]:[])
 const rad=Math.PI/180
 export function movingCover(map,tree){
  const stack=[],leaves=[],dirty=new Set(),listed=map.movers&&new Map(map.movers.map(m=>[m[1],m]))
@@ -17,8 +18,8 @@ export function movingCover(map,tree){
  // scenery.py appends cover brushes in placement order. Verify each
  // expected center before changing any part of the collision tree.
  const ids=moverIds(map)
- const items=leaves.sort((a,b)=>a.ref-b.ref).slice(-ids.length)
- if(items.length!==ids.length)throw Error('Movable props without a solid')
+ const count=map.movers?.length??ids.length,items=leaves.sort((a,b)=>a.ref-b.ref).slice(-count)
+ if(items.length!==count)throw Error('Movable props without a solid')
  const rotation=new T.Matrix4(),euler=new T.Euler(),point=new T.Vector3()
  for(const [j,item] of items.entries()){
   const own=listed?.get(item.ref),id=own?own[0]:ids[j],[name,x,y,z,pitch,yaw,roll]=map.props[id]
@@ -85,5 +86,19 @@ export function movingCover(map,tree){
    if(Math.abs(gap)<.2)return id
   }
  }
- return {update,at,refs:items.map(i=>i.ref)}
+ // How far somebody this tall is inside one of them, in units: the way out past the nearest side.
+ function depth(id,p,h){
+  let most=-Infinity
+  for(const {id:own,ref,k} of items){
+   if(own!==id||p[0]+17<tree[k]||p[0]-17>tree[k+3]||p[1]+17<tree[k+1]||p[1]-17>tree[k+4]||p[2]+h+1<tree[k+2]||p[2]-1>tree[k+5])continue
+   let least=Infinity
+   for(let i=ref+2;i<ref+98;i+=4){
+    const x=tree[i],y=tree[i+1],z=tree[i+2]
+    if(x||y||z)least=Math.min(least,tree[i+3]-p[0]*x-p[1]*y-(z<0?p[2]+h:p[2])*z+16*(Math.abs(x)+Math.abs(y)))
+   }
+   most=Math.max(most,least)
+  }
+  return most
+ }
+ return {update,at,depth,refs:items.map(i=>i.ref)}
 }

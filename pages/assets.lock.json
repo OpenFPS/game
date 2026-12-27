@@ -4,8 +4,8 @@
     "sha256": "47acb045cd025d7968e6b6479e669cdca7dc12e733895a2082b810332566d80e"
   },
   "docs/screenshots/classic-office.jpg": {
-    "size": 199380,
-    "sha256": "4fe6e0c6f24d96030356d650726a2f90948922fefd030fd22a0a2d4420ac52db"
+    "size": 229231,
+    "sha256": "2d5adf24aafdad17aad4da1274fb995936b000655f202e344146ac9c6d09fe2b"
   },
   "docs/screenshots/classic-team4.jpg": {
     "size": 371268,
@@ -1175,6 +1175,10 @@
     "size": 7872,
     "sha256": "2d19fa43dbd7c08f681a654a05b8dcd32e59232334c00fd9e7282d194924a852"
   },
+  "runtime/public/2d6485cac048646b9357.bin": {
+    "size": 9944160,
+    "sha256": "2d6485cac048646b93579d1b43983e7da5c81721bf523cf3465f4eded9513fc6"
+  },
   "runtime/public/2e1595af7d8303d9adcb.jpg": {
     "size": 39303,
     "sha256": "2e1595af7d8303d9adcb2ba7fdef9113692d2f3ea55e8d27161ad5368d76adb3"
@@ -2187,6 +2191,10 @@
     "size": 249312,
     "sha256": "588c5315a9982a8c18b5113d65d38f92c7ef41e7f569738cd3a2dc943249c8a4"
   },
+  "runtime/public/58d6aa77cf9667e6abc8.bin": {
+    "size": 11877835,
+    "sha256": "58d6aa77cf9667e6abc855ab08c0ad8a9aab8274d3b7302918629c1a94d9f3d1"
+  },
   "runtime/public/58d8842734d65cb09892.bin": {
     "size": 414240,
     "sha256": "58d8842734d65cb09892d2c8c1122d367ba7fb5cdb6ca8f6e53bbe46e9481b37"
@@ -2499,10 +2507,6 @@
     "size": 48313,
     "sha256": "670681e9b6acb21ed4033fcb825f67dae290f483a88752b50e069bd9462c98c1"
   },
-  "runtime/public/671db95f649b931ebf9f.bin": {
-    "size": 812348,
-    "sha256": "671db95f649b931ebf9f68305952f96f02006e996d8f443c62d2bf0e3ca9c56b"
-  },
   "runtime/public/6737913d9ddca550e247.jpg": {
     "size": 324177,
     "sha256": "6737913d9ddca550e2476ed191ce870e0c0cc8141bd9e78fecff7dd976b5172b"
@@ -2599,6 +2603,10 @@
     "size": 105984,
     "sha256": "6adafbf34d885fd63378d7758712050afd802b450aae90a1a52d1c91143fb5ef"
   },
+  "runtime/public/6ae12e8fbf7f744774ee.jpg": {
+    "size": 1093237,
+    "sha256": "6ae12e8fbf7f744774ee333673017d47ac53d0d9a8516233183229892ff0024d"
+  },
   "runtime/public/6ae7fb035a81e66dfcc0.bin": {
     "size": 1017792,
     "sha256": "6ae7fb035a81e66dfcc020117ed0d1970604d5567615ac4d74a085422a5c72da"
@@ -2647,9 +2655,17 @@
     "size": 61846,
     "sha256": "6f50fa0335764b6b134a659e3053aa1e414c962d993bb69609958fb883cc9dd2"
   },
+  "runtime/public/6f9a628ecebac0a720c2.png": {
+    "size": 248194,
+    "sha256": "6f9a628ecebac0a720c2d34aefce350b54dfd891f41e807f74edef936deb2b81"
+  },
   "runtime/public/6fd3b250b65e8508d93f.jpg": {
     "size": 213706,
     "sha256": "6fd3b250b65e8508d93f7b9beba2dcc41d68961dc6311f222e7ed1dadaff47fc"
+  },
+  "runtime/public/6fdfa72914d6c6083658.bin": {
+    "size": 2876132,
+    "sha256": "6fdfa72914d6c60836584de913e39b21254a3da84fea9a521d8a4c653a1fc7a1"
   },
   "runtime/public/703779d4856ca7b4a42c.bin": {
     "size": 149760,
@@ -2987,10 +3003,6 @@
     "size": 20352,
     "sha256": "7d5dede98e59270d1228e6799e8e705ac89f9626e66df47224edebfaced18191"
   },
-  "runtime/public/7d68a49690c93999b912.png": {
-    "size": 378742,
-    "sha256": "7d68a49690c93999b912bf8e642ac3b57c5be0878ff0e33c01601cbe4c375bae"
-  },
   "runtime/public/7d85b4f1978696708a71.jpg": {
     "size": 53901,
     "sha256": "7d85b4f1978696708a711aa0f1e5952dcc5ef9521f59a38c99912890a30ef2f3"
@@ -3082,10 +3094,6 @@
   "runtime/public/818909823a44007fc602.bin": {
     "size": 559584,
     "sha256": "818909823a44007fc602d34713499eb267744d01e9b50ab9bf932fefeec8cf93"
-  },
-  "runtime/public/81b2453e9e65a3465514.bin": {
-    "size": 1816992,
-    "sha256": "81b2453e9e65a34655147451815a8bab94c794a4e9c4ab67ce48e6da0c448f18"
   },
   "runtime/public/81f0d0e765b0b3c82ea0.wav": {
     "size": 64168,
@@ -3799,6 +3807,10 @@
     "size": 1081,
     "sha256": "bfe119ea4fd413f5f7ca3fcd63adb0c4a073ed39daa2fe7d3e6b769e21272601"
   },
+  "runtime/public/a00f5a1c78ef675b5da9.png": {
+    "size": 379606,
+    "sha256": "a00f5a1c78ef675b5da95d9b0058632dea9945e6659d5ffcf21ad4237ed8d1ad"
+  },
   "runtime/public/a0318b6cddcaec96c679.jpg": {
     "size": 7144,
     "sha256": "a0318b6cddcaec96c6791f2852ebb679c5a41a149ba030379f102e004d4cb4fb"
@@ -3978,6 +3990,10 @@
   "runtime/public/a628dde0715c470ac5b0.bin": {
     "size": 3292256,
     "sha256": "a628dde0715c470ac5b00fe02d0473e7900694cd65aac896168f24d071ebcf9b"
+  },
+  "runtime/public/a646d582f680fd3c56b9.bin": {
+    "size": 4608,
+    "sha256": "a646d582f680fd3c56b96990229b430b9f95096bd5b417f18d12e660fa9ad896"
   },
   "runtime/public/a6af04e74b9df190a517.wav": {
     "size": 43922,
@@ -4342,10 +4358,6 @@
   "runtime/public/b80576714c7df6039aa1.jpg": {
     "size": 7764,
     "sha256": "b80576714c7df6039aa1d98753e0636ba2d58e6c47a1a1fb24146c5438ac4c9a"
-  },
-  "runtime/public/b830d527a26aec5bc2d3.bin": {
-    "size": 2330784,
-    "sha256": "b830d527a26aec5bc2d395685f98d55d79a872b9725ccf656176d92c44d9042a"
   },
   "runtime/public/b850f676035f3ab4e026.jpg": {
     "size": 79113,
@@ -4915,7 +4927,6 @@
     "size": 89055,
     "sha256": "cff76d8cd0a74eb42ec1ad46491fe27fe68fe67d8d1d6f9e18cb311152de5820"
   },
-  "runtime/public/civilian.js": "source",
   "runtime/public/classic.css": "source",
   "runtime/public/collection.js": "source",
   "runtime/public/combat-fx.js": "source",
@@ -5149,10 +5160,6 @@
     "size": 52568,
     "sha256": "d83f0cc8457aaedcae88e0e20aa4eae6be054c58a1eed9eed56211aa57c6ddc7"
   },
-  "runtime/public/d870f74e892d28ce9c77.bin": {
-    "size": 4451368,
-    "sha256": "d870f74e892d28ce9c77069b73d9b48ff86e8272cc17a0d5363d423baf5a80c6"
-  },
   "runtime/public/d87ab3071a5233329fec.bin": {
     "size": 22464,
     "sha256": "d87ab3071a5233329fec941a547885773e6ca67259b9d0384fbf50ed87c491e2"
@@ -5338,6 +5345,10 @@
   "runtime/public/df4dfe1eea0bf850b849.bin": {
     "size": 5088,
     "sha256": "df4dfe1eea0bf850b8494060200cc3cbf5c77fe4dd3510a111f42d689ab00344"
+  },
+  "runtime/public/df6472f058defcb9ee7b.bin": {
+    "size": 1812384,
+    "sha256": "df6472f058defcb9ee7be449f7914261cdf6f25c69b8edb086418af3401ca6f8"
   },
   "runtime/public/dfd6929cb3bd8bcb977e.wav": {
     "size": 70266,
@@ -5976,10 +5987,6 @@
     "size": 149760,
     "sha256": "f9237b4efe0eff2a0b8bf9aaf465827893055b6af001eee1565e605a02c6b6ea"
   },
-  "runtime/public/f9356e13c2b865edcd60.png": {
-    "size": 62135,
-    "sha256": "f9356e13c2b865edcd60c913d663c1c0cba4ece3d7964f22597b05ae83182082"
-  },
   "runtime/public/f940d87be293e77c5440.bin": {
     "size": 89856,
     "sha256": "f940d87be293e77c54404ba9bac8b37e37ae9397ccc4140673eae8454bc7506f"
@@ -5999,6 +6006,10 @@
   "runtime/public/fa037dc088a25ee30b9c.wav": {
     "size": 58378,
     "sha256": "fa037dc088a25ee30b9c6b82cb60836bf6e46d10f6d70b06c97c0172d75efc2d"
+  },
+  "runtime/public/fa0aa5abac7778ff37b8.bin": {
+    "size": 924068,
+    "sha256": "fa0aa5abac7778ff37b87afea7990798ec6eb0309818b1e9f9ae47431c36b22f"
   },
   "runtime/public/fa1bac3d2bc6f5999b8b.jpg": {
     "size": 96219,
@@ -6252,8 +6263,8 @@
     "sha256": "3d54845d65bbb4e187f4228329cfc5ac18a83d8189fc54d081534d050bdd83d2"
   },
   "runtime/public/office.json": {
-    "size": 104236,
-    "sha256": "d9b7af2fdb7ac546ba603fb5ea24069ab27de713c16008e3f0fe381d396310a3"
+    "size": 145217,
+    "sha256": "59c4464d45b5577574e45791f4efebdcc390d31042d2a17cccf4cb135d4cf6fb"
   },
   "runtime/public/outfit-0-0.jpg": {
     "size": 10427,

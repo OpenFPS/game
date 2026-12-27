@@ -6,7 +6,7 @@ import {scoreboard} from './scoreboard.js'
 import {studioIndices} from './studio.js'
 import {idlePhase,worldCode} from './timing.js'
 import {combatFX} from './combat-fx.js'
-import {library,makeActors,poseActor,fallen,makeCivilians,poseCivilian} from './actors.js'
+import {library,makeActors,poseActor,fallen,makeCivilians,heldPeople,poseCivilian} from './actors.js'
 import {touchTarget} from './target.js'
 import {recordButtons} from './presses.js'
 import {trigger} from './shots.js'
@@ -27,7 +27,7 @@ const hitboxData=manifest('hitboxes.json')
 const [map,paths,windowLight,voices,banks,views,patterns]=await Promise.all([Promise.all(mapFiles.map(manifest)).then(combine),...[mapInfo.radar,'windows.json','radio.json','match-audio.json','views.json','patterns.json'].map(manifest)])
 $('load').textContent='Loading map, models and physics…'
 const core=Promise.all([binary(map.images).then(data=>new Blob([data])),binary(map.bundle),
- map.propBundle&&binary(map.propBundle),binary(map.collision),WebAssembly.instantiateStreaming(fetch(new URL('motion.wasm',import.meta.url)))])
+ map.propBundle&&binary(map.propBundle),binary(map.collision),map.people&&binary(map.people.file),WebAssembly.instantiateStreaming(fetch(new URL('motion.wasm',import.meta.url)))])
 async function asset(file,Type){
  const span=map.offsets[file]
  return span?new Type(bundle,span[0],span[1]/Type.BYTES_PER_ELEMENT):new Type(await binary(file))
@@ -101,7 +101,7 @@ function resize(){
 }
 resize();onresize=resize
 renderer.domElement.addEventListener('webglcontextrestored',()=>{lobbyDirty=true})
-const [packedImages,bundle,propData,collision,local]=await core
+const [packedImages,bundle,propData,collision,staff,local]=await core
 $('load').textContent='Building geometry…'
 const textures=[],sceneryTextures=new Set()
 const cache={},loader=new T.TextureLoader()
@@ -143,6 +143,8 @@ if(map.far){
  clear.renderOrder=-29;clear.frustumCulled=false;clear.onAfterRender=()=>renderer.clearDepth()
  scene.add(distant,clear);beyond=distant
 }
+// Windows that never break are part of the building, but one sees through them.
+if(map.panes)scene.add(world(await geometry(map.panes.geo),{...map,ranges:map.panes.ranges},tex,false,true))
 // Fill depth once for opaque architecture before the expensive lightmap
 // and shadow shaders. Use the identical projection to avoid depth seams.
 if(!handheld){
@@ -235,11 +237,11 @@ function shadowCasters(){
  for(let i=0;j<castStart.length;j++,i++){
   const item=nearbyCasters[i]
   if(!item){castStart[j].w=0;break}
-  const barrel=map.props[item.index][0].includes('barrel')
+  const name=map.props[item.index][0],[low,high,wide]=map.casts?.[name]??(name.includes('barrel')?[1,44,15]:[0,0,13])
   for(const v of [castStart[j],castEnd[j]]){
    const first=v===castStart[j]
-   projectionPoint.set(0,0,barrel?(first?1:44):0).applyMatrix4(item.matrix)
-   v.set(projectionPoint.x,projectionPoint.y,projectionPoint.z,first?(barrel?15:13):1-T.MathUtils.smoothstep(item.distance,490000,1000000))
+   projectionPoint.set(0,0,first?low:high).applyMatrix4(item.matrix)
+   v.set(projectionPoint.x,projectionPoint.y,projectionPoint.z,first?wide:1-T.MathUtils.smoothstep(item.distance,490000,1000000))
   }
  }
 }
@@ -267,24 +269,38 @@ function cullScenery(eye){
   if(!frustum.intersectsSphere(actorBounds))body.visible=false
  }
  shadowCasters()
- for(const {group,items,slots} of spatial){
-  let count=0,changed=false
+ const sharp=camera.projectionMatrix.elements[5]/(DETAIL[quality.value]??(handheld?1.8:[1.8,1.4,1.1][tier]??.9))
+ for(const {items,levels} of spatial){
+  for(const level of levels){level.count=0;level.changed=false}
   for(const item of items){
    if(!frustum.intersectsSphere(item.bounds))continue
+   // The finest model is for what fills a good part of the view. A fifth of that will do with the plainest.
+   const big=levels.length>1&&item.bounds.radius*sharp/Math.max(1,camera.position.distanceTo(item.bounds.center))
+   const level=levels[big===false||big>.17?0:big>.045?1:2],{group,slots,count}=level
    if(slots[count]!==item||item.changed){
-    item.changed=false
     group.setMatrixAt(count,item.matrix)
     if(item.light)group.setColorAt(count,item.light)
-    slots[count]=item;changed=true
+    if(item.sides)light(group,count,item.sides)
+    slots[count]=item;level.changed=true;item.moved=item.changed
    }
-   count++
+   level.count++
   }
-  group.count=count;group.visible=count>0
-  if(changed){
+  for(const item of items)if(item.moved)item.changed=item.moved=false
+  for(const {group,count,changed} of levels){
+   group.count=count;group.visible=count>0
+   if(!changed)continue
    group.instanceMatrix.needsUpdate=true
    if(group.instanceColor)group.instanceColor.needsUpdate=true
+   const {lightA,lightB}=group.geometry.attributes
+   if(lightA)lightA.needsUpdate=lightB.needsUpdate=true
   }
  }
+}
+// How much plainer than usual the props may be at each quality.
+const DETAIL={low:3,medium:1.6,high:1,ultra:.6}
+function light(group,i,sides){
+ const {lightA,lightB}=group.geometry.attributes
+ lightA.setXYZ(i,sides[0],sides[1],sides[2]);lightB.setXYZ(i,sides[3],sides[4],sides[5])
 }
 async function addScenery(){
  const batches=new Map(),small=new Set(map.loose.map(([i])=>i))
@@ -300,42 +316,62 @@ async function addScenery(){
    decor=[map.scenery['models/props/de_dust/du_window_4x8_arch_flat.mdl'],[x,y,z-8],[1,.5,.75]]
   const [parts,position,size,kind,rotation=yaw]=decor||[map.scenery?.[name],[x,y,z],scale]
   if(!parts)return
-  const facade=map.lights?map.lights[index]:windowLight[index]
+  const facade=(map.lights??windowLight)[index],sides=map.sides?.[index]
   const rock=name.includes('rockcliff'),loose=small.has(index)||movers.has(index)
   const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(...[roll,pitch,rotation].map(T.MathUtils.degToRad),'ZYX'))
   matrix.scale(new T.Vector3(...size)).setPosition(...position)
   for(const [material,file] of parts){
-   const key=[material,file,rock,loose,kind==='sky',!!facade].join('/')
+   const key=[material,file,rock,loose,kind==='sky',!!facade,!!sides].join('/')
    if(!batches.has(key))batches.set(key,{material,file,rock,loose,items:[]})
-   batches.get(key).items.push({index,matrix,light:facade&&new T.Color(...facade)})
+   batches.get(key).items.push({index,matrix,sides,light:facade&&new T.Color(...facade)})
   }
  })
  const meshes=new Map()
  await Promise.all(Array.from(batches.values(),async({material,file,rock,loose,items})=>{
-  if(!meshes.has(file))meshes.set(file,geometry(file,true))
-  const geo=await meshes.get(file)
-  const group=new T.InstancedMesh(geo,propMaterial(map,tex,material,rock,!!items[0].light,!loose),items.length)
-  sceneryTextures.add(group.material.uniforms.skin.value)
-  group.frustumCulled=!loose
-  if(loose||items.length>1){
-   if(!geo.boundingSphere)geo.computeBoundingSphere()
-   for(const item of items)item.bounds=geo.boundingSphere.clone().applyMatrix4(item.matrix)
-   group.frustumCulled=false
-   spatial.push({group,items,slots:items.slice()})
-  }
-  items.forEach(({index,matrix},i)=>{
-   if(loose){
-    const slot=items[i]
-    movable.set(group.id+":"+i,{index,group,slot,scale:new T.Vector3().setFromMatrixScale(matrix),base:matrix,work:new T.Matrix4()})
-    if(movers.has(index))casters.set(index,slot)
+  const files=[file,...map.levels?.[file]??[]]
+  for(const f of files)if(!meshes.has(f))meshes.set(f,geometry(f,true))
+  const paint=propMaterial(map,tex,material,rock,!!items[0].light,!loose,!!items[0].sides)
+  sceneryTextures.add(paint.uniforms.skin.value)
+  const levels=(await Promise.all(files.map(f=>meshes.get(f)))).map(shared=>{
+   if(!shared.boundingSphere)shared.computeBoundingSphere()
+   let geo=shared
+   if(items[0].sides){
+    geo=new T.BufferGeometry();geo.boundingSphere=shared.boundingSphere
+    for(const [name,value] of Object.entries(shared.attributes))geo.setAttribute(name,value)
+    for(const name of ['lightA','lightB'])geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(items.length*3),3))
    }
-   group.setMatrixAt(i,matrix)
-   if(items[i].light)group.setColorAt(i,items[i].light)
+   const group=new T.InstancedMesh(geo,paint,items.length)
+   items.forEach(({matrix,light:tone,sides},i)=>{
+    group.setMatrixAt(i,matrix)
+    if(tone)group.setColorAt(i,tone)
+    if(sides)light(group,i,sides)
+   })
+   scene.add(group)
+   return {group,slots:items.slice()}
   })
-  scene.add(group)
+  const [{group}]=levels
+  group.frustumCulled=!loose
+  if(loose||items.length>1||levels.length>1){
+   for(const item of items)item.bounds=group.geometry.boundingSphere.clone().applyMatrix4(item.matrix)
+   for(const level of levels)level.group.frustumCulled=false
+   spatial.push({items,levels})
+  }
+  if(loose)items.forEach(({index,matrix},i)=>{
+   const slot=items[i]
+   movable.set(group.id+":"+i,{index,group,slot,scale:new T.Vector3().setFromMatrixScale(matrix),base:matrix,work:new T.Matrix4()})
+   if(movers.has(index))casters.set(index,slot)
+  })
  }))
 }
 
+// The props' sheet at twice the size, for screens that show it. It comes in later, as nothing waits for it.
+function sharpen(){
+ if(handheld||!map.sheetHigh||quality.value==='low'||navigator.connection?.saveData)return
+ new T.ImageLoader().load(map.sheetHigh,image=>{
+  const t=cache[map.sheet]
+  t.dispose();t.image=image;t.needsUpdate=true
+ })
+}
 const crate=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes('ducrtlrgsd'))?.[2]),color:0xc6ab89})
 const shutters=new T.MeshLambertMaterial({color:0x594536})
 const stone=new T.MeshLambertMaterial({color:0xc59f72})
@@ -508,7 +544,7 @@ function effects(s,mix,prior){
 }
 
 const avatars=makeActors(scene,tex,allyIcon,feet.length)
-const workers=map.hostages?makeCivilians(scene,map.hostages.length):[]
+const workers=map.hostages?makeCivilians(scene,map.hostages.length,map.people,staff,tex):[]
 const combat=combatFX(scene,hands,avatars,tex)
 
 // Clones share geometry and textures with held models. The wrapper rotates
@@ -663,6 +699,7 @@ await prepare(tasks,(done,total)=>{$('load').textContent='Preparing match · '+M
 $('load').textContent='Checking textures…'
 const failed=(await Promise.all(textures)).find(Boolean)
 if(failed)throw Error('Missing texture '+failed)
+sharpen()
 textures.length=0
 // A fast turn can expose dozens of unseen props in one frame. Upload their
 // decoded maps during desktop loading, without forcing every weapon into VRAM.
@@ -1420,11 +1457,14 @@ function radar(p,heading){
 // Hostages stand in the shadows' places that no player uses.
 const civil={pitch:0,loadout:[],weapon:0,unarmed:true,throwDelay:0,reload:0,shots:0,progress:0}
 function drawHostages(s,motion,mix,now,dt,time,delta){
+ const held=heldPeople(s.round,workers.length,map.people?.list.length??0),near=camera.projectionMatrix.elements[5]*(handheld||quality.value==='low'?26:44)
  for(const [k,worker] of workers.entries()){
   const a=motion.to.hostages?.[k],{body,bones}=worker,slot=s.players.length+k,spare=slot<feet.length
   body.visible=!!a?.p
   if(spare)feet[slot].z=-5000
   if(!body.visible){worker.fellAt=null;continue}
+  const size=near/Math.max(1,camera.position.distanceTo(body.position))
+  worker.show(held[k],size>.16?0:size>.055?1:2)
   const before=motion.from.hostages?.[k],old=!before?.p||a.placedAt>motion.from.frame?a:before
   if(a.hp)worker.fellAt=null
   else worker.fellAt??=now

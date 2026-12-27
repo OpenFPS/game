@@ -43,6 +43,20 @@ test('hostages find their way from both rooms to a rescue zone behind a walking 
   assert(m.saved.by===1)
  }
 })
+test('hostages come down ledges and over the counters after their leader',()=>{
+ const world=createPhysics(map)
+ // Out of the windows, off the fire escapes, and through the low openings over both counters.
+ for(const [from,to] of [[[-963,650,-172],[-1080,760,-316]],[[-760,887,-172],[-775,1040,-330]],[[-812,-300,-156],[-1050,-112,-329]],[[-350,-162,-156],[-775,150,-364]],[[-812,-300,-156],[-450,150,-156]],[[-825,-200,-156],[-937,525,-360]]]){
+  world.reset();const m=new Match(1,0,world),ct=m.players[1];m.spreadSeed=1;m.broken=(1<<map.glass.length)-1
+  const two=m.hostages.slice(0,2);two.forEach((h,k)=>{h.p.splice(0,6,from[0]+2*k,from[1],from[2],0,0,0);h.leader=1;h.led=true});m.hostages.slice(2).forEach(h=>h.rescued=1)
+  let t=0,there=false
+  for(;t<2000&&!there;t++){
+   m.time=9999;m.players.forEach(a=>{a.hp=100});m.players[0].p.splice(0,6,1784,734,-158,0,0,0);ct.p.splice(0,6,...to,0,0,0);m.step([still,still])
+   there=two.every(h=>flat(h.p,ct.p)<210&&Math.abs(h.p[2]-ct.p[2])<55)
+  }
+  assert(there,'from '+from+' to '+to+' they are at '+two.map(h=>h.p.slice(0,3).map(Math.round)).join(' and '))
+ }
+})
 test('the round is won once all who live are saved, or lost when the time is up',()=>{
  const zone=map.rescue[0],spot=[(zone[0]+zone[3])/2,(zone[1]+zone[4])/2,zone[2]+3]
  {const {m,ct,run}=start(),cash=ct.cash

@@ -4,7 +4,7 @@ import {blend,share,stock} from './public/mix.js'
 import {settle,flinch} from './public/recoil.js'
 import {reset} from './public/handling.js'
 import {ammunition} from './ammunition.mjs'
-import {eyeFloor} from './public/local-motion.js'
+import {eyeFloor,belowCeiling} from './public/local-motion.js'
 import {location,landmarks} from './locations.mjs'
 import {map,mapName,nav} from './arena.mjs'
 import {pursue,escorting} from './tactics.mjs'
@@ -50,7 +50,7 @@ export function move(p,i,a,players,rules){
 // Source and CS:GO, measured: test/reference/falls and hits.
 export const fallDamage=(speed,rules)=>Math.max(0,Math.floor((speed-580)*blend(125/520,100/420,share(rules,'falls'))+1e-6))
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
-const eye=p=>[p[0],p[1],eyeFloor(w,p)+p[7]-8]
+const eye=p=>[p[0],p[1],belowCeiling(w,p[0],p[1],eyeFloor(w,p)+p[7]-8)]
 // Who may hurt whom. In a free-for-all, everybody else.
 const foes=(m,a,b)=>a!==b&&(a.team!==b.team||!!m.mode?.free)
 // A mode may turn a player's view. Correct commands that were sent before they saw it.
@@ -72,8 +72,19 @@ for(const start of nodes)for(const id of start.links){
  const rise=groundAt(b,portal)-groundAt(a,portal)
  // Prefer the ramp over a chain of jumps onto boxes. Compare heights
  // at the shared edge so a long continuous incline has no jump cost.
- const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)+(map.glass&&paneBetween(map,0,...[start,end].map(n=>[n.mid[0],n.mid[1],n.mid[2]+30]),2)>=0?8:0)
- end.incoming.push({start,cost,portal:portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?22:0))})
+ // Counters and sills are for climbing over, not for walking along between what stands on them.
+ const thin=[0,1].find(j=>a[j+3]-a[j]<32),along=!dust&&rise< -24&&thin!=null&&a[4-thin]-a[1-thin]>96&&across(a,b,1-thin)
+ const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)+(map.glass&&paneBetween(map,0,...[start,end].map(n=>[n.mid[0],n.mid[1],n.mid[2]+30]),2)>=0?8:0)+(along?8:0)
+ // Over a ledge, how far past the lip somebody is sure to fall.
+ const step=d=>portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?d:0)),lip=step(22)
+ if(rise< -24){
+  lip.past=step(60)
+  // The whole edge will do, less half a body at either end.
+  const j=across(a,b,0)?1:0,from=Math.max(a[j],b[j])+6,to=Math.min(a[j+3],b[j+3])-6
+  if(from<to)lip.edge=[j,from,to]
+ }
+ lip.way=start.key+'>'+end.key
+ end.incoming.push({start,cost,portal:lip})
 }
 function distancesTo(end){
  if(routes.has(end))return routes.get(end)
@@ -84,6 +95,7 @@ function distancesTo(end){
   steps.set(start,portal);costs.set(start,total);q.push(start)
  }
  if(routes.size>=32)routes.delete(routes.keys().next().value)
+ steps.costs=costs
  routes.set(end,steps)
  return steps
 }
@@ -152,13 +164,23 @@ function rampTarget(a,players){
  const sidestep=atLip||x-bx<72&&Math.abs(y-by)<24
  return [sidestep?x:bx-60,Math.min(2255,Math.max(bx< -925?2174:2120,lane))]
 }
-function waypoint(p,goal){
+function waypoint(p,goal,shut){
  const start=nearest(p)
  let end=targets.get(goal)
  if(!end){end=nearest(goal);targets.set(goal,end)}
  if(start===end)return goal
- return distancesTo(end).get(start)??goal
+ const steps=distancesTo(end),next=steps.get(start)
+ if(!next||!shut?.size||!shut.has(next.way))return next??goal
+ // That way turned out to be blocked. Take the best of the others.
+ let best=Infinity,other=next
+ for(const id of start.links){
+  const n=nav[id],cost=n===end?0:steps.costs.get(n),edge=n?.incoming.find(q=>q.start===start)
+  if(edge&&cost+edge.cost<best&&!shut.has(edge.portal.way)){best=cost+edge.cost;other=edge.portal}
+ }
+ return other
 }
+// Whether a path leads there, and how high the ground is on it.
+export const path=(from,to)=>{const a=nearest(from),b=nearest(to);return {found:a===b||distancesTo(b).has(a),ground:groundAt(b.c,to)}}
 export function site(p){
  if(!dust)return
  for(const [name,id] of [['A','*5'],['B','*2']]){
@@ -457,23 +479,33 @@ function ai(a,b,s,visible,heard,inputs){
  const shortBurst=a.modes[spec?.id]&&a.ammo<3
  const reload=weapon===a.weapon&&!visible&&!use&&!a.burstLeft&&!a.reload&&a.reserve>0&&
   a.ammo<(spec?.cap||0)*.32&&unseen>(shortBurst?15:45)
+ // Tuck the legs in a jump: some of what the paths of Office lead over is that high.
+ const tuck=!dust&&!visible&&(!p[6]||low(p,route))
  // Measure net progress so running into a corner and hopping in place both count.
  // With only a knife, run at them.
  const charge=visible&&!spec&&range>40
  const moving=charge||!visible&&!use&&!holding&&dist(p,goal)>=25&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)
- if(!moving){a.probe=null;a.escape=0}
+ if(!moving){a.probe=null;a.escape=0;a.yield=null}
  else if(!a.probe||s.frame-a.probe.frame>=72){
   if(a.probe&&Math.hypot(p[0]-a.probe.x,p[1]-a.probe.y)<36){
    if(dust&&!a.team&&goal[0]<-1250&&goal[1]>1200&&p[0]<-1300&&p[0]>-1550&&p[1]<-110&&p[1]>-220)
     a.detourUntil=s.frame+270
    a.side=-(a.side||1)
-   a.escape=36
+   // Two of them in one narrow door: the later one steps back out of it and lets the other through.
+   const mate=!dust&&s.players.find(q=>q!==a&&q.hp&&q.team===a.team&&dist(p,q.p)<64)
+   if(mate&&mate.id<a.id&&!mate.yield)a.yield={to:mate.id,until:s.frame+75}
+   if(!mate||mate.id<a.id)a.escape=36
   }
   a.probe={x:p[0],y:p[1],frame:s.frame}
  }
  if(a.escape){
   a.escape--
-  return {yaw,pitch,weapon,f:a.escape>26?-1:a.escape<12?1:0,r:a.side,jump:a.escape===12&&!!p[6],reload}
+  if(a.yield){
+   const q=s.players[a.yield.to],off=Math.atan2(p[1]-q.p[1],p[0]-q.p[0])+a.side*(dist(p,q.p)>70?1.1:.35)
+   if(s.frame<a.yield.until&&q.hp&&dist(p,q.p)<150){a.escape=2;return {yaw,pitch,weapon,f:Math.cos(yaw-off),r:Math.sin(yaw-off),jump:false,reload}}
+   a.yield=null;a.probe=null;a.escape=0
+  }
+  return {yaw,pitch,weapon,f:a.escape>26?-1:a.escape<12?1:0,r:a.side,jump:a.escape===12&&!!p[6],duck:tuck,reload}
  }
  if(visible&&!blocked&&!use&&age>=0&&age<14&&age%4===0){
   const plan=planHE(a,b,s,e,range)
@@ -494,7 +526,7 @@ function ai(a,b,s,visible,heard,inputs){
  const vault=dust&&moving&&p[6]&&p[0]>-495&&p[0]<-140&&p[1]>-728&&p[1]<-649&&Math.sin(route)>.45
  const way=charge?Math.atan2(delta[1],delta[0]):route
  const settled=range<320||Math.hypot(p[3],p[4])<95
- return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-way):0,r:moving?Math.sin(yaw-way):strafe,reload,use,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
+ return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-way):0,r:moving?Math.sin(yaw-way):strafe,reload,use,duck:tuck,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
 }
 function obscured(m,e,d){
  return m.effects.some(o=>{
@@ -533,14 +565,16 @@ function nudge(m,a,i){
  const ux=(co*forward+si*right)/len,uy=(si*forward-co*right)/len
  for(const angle of [0,.72,-.72]){
   const dx=26*(ux*Math.cos(angle)-uy*Math.sin(angle)),dy=26*(uy*Math.cos(angle)+ux*Math.sin(angle))
-  const t=w.trace(x,y,z+19,dx,dy,0,0)
+  let up=19,t=w.trace(x,y,z+up,dx,dy,0,0)
+  // A box may end just under that, and still be too high to step on.
+  if(t===1&&map.movers)t=w.trace(x,y,z+(up=17),dx,dy,0,0)
   if(t<=0||t>=1)continue
-  const point=[x+t*dx,y+t*dy,z+19],id=hulls.at(point)
+  const point=[x+t*dx,y+t*dy,z+up],id=hulls.at(point)
   if(id==null)continue
   const nx=-w.hitNormal(0),ny=-w.hitNormal(1),into=ux*nx+uy*ny
   if(into<.25)continue
-  // Enough to get something heavier moving against the grip of the floor.
-  if(!hung.has(id))m.physics.strike(id,point,[nx,ny,.06],Math.max(i.walk?340:790,(i.walk?14:36)*(masses.get(id)||0))*into)
+  // Enough to get something heavier moving against the grip of the floor. Hostages who are held up put their back into it.
+  if(!hung.has(id))m.physics.strike(id,point,[nx,ny,.06],Math.max(i.walk?340:790,(i.walk?14:36)*(masses.get(id)||0))*into*(1+Math.min(4,a.held||0)*.5))
   return
  }
 }
@@ -580,7 +614,9 @@ function touch(m,a,i){
  }
 }
 const openTo=(a,b)=>w.trace(a.p[0],a.p[1],a.p[2]+50,b.p[0]-a.p[0],b.p[1]-a.p[1],b.p[2]-a.p[2],0)===1
-const hostageTools={map,waypoint,open:openTo,move:(p,i,h)=>move(p,i,h,[])}
+// Whether the way ahead is too low to stand in, but not to crouch through.
+const low=(p,yaw)=>{const x=Math.cos(yaw)*22,y=Math.sin(yaw)*22;return w.trace(p[0],p[1],p[2]+1,x,y,0,72)<1&&w.trace(p[0],p[1],p[2]+1,x,y,0,54)===1}
+const hostageTools={map,waypoint,open:openTo,low,nudge,move:(p,i,h)=>move(p,i,h,[])}
 // Hostages get hurt by whoever shoots or bombs them, and that costs.
 function hurtHostage(m,a,h,weapon,amount,region,dir,force,head=false,through=false){
  const hp=h.hp
@@ -648,7 +684,7 @@ function shatter(m,at,power=1){
   const d=[0,1,2].map(j=>(b[j]+b[j+3])/2-at[j]),far=Math.hypot(...d)
   if(far<300&&w.trace(...at,...d,0)>.97)smash(m,k)
  }
- for(const [id] of map.movers||[])if(fragile.has(id)){
+ for(const id of masses.keys())if(fragile.has(id)){
   const o=m.debris[id]??map.props[id].slice(1),d=[0,1,2].map(j=>o[j]-at[j]+(j===2?8:0)),far=Math.hypot(...d)
   if(far<330&&w.trace(...at,...d,0)*far>=far-32)bruise(m,id,98*power*Math.exp(-4.5*(far/384)**2))
  }

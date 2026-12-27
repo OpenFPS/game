@@ -2,10 +2,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 process.env.GAME_MAP='office'
-const {Match,map}=await import('../runtime/match.mjs')
+const {Match,map,path}=await import('../runtime/match.mjs')
 const {createPhysics}=await import('../runtime/vphysics.mjs')
 const {snapshot}=await import('../runtime/snapshot.mjs')
+const {plans}=await import('../runtime/tactics.mjs')
 const {clear}=await import('../runtime/sight.mjs')
+const {belowCeiling}=await import('../runtime/public/local-motion.js'),{readFileSync}=await import('node:fs')
+const solids=readFileSync(new URL('../runtime/public/'+map.collision,import.meta.url)),look=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('../runtime/public/motion.wasm',import.meta.url)))).exports
+new Uint8Array(look.memory.buffer,look.buffer(),solids.length).set(solids);look.init(solids.length/4)
 const world=createPhysics(map),still={f:0,r:0}
 // One player on each side, and only the first one does anything.
 function start(at,yaw=0,pitch=0){
@@ -58,7 +62,7 @@ test('both ladders can be climbed to the top',()=>{
 test('furniture blocks a player and gives way to a push',()=>{
  // In the open part of a room, where nothing else is in the way.
  const floor=[960,-600,-159]
- for(const name of ['file_cabinet3','chair_office','cardboard_box01','plant01']){
+ for(const name of ['file_cabinet3','chair_office','trash_can','cardboard_box01']){
   const {m,run}=start([floor[0],floor[1]+90,-158],south),id=prop(name)[0]
   world.handle(m,'move',id,{at:[floor[0],floor[1],floor[2]+map.movers.find(q=>q[0]===id)[3][2]+3],velocity:[0,0,-10]});run(60)
   const from=at(m,id);let slow=1e9
@@ -67,6 +71,30 @@ test('furniture blocks a player and gives way to a push',()=>{
   assert(slow<200,name+' slows the player to '+slow);assert(far>10&&far<260,name+' moved '+far)
   assert(at(m,id)[2]>-168&&at(m,id)[2]<-140,name+' stays on the floor')
  }
+})
+test('whatever looks like a box can be stood on',()=>{
+ // How high its top is, as the pictures show it, so that nobody floats above one or sinks into it.
+ const floor=[960,-600,-159.5]
+ for(const [name,top] of [['trash_can',22],['cardboard_box01',19],['file_box',13],['computer_monitor',25],['file_cabinet1',63],['barrel',45],['table_coffee',24],['microwave',16.5],['paperbox_pile_01',62.7]]){
+  const id=prop(name)[0],row=map.movers.find(q=>q[0]===id),{m,run}=start([1000,-300,-158]),p=m.players[0].p
+  assert(id!==undefined,name)
+  if(row){world.handle(m,'move',id,{at:[floor[0],floor[1],floor[2]+row[3][2]+1],velocity:[0,0,0]});run(40)}
+  const [x,y,z]=at(m,id),low=row?floor[2]:z
+  p.splice(0,6,x,y,low+top+8,0,0,0);run(70)
+  assert(p[6]&&Math.abs(p[2]-low-top)<4,name+' carries a player at '+(p[2]-low))
+ }
+})
+test('the big dumpsters are shut, and the small ones carry a player too',()=>{
+ for(const id of prop('trashdumpster')){
+  // Some stand under a roof, and some have snow on them.
+  const [name,x,y,z]=map.props[id],big=name.includes('02'),rests=(big?[84,66]:[36]).map(up=>{const {m,run}=start([1000,-600,-158]),p=m.players[0].p;p.splice(0,6,x,y,z+up,0,0,0);run(120);return p[6]?p[2]-z:NaN})
+  assert(rests.some(h=>big?h>58&&h<83:Math.abs(h-24)<4),name+' '+rests)
+ }
+})
+test('a thing of several boxes moves as one',()=>{
+ const id=prop('chair_office')[0],rows=map.movers.filter(q=>q[0]===id);assert(rows.length>1)
+ const {m,run}=start([1000,-600,-158]);world.handle(m,'move',id,{at:[960,-600,-150],velocity:[0,0,0]});run(60)
+ const [x,y]=at(m,id);assert(Math.hypot(x-960,y+600)<30);assert.equal(Object.keys(m.debris).filter(k=>k==id).length,1)
 })
 test('pictures hang until they are shot, whoever brushes past',()=>{
  for(const id of prop('offpainting').slice(0,6)){
@@ -99,4 +127,28 @@ test('the soda machines sell five cans each, one at a time',()=>{
  run(2);run(2,{use:1});assert.equal(cans(),1,'the machine takes a moment')
  for(let k=0;k<8;k++){run(215);run(2,{use:1})}
  assert.equal(cans(),5);for(const id of map.soda[0][6])assert(at(m,id)[2]>-200,'the can lies on the floor at '+at(m,id))
+})
+test('wherever bots are sent is on the ground, and a path leads there',()=>{
+ const {attack,guard,cutoff}=plans.office
+ for(const to of [...attack.flat(),...guard,...cutoff])for(const side of map.spawns){
+  const {found,ground}=path(side[0],to)
+  assert(found,'nobody gets to '+to);assert(Math.abs(ground-to[2])<8,to+' is not on the ground at '+ground)
+ }
+})
+test('nobody sees through the ceiling, wherever they jump from',()=>{
+ // The eyes are above the body, as in Source. From a desk they would come out over the tiles.
+ const sim={trace:(x,y,z,dx,dy,dz,h)=>look.trace(x,y,z,dx,dy,dz,h),hitNormal:j=>look.hitNormal(j)}
+ for(let z=-140;z<-20;z+=2.5){const eye=belowCeiling(sim,1000,-620,z);assert(eye<=-38+1e-6,'eyes at '+eye);if(z<-40)assert.equal(eye,z)}
+})
+test('the ladders hang in front of the wall',()=>{
+ const bundle=readFileSync(new URL('../runtime/public/'+map.propBundle,import.meta.url))
+ for(const id of prop('ladder1')){
+  const [name,x,y,z,,yaw]=map.props[id],[,file]=map.scenery[name][0],[from,size]=map.propOffsets[file],v=new Float32Array(bundle.buffer.slice(bundle.byteOffset+from,bundle.byteOffset+from+size))
+  // Its own back is towards +y. Look at every rung from two steps away.
+  const a=yaw*Math.PI/180,out=[Math.sin(a),-Math.cos(a)]
+  let seen=0;for(let r=-50;r<60;r+=20){const eye=[x+out[0]*30,y+out[1]*30,z+r];let front=1e9
+   for(let i=0;i<v.length;i+=8)front=Math.min(front,30-(-v[i+1]))
+   const wall=30*look.trace(...eye,-out[0]*30,-out[1]*30,0,0);if(front<wall+.5)seen++}
+  assert(seen>=4,'snow may cover the foot, but only '+seen+' of 6 places show the ladder')
+ }
 })

@@ -207,7 +207,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
    const change=Math.hypot(o[3]-old[3],o[4]-old[4],o[5]-old[5])
    if(speed<55||change<45||Math.hypot(o[3],o[4],o[5])>speed)continue
    clatter.set(key,now)
-   const set=spatial.contacts[!map.movers?name.includes('tire')?'thud':'clang':/barrel|cabinet|microwave/.test(name)?'clang':'thud']
+   const set=spatial.contacts[!map.movers?name.includes('tire')?'thud':'clang':/barrel|cabinet|microwave|bucket|computer_case/.test(name)?'clang':'thud']
    play(set[(s.frame+Number(key))%set.length],Math.min(.38,change*.002),[o[0],o[1],o[2]+6],210)
   }
   for(const item of s.drops||[]){

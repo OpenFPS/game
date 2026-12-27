@@ -115,7 +115,8 @@ function propCover(map,w){
  const flags=moving.refs.map(ref=>[ref+1,tree[ref+1]])
  const cover={
   hide(m){changing.update(m);for(const [f] of flags)tree[f]=1},
-  show(m){changing.update(m);for(const [f,made] of flags)tree[f]=made;moving.update(m.debris)}
+  show(m){changing.update(m);for(const [f,made] of flags)tree[f]=made;moving.update(m.debris)},
+  depth:moving.depth
  }
  covers.set(w,cover)
  return cover
@@ -241,12 +242,12 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   if(name.includes('tire'))return {centre:[0,0,0],points:rim(1,16.5,4.9),k2:[72,101,72],solid:{axis:1,r:16.5,h:4.9}}
   const points=[];for(let i=0;hull&&i<hull.length;i+=3)points.push([hull[i],hull[i+1],hull[i+2]])
   // A model that stands on its origin turns about its middle all the same.
-  const middle=points.length?[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2):[0,0,0],off=!name.includes('bucket')&&Math.hypot(...middle)>.5
+  const middle=points.length?[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2):[0,0,0],off=!name.includes('plasticbucket')&&Math.hypot(...middle)>.5
   if(off)for(const p of points)for(let j=0;j<3;j++)p[j]-=middle[j]
   if(!points.length)for(const x of [-r,r])for(const y of [-r,r])for(const z of [-r,r])points.push([x,y,z])
   const h=[0,1,2].map(j=>Math.max(...points.map(v=>Math.abs(v[j]))))
-  const round=/can|bottle|bucket/.test(name)?{axis:2,mid:[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2),r:Math.max(...points.map(v=>v[0]))/2-Math.min(...points.map(v=>v[0]))/2,h:h[2]}:null
-  return {solid:round,centre:name.includes('bucket')?[-.4,0,4.1]:off?middle:[0,0,0],points,k2:[(h[1]**2+h[2]**2)/3,(h[0]**2+h[2]**2)/3,(h[0]**2+h[1]**2)/3]}
+  const round=/metalcan|bottle|bucket/.test(name)?{axis:2,mid:[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2),r:Math.max(...points.map(v=>v[0]))/2-Math.min(...points.map(v=>v[0]))/2,h:h[2]}:null
+  return {solid:round,centre:name.includes('plasticbucket')?[-.4,0,4.1]:off?middle:[0,0,0],points,k2:[(h[1]**2+h[2]**2)/3,(h[0]**2+h[2]**2)/3,(h[0]**2+h[1]**2)/3]}
  }
  function prepareProps(match){
   for(const [id,x,y,z,r] of [...map.loose,...heavy]){
@@ -811,6 +812,36 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
    if(o.pos[2]-o.half[2]>from[2]-b.half[2]+1&&Math.abs(d[0])<b.half[0]+o.half[0]+2&&Math.abs(d[1])<b.half[1]+o.half[1]+2)wake(o)
   }
  }
+ // People do not give way to furniture. Whatever would tip, swing or drop into somebody stays as it
+ // was before, and loses the speed that took it there. Without this one could walk into a prop.
+ function makeWay(m){
+  const crowd=[...m.players,...m.hostages||[]].filter(a=>a.hp>0&&!a.rescued)
+  for(const [key,b] of bodies)if(b.heavy){
+   if(!b.axes)place(b)
+   const last=b.kept,put=o=>{b.pos=o.pos.slice();b.quat=o.quat.slice();b.euler=o.euler?.slice();place(b);show(m,key,b);cover.show(m)}
+   for(const {p} of crowd){
+    const dx=b.mid[0]-p[0],dy=b.mid[1]-p[1]
+    if(Math.abs(dx)>b.reach+30||Math.hypot(dx,dy)>b.reach+30||b.mid[2]>p[2]+p[7]+b.reach+4||b.mid[2]<p[2]-b.reach-4)continue
+    const deep=cover.depth(+key,p,p[7]-10);if(deep<-.02)continue
+    const far=Math.hypot(dx,dy)||1,n=[dx/far,dy/far,0],turned=last&&(v3.len(v3.sub(b.pos,last.pos))>1e-6||b.quat.some((x,j)=>Math.abs(x-last.quat[j])>1e-7))
+    if(turned){
+     const now={pos:b.pos,quat:b.quat,euler:b.euler};put(last)
+     if(cover.depth(+key,p,p[7]-10)>=deep)put(now)
+    }
+    // Still touching: ease it out, unless a wall is behind it.
+    const left=cover.depth(+key,p,p[7]-10)
+    if(left>.02&&b.mid[2]<p[2]+p[7]-10){
+     const go=Math.min(3,left*1.2+.05);if(w.trace(...b.mid,n[0]*(go+8),n[1]*(go+8),0,0)===1||w.trace(...b.mid,n[0]*(go+2),n[1]*(go+2),0,0)===1)put({...b,pos:v3.add(b.pos,v3.mul(n,go))})
+    }
+    if(!turned&&!(left>.02))continue
+    const into=v3.dot(b.vel,n)
+    if(into<20)b.vel=v3.add(b.vel,v3.mul(n,20-into))
+    if(b.mid[2]>p[2]+p[7]*.8)b.vel[2]=Math.max(0,b.vel[2])
+    b.angVel=v3.mul(b.angVel,.4)
+   }
+   b.kept={pos:b.pos.slice(),quat:b.quat.slice(),euler:b.euler?.slice()}
+  }
+ }
  // --- tick -----------------------------------------------------------------
  function tick(m){
   if(!bodies.size)prepareProps(m)
@@ -879,6 +910,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   }
   // dropped weapons
   cover.show(m)
+  makeWay(m)
   for(const [item,{body:b,z,safe}] of drops){
    if(b.rest&&item.p[2]===b.pos[2]-z)continue
    // put a weapon back where it was dropped if it leaves the playable area

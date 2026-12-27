@@ -119,7 +119,7 @@ export async function scenes(base,only,tuning){
    {const m=start(1);die(m,0,q,c,s,250);run(m,145);hit['body into barrel'].push(moved(m,id,x,y,z))}
    {const m=start(1);throwGun(m,q,turn(d));run(m,200);hit['gun into barrel'].push(moved(m,id,x,y,z))}
    {const m=start(1);nade(m,[x-c*60,y-s*60,z+36],[c*600,s*600,60]);run(m,200);hit['grenade into barrel'].push(moved(m,id,x,y,z))}
-   {const m=start(1),g=throwGun(m,[x-c*60,y-s*60,z+1],turn(d),'ak47',false);run(m,120);const from=g.p.slice();world.strike(id,[x,y,z+22],[-c,-s,0],5000);run(m,200);hit['barrel into gun'].push(Math.hypot(...g.p.map((v,j)=>v-from[j])))}
+   {const m=start(1),g=throwGun(m,[x-c*60,y-s*60,z+1],turn(d),'ak47',false);run(m,120);m.players[0].p.splice(0,3,0,0,-9000);const from=g.p.slice();world.strike(id,[x,y,z+22],[-c,-s,0],5000);run(m,200);hit['barrel into gun'].push(Math.hypot(...g.p.map((v,j)=>v-from[j])))}
    {const m=start(1),a=die(m,0,[x-c*60,y-s*60,z+1],-c,-s,0);run(m,40);const f=a.rag.slice();world.strike(id,[x,y,z+22],[-c,-s,0],5000);run(m,100);let t=0;for(let i=0;i<f.length;i+=3)t+=Math.hypot(a.rag[i]-f[i],a.rag[i+1]-f[i+1])*3/f.length;hit['barrel into body'].push(t)}
   }
   const small={'grenade into junk':[],'gun into junk':[],'body into junk':[]}

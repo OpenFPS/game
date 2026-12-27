@@ -43,10 +43,16 @@ export class EyeHeight {
    this.height+=(p[7]-this.height)*(1-decay)
   }
   this.floor=floor;this.grounded=p[6]
-  return floor+this.offset+this.height-8
+  return belowCeiling(sim,pos[0],pos[1],floor+this.offset+this.height-8)
  }
 }
 
+// The body ends two units below the eyes, as in Source. Jump from a desk and only the body meets
+// the ceiling. Keep the eyes, and all that is aimed with them, on this side of it.
+export function belowCeiling(sim,x,y,z){
+ const t=sim.trace(x,y,z-24,0,0,31,0)
+ return t<=0||t>=1?z:Math.min(z,z-24+31*t-7)
+}
 // Project the feet onto the surface under the camera. Limit the correction
 // at ledges so a ray past the edge cannot pull the eye down a step.
 export function eyeFloor(sim,p,pos=p){
