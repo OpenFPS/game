@@ -8,7 +8,8 @@ export function loadout(a,prev){
  a.modes=alive?{...prev.modes}:{};a.burstLeft=0
  a.attach=0;Object.assign(a,calm());a.burst=a.heat=0;a.rest=90
  a.cash=prev?.cash??800
- a.picked=alive?[...(prev.picked||[])]:[]
+ // A gun you picked up keeps its last owner's skin for that round only. From here on it wears yours.
+ a.picked=[]
  a.loadout=carry('loadout')||[null,a.team?'usp':'glock18']
  a.loadout[1]??=a.team?'usp':'glock18'
  a.weapon=a.loadout[0]?0:1
