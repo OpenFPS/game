@@ -11,6 +11,7 @@ Read the creator’s goal and inspect the current checkout before editing. Find 
 | Change Classic rules, scoring, respawns, weapons or movement | One file like `sdk/team-deathmatch.mjs`. Test it with `npm run mod:check -- file` and `GAME_MODE=file npm run classic`, then copy it over `runtime/public/mod.js` | Runs in a sandbox in solo, friends rooms and on Node. See [Mods](docs/sdk.md#mods) |
 | Change the engine or bot tactics | `runtime/match.mjs`, `runtime/equipment.mjs`, `runtime/economy.mjs` | Both the worker and Node use the same rules |
 | Add a new 3D slot on Pages | `pages/solo/build.mjs`, `pages/solo/network.js`, `pages/solo/worker.js`, `pages/build.mjs` | Add a fixed, trusted mode ID and imports at build time. Include the view, config and rules and test the link |
+| Publish the game to the server browser | `runtime/public/mod.js`, `community.env` | Use TYPE=mod-v1 and PUBLIC=true on a public fork. See [Publish your game](docs/sdk.md#publish-your-game) |
 | Publish a range preset | `community.env`, `pages/preset.js`, `mods/quickdraw/config.json` | Use TYPE=range-v1 and PUBLIC=true. See [SDK docs](docs/sdk.md) |
 | Change the start page | `pages/index.html`, `pages/start.css`, `pages/build.mjs` | Lists this copy’s own games. It runs no scripts |
 | Change discovery, live rooms or moderation | [The server browser repository](https://github.com/counter-strike-community/server-browser) | Not part of a fork. It pins one commit of this repository |
@@ -36,7 +37,7 @@ For multiplayer, run `npm ci --prefix runtime` once. Start `npm run classic` on 
 
 ## Live matches
 
-The public rooms, signaling and relay run from [the server browser repository](https://github.com/counter-strike-community/server-browser), which builds its site from a pinned commit of this one. `pages/live.js`, `pages/policy.js`, `pages/preset.js` and `pages/project.js` are shared with it, so changes there need a matching check in that repository. A fork’s public manifest must never determine a connection destination.
+The public rooms, signaling and relay run from [the server browser repository](https://github.com/counter-strike-community/server-browser), which builds its site from a pinned commit of this one. `pages/live.js`, `pages/policy.js`, `pages/listing.js`, `pages/preset.js` and `pages/project.js` are shared with it, so changes there need a matching check in that repository. A fork’s public manifest must never determine a connection destination.
 
 ### Friends rooms and continuity
 

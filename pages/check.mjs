@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {serve,checkGames} from './verify.mjs'
 const root=readFileSync('dist/current','utf8').trim(),site=await serve(root)
 const directory=JSON.parse(site.files.get('directory.json'))
-assert(!directory.release||directory.release.kind==='range-v1')
+assert(!directory.release||['range-v1','mod-v1'].includes(directory.release.kind))
 assert(!site.files.has('site.js')&&!site.files.has('forks.js'),'The server browser belongs in its own repository')
 assert.equal(readFileSync(root+'/'+site.release+'deployment.js','utf8'),'export const live="off"\n')
 let b
@@ -22,9 +22,10 @@ try{
     await p.setViewportSize({width,height:820})
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
-  assert.equal(await p.locator('article').count(),directory.release?3:2)
+  const drill=directory.release?.config
+  assert.equal(await p.locator('article').count(),drill?3:2)
   for(const slug of ['dust2','quickdraw'])assert.equal(await p.locator('a[href="./'+slug+'/"]').count(),1)
-  if(directory.release&&!directory.standalone){
+  if(drill&&!directory.standalone){
     const drill=new URL(await p.locator('.play').first().evaluate(a=>a.href))
     assert.deepEqual(JSON.parse(drill.searchParams.get('preset')),directory.release.config)
   }

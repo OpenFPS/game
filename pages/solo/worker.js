@@ -10,8 +10,10 @@ import config from './config.js'
 import {preset} from '../preset.js'
 import {shop} from './public/catalog.js'
 
-const quick=new URL(import.meta.url).searchParams.get('mode')==='quickdraw'
-const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod()])
+const query=new URL(import.meta.url).searchParams,quick=query.get('mode')==='quickdraw'
+// Somebody else's game. It must not hand out this game's unlocks.
+const given=query.has('given')
+const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod(given)])
 
 let Range,range,profile,match,id,names,human,acks,next
 const seat={seq:0}
@@ -41,7 +43,7 @@ function join(i){
   match=new Match(size,range?90:180,range?null:world,range?new Range():null,mod?.createMode)
   match.spreadSeed=crypto.getRandomValues(new Uint32Array(1))[0]
   match.onKill=(player,code)=>{
-    if(player===id&&!range)postMessage({profile,award:grant(profile,code)})
+    if(player===id&&!range&&!given)postMessage({profile,award:grant(profile,code)})
   }
   if(!range&&choose(profile,{team:id,model:i.model}))postMessage({profile})
   human=match.players.map(a=>a.id===id)

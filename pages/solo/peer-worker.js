@@ -13,8 +13,10 @@ import {shop} from './public/catalog.js'
 import {canPack,pack} from './public/packing.js'
 import {sender} from './public/delta.js'
 
-const quick=new URL(import.meta.url).searchParams.get('mode')==='quickdraw'
-const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod()])
+const query=new URL(import.meta.url).searchParams,quick=query.get('mode')==='quickdraw'
+// Somebody else's game. It must not hand out this game's unlocks.
+const given=query.has('given')
+const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod(given)])
 
 const clients=new Map()
 let rules,match,next,seats=[],saved
@@ -85,7 +87,7 @@ function join(c,i){
     const size=saved?saved.seats.length/2:rules?5:[1,2,3,4,5].includes(i.size)?i.size:2
     seats=Array(size*2).fill(null)
     match=new Match(size,rules?90:180,rules?null:world,rules?new rules.Range():null,mod?.createMode)
-    if(!rules)match.onKill=(slot,code)=>{
+    if(!rules&&!given)match.onKill=(slot,code)=>{
       const player=seats[slot]
       if(!player)return
       const award=grant(player.profile,code)

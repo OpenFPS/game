@@ -18,9 +18,9 @@ Your browsers then talk to each other only, so this works on every fork's own pa
 
 1. [**Fork this repo**](https://github.com/counter-strike-community/game/fork) as a public project. Keep the default GitHub Pages address.
 2. Enable **Actions** in your fork. In **Settings → Pages → Source**, choose **GitHub Actions**.
-3. Edit [the drill settings](mods/quickdraw/config.json) in your fork. Change the title, weapons or distances.
-4. In [community.env](community.env), set `PUBLIC=true`, update the listing and commit to **main**. Add `STANDALONE=true` to open your drill directly at the project root.
-5. Open the deployment link in **Actions** and select **Play** or **Start solo range**. In the [main browser](https://counter-strike.community/), select **All → Refresh forks**.
+3. Put your game in [mod.js](runtime/public/mod.js): any rules, weapons, speeds and scoring you like, starting from Dust2. [The guide](docs/sdk.md#mods) lists what it can do, and [the examples](sdk) are good starts.
+4. Set `PUBLIC=true` in [community.env](community.env) and commit to **main**.
+5. Open the deployment link in **Actions** and play. [How others find and play it](docs/sdk.md#publish-your-game).
 
 To request a [public multiplayer room](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md#community-rooms), also set `MULTIPLAYER=true`. A fork publishes both solo games and your drill, with a plain start page. The [server browser](https://github.com/counter-strike-community/server-browser) is a separate project that loads validated SDK settings only.
 

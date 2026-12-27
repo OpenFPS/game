@@ -4,9 +4,10 @@ import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
 import {modFault} from './mod-info.js'
-export function friends({url,key,direct,drill,handoff=false,room},mode,receive,notice,rejoin=i=>i){
+export function friends({url,key,direct,drill,given,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
-  const version=drill?digest(new TextEncoder().encode(release+JSON.stringify(drill))).then(hash=>hash.slice(0,40)):Promise.resolve(release)
+  const settings=drill?JSON.stringify(drill):given?.digest
+  const version=settings?digest(new TextEncoder().encode(release+settings)).then(hash=>hash.slice(0,40)):Promise.resolve(release)
   const links=new Map()
   let owner=key==='new',epoch=0,lastJoin,waitIce=false,servers=[]
   let ws,ticket,retry=0,reconnecting=false,retryTimer
@@ -208,9 +209,10 @@ export function friends({url,key,direct,drill,handoff=false,room},mode,receive,n
   }
   function startWorker(){
     pending=[]
-    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode),import.meta.url),{type:'module'})
-    worker.onerror=e=>stop(modFault(e.message)?'This site\'s mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
-    worker.onmessage=({data:{to,data,frame,ready,saved}})=>{
+    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode)+(given?'&given':''),import.meta.url),{type:'module'})
+    worker.onerror=e=>stop(modFault(e.message)?'The mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
+    worker.onmessage=({data:{to,data,frame,ready,saved,wants}})=>{
+      if(wants==='mod')return worker.postMessage({mod:given.code})
       if(saved)return send({saved})
       if(ready){
         for(const item of pending)worker.postMessage(item)
@@ -331,7 +333,12 @@ export function friends({url,key,direct,drill,handoff=false,room},mode,receive,n
   }
   dial()
   const disconnected=e=>stop(({4016:'The host ended the room.',4015:'Seat expired. Open the invite again.',4011:'Invite expired or host left.',4012:'Room or service full.',4013:'Game builds differ. Refresh both browsers.',4014:'Peer traffic limit reached.'})[e.code]||'Friends connection lost. Reopen the invite.')
+  let beat=performance.now()
   const pulse=setInterval(()=>{
+    // When this page itself was busy or asleep, what the others sent is still waiting to be read.
+    const now=performance.now(),late=now-beat-1000
+    beat=now
+    if(late>500){last+=late;lastReply+=late}
     for(const link of links.values())link.packets=0
     if(!owner&&links.get(0)?.channel?.readyState==='open')route(links.get(0))
     if(owner&&!closed)for(const link of links.values())transmit(link.id,'echo:'+performance.now(),true)

@@ -86,6 +86,9 @@ body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:
 #admission :is(.roomActions,.roomTypes){display:flex;flex-wrap:wrap;gap:5px}
 #admission .hostForm button{width:auto;flex:auto;min-height:44px;margin:0;padding:9px 10px;border:0;border-radius:2px;box-shadow:var(--edge);font:600 14px var(--ui)}
 #admission .roomTypes button[aria-pressed=false],#admission #cancelHost{background:var(--olive);color:var(--paper)}
+#admission :not(form)>.roomActions{align-items:center;gap:20px}
+#admission #playMod{margin:0;padding:12px 34px}
+#lobby.modLobby main h1{font:bold clamp(30px,6vh,52px)/1.05 var(--ui);letter-spacing:-.03em;white-space:normal;overflow-wrap:anywhere}
 #admission .roomActions{margin-top:20px;padding-top:14px;border-top:1px solid var(--rim)}
 #admission button:focus-visible,#session :focus-visible{outline:2px solid #f0df83;outline-offset:2px}
 @media(max-width:550px){

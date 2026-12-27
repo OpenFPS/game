@@ -580,7 +580,7 @@ for(const [team,field] of modelFields.entries()){
  }
 }
 import {hudLayer} from './hud.js'
-import {modLine,reportLink} from './mod-info.js'
+import {checkInfo,modLine,reportLink} from './mod-info.js'
 let drawMod,rangeView,loadingRange=false
 function updateLobby(){
  if(!lobby)return
@@ -833,8 +833,14 @@ function receive(s){
   }
   if(s.size)$('size').value=s.size
   $('size').disabled=!!s.size
-  if(!s.range)$('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 BOMB DEFUSAL'
-  if(!s.range)$('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):`First to ${winsToMatch} round wins. Bots fill open seats.`
+  if(!s.range)$('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'MOD OF DUST II':'BOMB DEFUSAL')
+  if(!s.range)$('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
+  if(s.mod&&!s.range&&!$('lobby').classList.contains('modLobby')){
+   // The name comes from the host, so it is checked before it becomes the title.
+   let name
+   try{name=checkInfo(s.mod).name}catch{}
+   if(name){$('lobby').classList.add('modLobby');$('lobby').querySelector('h1').textContent=name}
+  }
   if(!joining)$('load').textContent=s.live||s.lan||s.invite?'Connected · Choose a team to join.':'Local play · Start in LAN mode for other devices.'
   updateLobby();return
  }

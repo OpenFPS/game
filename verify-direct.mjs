@@ -68,6 +68,10 @@ try{
   }
   await net(host,'2 guests')
   await net(guests[0],'P2P');await clock(guests[0])
+  // A page that froze for a while, as when it prepares its graphics, must not blame the host for the silence.
+  await guests[0].evaluate(()=>{const now=performance.now.bind(performance);performance.now=()=>now()+25000})
+  await guests[0].waitForTimeout(2500);assert(await guests[0].isHidden('#retry'),await guests[0].textContent('#load'))
+  await net(guests[0],'P2P');await clock(guests[0])
   // One leaves, the others play on.
   await guests[1].close();await net(host,'1 guest');await clock(guests[0])
   await host.close()

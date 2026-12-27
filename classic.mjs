@@ -21,6 +21,6 @@ delete process.env.DB_PASSWORD
 delete process.env.GITHUB_CLIENT_SECRET
 delete process.env.GITHUB_CREDENTIALS_PATH
 if (process.env.LAN_IP) process.argv.push('--lan')
-if(process.env.GAME_MODE)process.env.GAME_MODE=resolve(process.env.GAME_MODE)
+if(process.env.GAME_MODE&&process.env.GAME_MODE!=='off')process.env.GAME_MODE=resolve(process.env.GAME_MODE)
 process.chdir(root)
 await import(pathToFileURL(game))
