@@ -23,7 +23,7 @@ test('in a room of boxes no part of a prop gets behind a wall, into a corner or 
  // 400 wide inside, with a ledge 12 high along one side and a post in the middle of another
  const solids=[box([-264,-264,-32],[264,264,0]),box([-264,-264,0],[-200,264,200]),box([200,-264,0],[264,264,200]),box([-264,-264,0],[264,-200,200]),box([-264,200,0],[264,264,200]),
   box([150,-200,0],[200,200,12]),box([-20,150,0],[20,200,200])]
- const data=buildCollision({solids,props:map.props}),small={...map,collision:'test room'},world=createPhysics(small,{motion:motion(data)})
+ const data=buildCollision({solids,props:map.props}),small={...map,movers:undefined,collision:'test room'},world=createPhysics(small,{motion:motion(data)})
  for(const kind of ['rusty_barrel','carparts_tire'])for(let k=0;k<24;k++){
   const id=find(kind),m=match();world.reset();world.tick(m)
   const a=k*Math.PI/12;world.handle(m,'move',id,{at:[0,0,40],velocity:[Math.cos(a)*600,Math.sin(a)*600,60],spin:[3*Math.sin(k),4*Math.cos(k),2]})

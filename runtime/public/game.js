@@ -375,20 +375,16 @@ function sharpen(){
 const crate=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes('ducrtlrgsd'))?.[2]),color:0xc6ab89})
 const shutters=new T.MeshLambertMaterial({color:0x594536})
 const stone=new T.MeshLambertMaterial({color:0xc59f72})
-const dome=new T.MeshLambertMaterial({color:0x789a9d})
 const drumMaterial=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes('stonewall02c'))?.[2]),color:0xe1cdab})
+// The round walls under domes: middle, foot, top and radius.
+for(const [x,y,foot,top,radius] of map.drums??[]){
+ const drum=new T.Mesh(new T.CylinderGeometry(radius,radius,top-foot,48),drumMaterial)
+ drum.rotation.x=Math.PI/2;drum.position.set(x,y,(top+foot)/2);scene.add(drum)
+}
 const box=new T.BoxGeometry()
 for(const [index,[name,x,y,z,,yaw]] of map.props.entries()){
  if(map.decor?.[index])continue
- if(map.scenery?.[name]){
-  if(name.includes('du_dome_d2')){
-   const radius={a:140,b:54,c:94,d:67,e:100}[name.at(-5)]
-   const base=name.endsWith('d2e.mdl')?270:name.endsWith('d2c.mdl')?316:306
-   const drum=new T.Mesh(new T.CylinderGeometry(radius*.98,radius*.98,z-base,24),drumMaterial)
-   drum.rotation.x=Math.PI/2;drum.position.set(x,y,(z+base)/2);scene.add(drum)
-  }
-  continue
- }
+ if(map.scenery?.[name])continue
  const group=new T.Group()
  group.position.set(x,y,z);group.rotation.z=yaw*Math.PI/180
  const block=(mat,w,h,d,a=0,b=0,c=0)=>{
@@ -400,13 +396,6 @@ for(const [index,[name,x,y,z,,yaw]] of map.props.entries()){
  else if(win){
   const w=win[1]*8,h=win[2]*8
   block(stone,5,w+7,h+7);block(shutters,8,w,h);block(stone,10,2,h)
- }else if(name.includes('du_dome_d2')){
-  const radius={a:140,b:54,c:94,d:67,e:100}[name.at(-5)]
-  const top=new T.Mesh(new T.SphereGeometry(radius,24,12,0,Math.PI*2,0,Math.PI/2),dome)
-  top.rotation.x=Math.PI/2;group.add(top)
-  const base=new T.Mesh(new T.CylinderGeometry(radius,radius*1.04,142,24),stone)
-  base.rotation.x=Math.PI/2;base.position.z=-70;group.add(base)
-  block(stone,4,4,radius+26,0,0,(radius+26)/2)
  }else continue
  scene.add(group)
 }

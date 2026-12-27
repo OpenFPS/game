@@ -2,7 +2,7 @@ import {writeFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {read,gunBounds} from '../../runtime/physics-data.mjs'
 
-// Pack the open physics inputs: map, OPH hulls and terrain meshes. Never copy
+// Pack the open physics inputs: map and OPH hulls. Never copy
 // the server's private directory or any retired third-party solver.
 export function packPhysics(dest){
   const map=JSON.parse(read('public/map.json'))
@@ -13,13 +13,6 @@ export function packPhysics(dest){
   for(const f of hulls){
     if(!/^[a-f0-9]{20}\.oph$/.test(f)&&f!=='index.json')throw Error('Unexpected OPH shape '+f)
     paths.add('private/oph/'+f)
-  }
-  for(const [name,parts] of Object.entries(map.scenery)){
-    if(!name.includes('rockcliff'))continue
-    for(const [,file] of parts){
-      if(!/^[-\w.]+\.bin$/.test(file))throw Error('Unexpected terrain mesh')
-      paths.add('public/'+file)
-    }
   }
   const bounds={}
   for(const code of ['ak47','deagle',...Object.keys(map.arsenal)])bounds[code]=gunBounds(map,code,false)

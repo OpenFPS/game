@@ -304,6 +304,8 @@ const data = buildCollision({
 })
 ```
 
+Play it with `{...map, movers: undefined, collision}`: `movers` lists where the solids of Dust2's own loose props are, and without it the barrels, tyres and axles you passed are found by themselves.
+
 Give a solid a material with `made('wood', box(...))` and bullets pass through it as they would in the game: thin wood barely slows a rifle, thick concrete stops it. Solids without one count as concrete. The names are in [materials.mjs](../runtime/materials.mjs).
 
 A solid is any closed convex list of planes. [The tests](../test/collision.test.mjs) build a small yard and play in it. Textures, lighting, bot navigation and bomb sites still come from the Dust2 files, so a complete new map needs more engine work.
