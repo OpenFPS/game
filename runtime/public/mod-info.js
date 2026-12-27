@@ -25,7 +25,7 @@ export function reportLink(mod,maker=''){
 // What to tell players when a match ends with an error.
 export const modFault=message=>/Mode hook|The mod |This mod /.test(message??'')
 // One line for players. A host in a friends room could send anything, so check it here too.
-export const permits=uses=>uses.length?'Can '+uses.map(k=>powers[k]).join(', '):'Changes nothing but the screen'
+const permits=uses=>uses.length?'Can '+uses.map(k=>powers[k]).join(', '):'Changes nothing but the screen'
 export function modLine(mod){
  try{
   const {name,version,uses}=checkInfo(mod)

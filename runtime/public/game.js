@@ -589,9 +589,11 @@ for(const [team,field] of modelFields.entries()){
  }
 }
 import {hudLayer,named} from './hud.js'
-import {checkInfo,permits,reportLink} from './mod-info.js'
+import {checkInfo,powers,reportLink} from './mod-info.js'
 import {inline,markdown} from './markdown.js'
 let drawMod
+$('modLine').querySelector('button').onclick=()=>$('disclaimer').showModal()
+$('disclaimer').onclick=e=>{if(e.target===$('disclaimer')||e.target.localName==='button')$('disclaimer').close()}
 function updateLobby(){
  if(!lobby)return
  const n=+$('size').value
@@ -829,9 +831,14 @@ function receive(s){
   // Everything here comes from the host, so it is checked before it is shown.
   let mod
   try{mod=s.mod&&checkInfo(s.mod)}catch{}
-  const report=mod&&reportLink(s.mod),[title,words,link]=$('modLine').children
+  const {maker}=$('disclaimer').dataset,report=mod&&reportLink(s.mod,maker),[title,,link]=$('modLine').children
   $('modLine').hidden=!mod
-  if(mod){title.textContent='Version '+mod.version+'  ·  What this game can do';words.textContent=permits(mod.uses)+'.'}
+  if(mod){
+   title.textContent='Version '+mod.version+(maker?' · by '+maker:'')
+   const [can,care]=$('disclaimer').querySelectorAll('p')
+   can.textContent=mod.uses.length?'This game can '+mod.uses.map(k=>powers[k]).join(', ')+'.':'This game changes only what is on the screen.'
+   care.textContent='It runs in a sandbox, cut off from your files, your accounts and other sites.'+(maker?' It passed the automatic checks, but nobody has reviewed it.':'')
+  }
   link.hidden=!report;if(report)link.href=report
   $('modShort').hidden=!mod?.description;$('modShort').replaceChildren(...inline(mod?.description??''))
   $('modAbout').hidden=!mod?.about;$('modAbout').replaceChildren(markdown(mod?.about??''))
@@ -1266,7 +1273,7 @@ import {controller} from './controller.js'
 const pad=controller({
  action:(code,down)=>down?pressAction(code):releaseAction(code),
  clear:clearInput,
- context:()=>$('installGuide').open||offline||touch.editing||!chat.hidden||binds.listening()?'':ui.active()?'dialog':state?'play':'lobby',
+ context:()=>$('installGuide').open||$('disclaimer').open||offline||touch.editing||!chat.hidden||binds.listening()?'':ui.active()?'dialog':state?'play':'lobby',
  menu:()=>{if(ui.active())ui.close();else ui.toggle(state?'pause':'pad')},
  look:(dx,dy)=>{
   yaw-=dx*lookSpeed()

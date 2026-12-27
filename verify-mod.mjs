@@ -92,15 +92,13 @@ async function listed(){
   const path=publish(good)
   for(const viewport of [{width:1280,height:720},{width:390,height:700}]){
     const p=await open(path,viewport)
-    await p.locator('#playMod').waitFor()
-    assert.match(await p.textContent('#admission'),/Test mod.*someone\/gun-game.*can move, heal and respawn players.*nobody has reviewed it/s)
-    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#admission').scrollWidth<=innerWidth))
-    assert(new URL(await p.locator('#admission a',{hasText:'Report'}).getAttribute('href')).searchParams.get('body').includes('someone/gun-game'))
-    await told(p,'#admission .modAbout')
-    // Nothing goes ahead behind the question.
-    await p.waitForTimeout(1500);assert.equal(await p.textContent('#load'),'Loading map…')
-    await shot(p,'ask-'+viewport.width)
-    await p.click('#playMod');await p.getByText('Version 1.2.3').waitFor()
+    // Straight to its lobby, without a question first.
+    await p.getByText('Version 1.2.3 · by someone/gun-game').waitFor();assert.equal(await p.locator('dialog[open]').count(),0)
+    assert(!/nobody has reviewed|sandbox/.test(await p.innerText('#lobby')))
+    await p.getByRole('button',{name:'Disclaimer'}).click()
+    assert.match(await p.innerText('#disclaimer'),/can move, heal and respawn players.*nobody has reviewed it/s);await shot(p,'disclaimer-'+viewport.width)
+    await p.click('#disclaimer button');assert.equal(await p.locator('dialog[open]').count(),0)
+    assert(new URL(await p.getAttribute('#modLine a','href')).searchParams.get('body').includes('someone/gun-game'))
     assert.equal(await p.textContent('#lobby h1'),'Test mod');assert.equal(await p.textContent('#modShort'),'A quick game');await told(p,'#modAbout')
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await shot(p,'lobby-'+viewport.width)
     await play(p);await p.locator('#modHud').getByText('Listed game').waitFor();await clock(p)
@@ -111,17 +109,15 @@ async function listed(){
   for(const [bad,why] of [[publish('export const a=1','export const a=2'),/not the one/],['dust2/?mod=someone/gun-game&v='+'0'.repeat(64),/taken down/],
     [publish('export const info=1;for(;;);'),/more time/],[publish('// nothing'),/exports nothing/]]){
     const p=await open(bad);await p.getByText('This game cannot be played').waitFor()
-    assert.match(await p.textContent('#admission'),why);assert.equal(await p.locator('#playMod').count(),0);await p.context().close()
+    assert.match(await p.textContent('#admission'),why);assert.equal(await p.locator('#teamChoices button:enabled').count(),0);await p.context().close()
   }
   const p=await open('dust2/?mod=https://example.com/a&v=1');await p.getByText('Invalid game link').first().waitFor();await p.context().close()
 }
 async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0',path){
   const host=await open(path)
-  if(path)await host.click('#playMod')
   await host.click('#multiplayer');await host.click('#hostDirect')
   await host.waitForSelector('#copyDirect:not([disabled])')
   const guest=await open(known(await host.inputValue('#directLink')))
-  if(path)await guest.click('#playMod')
   await guest.click('#answerDirect');await guest.waitForSelector('#replyCode')
   await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
   await host.getByText('Connected. 1').waitFor();await host.click('#closeDirect')
@@ -130,7 +126,7 @@ async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').
     // Say why a match ended, if it did.
     await check(p).catch(async e=>{throw Error(e.message+'\n'+(team?'Guest':'Host')+' saw: '+await p.textContent('#load')+' '+p.errors)})
   }
-  // A guest of a listed game starts it once, to be asked about it as well.
+  // A guest of a listed game starts it once, to read what it is.
   if(!path)assert(!guest.asked.some(u=>/quickjs/.test(u)),'a guest runs the mod too')
   await host.context().close();await guest.context().close()
 }

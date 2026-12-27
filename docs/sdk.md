@@ -48,7 +48,7 @@ For solo games and friends rooms on your site, copy the file over [mod.js](../ru
 
 The name, version and description in the list come from `info`, next to your GitHub name, so several games may share a name. The build starts the mod once and stops if it is broken. It publishes the file under its SHA-256, as `mods/HASH.js`, and a `release.json` that names it.
 
-The server browser links to `dust2/?mod=OWNER/REPOSITORY&v=HASH` on the official site. That page downloads the file from your site, refuses it if the hash differs, and starts it in the sandbox to read what it is. Players see its name, yours, and what it can do, and that nobody has reviewed it. It runs after they choose **Play**, in our copy of the game. In a friends room, guests are asked the same. Listed games do not run in public rooms yet, and do not count towards unlocks.
+The server browser links to `dust2/?mod=OWNER/REPOSITORY&v=HASH` on the official site. That page downloads the file from your site, refuses it if the hash differs, and starts it in the sandbox to read what it is. Players go straight to its lobby, with its name, yours and its descriptions. **Disclaimer** there tells them what it can do, and that nobody has reviewed it. The match starts once they join a team, in our copy of the game. Guests in a friends room see the same lobby. Listed games do not run in public rooms yet, and do not count towards unlocks.
 
 Every change to the file is a new version with a new hash. Old links then say that the game was updated.
 
@@ -56,7 +56,7 @@ Every change to the file is a new version with a new hash. Old links then say th
 
 A mod runs in a small JavaScript engine of its own, inside WebAssembly, in solo, in friends rooms and on Node alike. It has no files, network, page, clock or accounts, and gets no object of the game: `api.match`, `api.map`, `api.shop` and the players it is handed are read-only copies. To change something, it calls `api`. It cannot import other files. `Date` and `Proxy` do not exist. `Math.random()` gives each match its own series.
 
-`info.uses` lists what the mod may do. Anything else is refused with an error that names the missing word. Players read the list in the lobby before they join.
+`info.uses` lists what the mod may do. Anything else is refused with an error that names the missing word. Players find the list under **Disclaimer** in the lobby.
 
 | Word | Allows |
 | --- | --- |

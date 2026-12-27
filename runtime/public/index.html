@@ -96,13 +96,14 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <div><label for=ctModel>CT MODEL</label><img id=ctPortrait src=outfit-1-0.jpg alt=""><select id=ctModel disabled></select>
 <button disabled><img src=ct-logo.png alt="">Join CT <span id=ctcount></span></button></div>
 </div>
-<div id=modAbout hidden></div><details id=modLine hidden><summary></summary><span></span> <a target=_blank rel="noopener noreferrer">Report ↗</a></details><p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
+<div id=modAbout hidden></div><p id=modLine hidden><span></span><button type=button>Disclaimer</button><a target=_blank rel="noopener noreferrer">Report ↗</a></p><p id=load role=status>Loading map…</p><button id=retry hidden>Reconnect</button>
 <button hidden id=visibility></button>
 <details id=invite hidden><summary>Invite a player on Wi-Fi</summary><input id=roomLink readonly aria-label="Private Wi-Fi invite"></details>
 <button id=openArmory data-open=armory disabled>Loadout <span>Weapon finishes &amp; player models</span></button>
 <div class=tools><button id=lobbyFull disabled>Fullscreen</button><button id=lobbyPad disabled data-open=pad>Controller</button></div>
 <footer id=helpKeys></footer>
 <div class=row><button id=customize disabled>Aim &amp; display</button><button id=controls disabled>Controls</button><button id=mix disabled>Audio</button></div></main></div>
+<dialog id=disclaimer aria-labelledby=disclaimerTitle><h3 id=disclaimerTitle>About this game</h3><p></p><p></p><button type=button>Close</button></dialog>
 <div id=hud hidden><progress id=objectivebar hidden></progress><div id=damage></div><div id=hitDirection></div><canvas id=radar width=164 height=164></canvas><canvas id=aim width=160 height=160></canvas><div id=shellHit hidden></div><nav id=radioMenu hidden aria-label="Team radio"></nav><div id=radioLine role=log hidden></div><input id=chat hidden maxlength=160 autocomplete=off aria-label="Chat"><div id=task></div><div id=gear></div><div id=score></div><div id=objective></div><div id=message></div><div id=status></div><div id=ammoRow><i id=weaponGlyph aria-hidden=true></i><div id=ammo></div></div><div id=net></div><div id=feed></div><div id=death role=status></div><div id=recap role=status></div><div id=board aria-label="Scoreboard" hidden></div><div id=flash></div></div><dialog id=panel>
 <header><h2 id=caption></h2><button id=dismiss>Close　×</button></header>
 <p id=fullscreenHint hidden></p>

@@ -2,14 +2,12 @@ import {live} from '../../deployment.js'
 import {endpoints,launch} from '../../live.js'
 import {browser,site} from '../../project.js'
 import {asked,fetchMod,link as naming} from '../../listing.js'
-import {powers,reportLink} from './mod-info.js'
-import {inline,markdown} from './markdown.js'
 import * as serverless from './direct.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
 export let endpoint,peer
 let issue='',wanted
-// Somebody else's game: {name, digest, code, info} once the player agreed to it.
+// Somebody else's game: {name, digest, code, info} once it is here and checked.
 export let given
 try{endpoint=launch(live,location.origin,mode,query)}catch(error){issue=error.message}
 try{
@@ -225,35 +223,28 @@ function inviting(){
   bar.append(button)
   return room
 }
-// Nothing of somebody else's game starts before the player has seen what it is and said yes.
-async function agree(wanted){
-  const dialog=document.createElement('dialog'),make=(tag,text,to=dialog)=>{const el=document.createElement(tag);el.textContent=text;to.append(el);return el}
-  dialog.id='admission';dialog.setAttribute('aria-labelledby','modTitle')
-  const title=make('h2','Loading a community game…');title.id='modTitle'
-  make('p','By '+wanted.name)
-  const status=make('p','Checking its file…');status.setAttribute('role','status')
-  const buttons=make('div','');buttons.className='roomActions'
-  const back=make('a','Back',buttons);back.href='../../'
-  document.body.append(dialog)
-  dialog.oncancel=()=>location.assign(new URL('../../',document.baseURI))
-  dialog.showModal()
+// Fetches and checks somebody else's game behind its lobby. A window only opens if that fails.
+async function fetchGame(wanted){
+  const lobby=document.querySelector('#lobby'),title=lobby.querySelector('h1')
+  lobby.classList.add('modLobby');title.textContent='Loading…'
+  // The lobby names its maker, and that nobody has reviewed it.
+  document.querySelector('#disclaimer').dataset.maker=wanted.name
   try{
     const code=await fetchMod(wanted),info=await inspect(code)
     title.textContent=info.name
-    status.replaceChildren(...inline(info.description));status.hidden=!info.description
-    if(info.about){const about=make('div','');about.className='modAbout';about.append(markdown(info.about));buttons.before(about)}
-    const can=make('p',info.uses.length?'This game can '+info.uses.map(k=>powers[k]).join(', ')+'.':'This game changes only what is on the screen.')
-    const safe=make('p','It runs in a sandbox, cut off from your files, your accounts and other sites. It passed the automatic checks, but nobody has reviewed it.')
-    buttons.before(can,safe)
-    const play=make('button','Play');play.type='button';play.id='playMod';buttons.prepend(play)
-    const report=make('a','Report ↗',buttons);report.href=reportLink(info,wanted.name);report.target='_blank';report.rel='noreferrer'
-    play.focus()
-    await new Promise(resolve=>{play.onclick=resolve})
-    dialog.remove()
     return {...wanted,code,info}
   }catch(error){
-    title.textContent='This game cannot be played'
-    status.textContent=error.message
+    const dialog=document.createElement('dialog'),make=(tag,text,to=dialog)=>{const el=document.createElement(tag);el.textContent=text;to.append(el);return el}
+    dialog.id='admission';dialog.setAttribute('aria-labelledby','modTitle')
+    make('h2','This game cannot be played').id='modTitle'
+    make('p','By '+wanted.name)
+    make('p',error.message).setAttribute('role','alert')
+    const buttons=make('div','');buttons.className='roomActions'
+    make('a','Back',buttons).href='../../'
+    title.textContent=wanted.name
+    document.body.append(dialog)
+    dialog.oncancel=()=>location.assign(new URL('../../',document.baseURI))
+    dialog.showModal()
     return new Promise(()=>{})
   }
 }
@@ -272,7 +263,7 @@ async function copy(field,button){
   catch{field.select();button.textContent='Copy the selected text'}
   setTimeout(()=>button.textContent=label,2000)
 }
-if(wanted){given=await agree(wanted);if(peer)peer.given=given}
+if(wanted){given=await fetchGame(wanted);if(peer)peer.given=given}
 if(peer?.code!=null){
   if(peer.key==='new')peer.room=inviting()
   else{

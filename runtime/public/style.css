@@ -562,7 +562,13 @@ body select:not([hidden]){padding-right:18px!important}
 :is(#modAbout,.modAbout) blockquote{padding-left:10px;border-left:3px solid #ffdb9466}
 :is(#modAbout,.modAbout) hr{border:0;border-top:1px solid #ffffff2e}
 :is(#modAbout,.modAbout,#modShort) code{padding:1px 4px;background:#0005;font-size:.92em}
-#modLine{font-size:13px;color:#d5d9ca}#modLine summary{cursor:pointer;color:#ffdb94}#modLine a{color:inherit;white-space:nowrap}
+#lobby #modLine{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;font-size:13px;color:#d5d9ca}#lobby #modLine[hidden]{display:none}
+#lobby #modLine :is(button,a){width:auto;min-height:0;margin:0;padding:0;border:0;background:none;box-shadow:none;color:#ffdb94;font:inherit;text-decoration:underline;white-space:nowrap;cursor:pointer}
+#disclaimer{width:min(84vw,340px);padding:18px;background:#2b3529;color:#f1eddf;border:1px solid #65715b;box-shadow:0 12px 40px #0009;font-size:13px;line-height:1.45}
+#disclaimer::backdrop{background:#0b120d99}
+#disclaimer h3{margin:0;font-size:16px}
+#disclaimer p{margin:10px 0;font-weight:400;color:#dde2d5}
+#disclaimer button{width:auto;margin:4px 0 0;padding:9px 18px}
 #modHud{position:absolute;inset:0;z-index:-1;overflow:hidden;contain:strict;font:600 16px Menu,Arial}
 #modHud>div{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;text-align:center}
 #modHud .left{transform:translate(0,-50%);text-align:left}
