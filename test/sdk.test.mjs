@@ -9,7 +9,7 @@ const input=()=>Array.from({length:2},()=>({yaw:0,pitch:0,f:0,r:0,weapon:0}))
 test('trusted mode gets a fresh lifecycle with movement, timers, loadout and state',()=>{
   const events=[]
   let api
-  const game=new Match(1,0,null,null,ctx=>{
+  const game=new Match(1,0,null,ctx=>{
     api=ctx
     return {version:1,customObjective:true,
       round(){events.push('round')},
@@ -42,13 +42,13 @@ test('trusted mode gets a fresh lifecycle with movement, timers, loadout and sta
   game.step(input())
 })
 test('unsupported SDK and unknown hooks fail at setup',()=>{
-  assert.throws(()=>new Match(1,0,null,null,()=>({version:2})),/SDK/)
-  assert.throws(()=>new Match(1,0,null,null,()=>({version:1,joim(){}})),/hook/)
+  assert.throws(()=>new Match(1,0,null,()=>({version:2})),/SDK/)
+  assert.throws(()=>new Match(1,0,null,()=>({version:1,joim(){}})),/hook/)
 })
 
 test('custom clock, zones and locked loadouts stay authoritative',()=>{
   let api
-  const game=new Match(1,0,null,null,ctx=>{
+  const game=new Match(1,0,null,ctx=>{
     api=ctx
     return {version:1,customObjective:true,lockedLoadout:true,
       spawn(a){ctx.give(a.id,'scout')},
@@ -75,7 +75,7 @@ test('custom clock, zones and locked loadouts stay authoritative',()=>{
 
 test('protected players ignore actual blast damage and a lethal blast can decide the round',()=>{
   for(const protectedSpawn of [true,false]){
-    const game=new Match(1,0,null,null,api=>({
+    const game=new Match(1,0,null,api=>({
       version:1,customObjective:true,lockedLoadout:true,
       damageScale(hit){
         assert.equal(hit.weapon,'he')
@@ -98,9 +98,9 @@ test('protected players ignore actual blast damage and a lethal blast can decide
 
 test('team deathmatch example isolates rooms and respawns on the host clock',async()=>{
   const mod=await example('team-deathmatch')
-  const game=new Match(1,0,null,null,mod.createMode)
+  const game=new Match(1,0,null,mod.createMode)
   await mod.next()
-  const other=new Match(1,0,null,null,mod.createMode)
+  const other=new Match(1,0,null,mod.createMode)
   const a=game.players[1]
   assert.equal(a.loadout[0],'mp5')
   assert.equal(game.mode.scale(0,1,'mp5','head',25),0)
@@ -124,7 +124,7 @@ test('team deathmatch example isolates rooms and respawns on the host clock',asy
 
 test('a mode can ask for the CS:GO rules, and the client hears about it',()=>{
   const run=game=>{
-    const m=new Match(1,0,null,null,()=>({version:1,customObjective:true,...(game&&{game})})),a=m.players[0]
+    const m=new Match(1,0,null,()=>({version:1,customObjective:true,...(game&&{game})})),a=m.players[0]
     a.p[3]=a.p[4]=0
     for(let k=0;k<40;k++)m.step([{yaw:0,pitch:0,f:1,r:0,weapon:0},{yaw:0,pitch:0,f:0,r:0,weapon:0}])
     return {m,a,packet:JSON.parse(snapshot(m,['A','B'],[true,false],[0,0])).players[0]}
@@ -136,7 +136,7 @@ test('a mode can ask for the CS:GO rules, and the client hears about it',()=>{
   assert.equal(stock.m.mode.movement,undefined)
   // Prediction replays the same inputs from the same start with the same rules.
   assert.notDeepEqual(Array.from(go.a.p).slice(0,2),Array.from(stock.a.p).slice(0,2))
-  assert.throws(()=>new Match(1,0,null,null,()=>({version:1,game:'quake'})),/game/i)
+  assert.throws(()=>new Match(1,0,null,()=>({version:1,game:'quake'})),/game/i)
 })
 
 test('a killing shot throws the body with the weight of the bullet',()=>{
@@ -154,7 +154,7 @@ test('a killing shot throws the body with the weight of the bullet',()=>{
 
 test('a CS:GO player wedged a hair into sloping ground walks free',()=>{
   for(const spot of [[-504.98,-854.65,127.99],[-1841,-393,70]]){
-    const m=new Match(1,0,null,null,()=>({version:1,customObjective:true,game:'csgo'})),a=m.players[0]
+    const m=new Match(1,0,null,()=>({version:1,customObjective:true,game:'csgo'})),a=m.players[0]
     a.p.splice(0,6,...spot,0,0,0);a.p[6]=1
     for(let k=0;k<40;k++)m.step([{yaw:.28+k*.1,pitch:0,f:1,r:0,weapon:0},{yaw:0,pitch:0,f:0,r:0,weapon:0}])
     assert.ok(Math.hypot(a.p[0]-spot[0],a.p[1]-spot[1])>10,'stuck at '+spot)

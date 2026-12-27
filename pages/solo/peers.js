@@ -4,9 +4,9 @@ import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
 import {modFault} from './mod-info.js'
-export function friends({url,key,direct,drill,given,handoff=false,room},mode,receive,notice,rejoin=i=>i){
+export function friends({url,key,direct,given,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
-  const settings=drill?JSON.stringify(drill):given?.digest
+  const settings=given?.digest
   const version=settings?digest(new TextEncoder().encode(release+settings)).then(hash=>hash.slice(0,40)):Promise.resolve(release)
   const links=new Map()
   let owner=key==='new',epoch=0,lastJoin,waitIce=false,servers=[]
@@ -285,7 +285,7 @@ export function friends({url,key,direct,drill,given,handoff=false,room},mode,rec
         startWorker()
         invite=location.href
         controls()
-        toWorker({id:0,add:true,mode,drill,restore:m.saved})
+        toWorker({id:0,add:true,restore:m.saved})
         for(const id of m.guests)add(id)
       }else add(0)
       if(lastJoin)command(rejoin(lastJoin))
@@ -302,7 +302,7 @@ export function friends({url,key,direct,drill,given,handoff=false,room},mode,rec
         invite=url.href
       }
       controls()
-      toWorker({mode,drill,id:0,add:true})
+      toWorker({id:0,add:true})
       if(room)return
       const box=document.querySelector('#invite')
       document.querySelector('#roomLink').setAttribute('aria-label','Friends invite link')

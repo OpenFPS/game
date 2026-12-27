@@ -47,7 +47,7 @@ const noGraphics=()=>{const get=HTMLCanvasElement.prototype.getContext;HTMLCanva
 try{
   await Promise.all(Object.entries(sizes).map(async([id,size])=>{
     const touch=!['desktop','laptop'].includes(id)
-    for(const path of ['','dust2/','quickdraw/']){
+    for(const path of ['','dust2/']){
       const page=await visit(path,size,touch,path?noGraphics:undefined)
       if(!path)await page.waitForSelector('article')
       else await page.waitForSelector('#retry:not([hidden])')

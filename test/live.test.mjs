@@ -9,7 +9,7 @@ test('live launch routes are fixed and isolated by deployment',()=>{
   assert.equal(endpoints('local',origin),undefined)
   assert.equal(endpoints('public',origin).api,'https://api.counter-strike.community/v1/rooms')
   assert.equal(endpoints('public',origin).socket('classic'),'wss://api.counter-strike.community/v1/play/classic')
-  assert.equal(endpoints('local',localOrigin).socket('quickdraw'),'ws://127.0.0.1:8912/v1/play/quickdraw')
+  assert.equal(endpoints('local',localOrigin).socket('classic'),'ws://127.0.0.1:8911/v1/play/classic')
   assert.equal(endpoints('public',origin).socket('https://example.com'),null)
 })
 test('discovery only accepts consistent occupancy and discards launch data',()=>{
@@ -20,17 +20,11 @@ test('discovery only accepts consistent occupancy and discards launch data',()=>
   for(const bad of [{players:-1},{capacity:11},{capacity:3},{players:11},{active:false},{id:'other'}])
     assert.throws(()=>parse({...r,...bad}))
 })
-test('community sockets use only bounded release keys on the range host',()=>{
-  const origin='https://counter-strike.community'
-  const service=endpoints('public',origin)
-  const id='range-'+'c'.repeat(64)
-  assert.equal(service.socket(id),'wss://api.counter-strike.community/v1/play/quickdraw?room='+id)
-  assert.equal(service.socket(id+'&url=bad'),null)
-  const match={players:0,active:false,capacity:10}
-  const parse=(...ids)=>parseRooms({version:1,rooms:ids.map(id=>({...match,id}))})
-  assert.deepEqual(parse(id).get(id),match)
-  assert.throws(()=>parse(id,id))
-  assert.throws(()=>parse(id,id.replaceAll('c','b'),id.replaceAll('c','d')))
+test('rooms of the game that is gone are skipped, so an older match host still works',()=>{
+  const service=endpoints('public','https://counter-strike.community'),room=id=>({id,players:0,active:false,capacity:10})
+  const old=['quickdraw','quickdraw-'+'1'.repeat(32),'range-'+'c'.repeat(64)]
+  assert.deepEqual([...parseRooms({version:1,rooms:['classic',...old].map(room)}).keys()],['classic'])
+  for(const id of old)assert.equal(service.socket(id),null)
 })
 test('named sessions keep the correct transport, name and fixed origins',()=>{
   const key='classic-'+'1'.repeat(32)

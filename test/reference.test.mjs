@@ -277,14 +277,14 @@ test('the mix lies between both games, can be set per part, and refuses nonsense
  // CS:GO movement brings its falls, slowdown and grenades along, unless told otherwise.
  assert.equal(mixture(undefined,'csgo').falls,1);assert.equal(mixture({falls:0},'csgo').falls,0)
  for(const bad of [-1,2,NaN,'1',null,[1],{recoil:2},{recol:1}])assert.throws(()=>mixture(bad),/mix/)
- const room=mix=>new Match(1,0,null,null,()=>({version:1,mix})),fall=m=>fallDamage(1000,m)
+ const room=mix=>new Match(1,0,null,()=>({version:1,mix})),fall=m=>fallDamage(1000,m)
  assert.equal(room(0).players[0].mix.damage,0);assert.equal(fall(room(0)),100);assert.equal(new Match(1,0,null).players[0].mix.damage,mixture().damage)
 })
 
 // Weapon timing, played out tick by tick at both ends of the mix.
 const timing=read('timing/both.csv').trim().split('\n').slice(1).map(l=>l.split(','))
 const armed=(mix,code,extra={})=>{
- const m=new Match(1,0,null,null,()=>({version:1,mix})),a=m.players[0],idle={f:0,r:0,yaw:0,pitch:.2,weapon:1}
+ const m=new Match(1,0,null,()=>({version:1,mix})),a=m.players[0],idle={f:0,r:0,yaw:0,pitch:.2,weapon:1}
  const gun=shop[code],slot=gun?.slot??0
  Object.assign(a,{loadout:slot?[null,code]:[gun?.cap?code:'ak47','glock18'],weapon:slot,ammo:gun?.cap??30,reserve:200,delay:0,reload:0,rest:200,trigger:null,suppressed:{},modes:{},...extra})
  const step=(more={},n=1)=>{for(let k=0;k<n;k++){for(const p of m.players)p.hp=100;m.step([{...idle,weapon:a.weapon,...more},idle])}}

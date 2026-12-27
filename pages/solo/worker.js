@@ -5,17 +5,12 @@ import {snapshot} from './snapshot.js'
 import {tickTime,due} from './pace.js'
 import {intent,consumeInput} from './input.js'
 import {restore,choose,grant} from './profile-data.js'
-import {createRules} from './rules.js'
-import config from './config.js'
-import {preset} from '../preset.js'
-import {shop} from './public/catalog.js'
 
-const query=new URL(import.meta.url).searchParams,quick=query.get('mode')==='quickdraw'
 // Somebody else's game. It must not hand out this game's unlocks.
-const given=query.has('given')
-const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod(given)])
+const given=new URL(import.meta.url).searchParams.has('given')
+const [world,mod]=await Promise.all([loadWorld(map),ownMod(given)])
 
-let Range,range,profile,match,id,names,human,acks,next
+let profile,match,id,names,human,acks,next
 const seat={seq:0}
 function equip(){
   const {models,skins,glove}=profile
@@ -38,19 +33,18 @@ function tick(){
   setTimeout(tick,Math.max(0,next-performance.now()))
 }
 function join(i){
-  const size=range?5:[1,2,3,4,5].includes(i.size)?i.size:2
-  id=range?0:Number(i.team===1)
-  match=new Match(size,range?90:180,range?null:world,range?new Range():null,mod?.createMode)
+  const size=[1,2,3,4,5].includes(i.size)?i.size:2
+  id=Number(i.team===1)
+  match=new Match(size,180,world,mod?.createMode)
   match.spreadSeed=crypto.getRandomValues(new Uint32Array(1))[0]
   match.onKill=(player,code)=>{
-    if(player===id&&!range&&!given)postMessage({profile,award:grant(profile,code)})
+    if(player===id&&!given)postMessage({profile,award:grant(profile,code)})
   }
-  if(!range&&choose(profile,{team:id,model:i.model}))postMessage({profile})
+  if(choose(profile,{team:id,model:i.model}))postMessage({profile})
   human=match.players.map(a=>a.id===id)
   names=human.map((user,j)=>user?i.name.trim().slice(0,16)||'Player':'Bot '+(j+1))
   acks=human.map(()=>0)
   match.mode?.join(id)
-  match.range?.join(match.players[id])
   equip()
   postMessage({team:id,id})
   next=performance.now()
@@ -58,20 +52,12 @@ function join(i){
 }
 self.onmessage=({data:i})=>{
   if(!profile){
-    range=i.mode==='quickdraw'
-    let lobby
-    if(range){
-      const rules=createRules(i.preset?preset(i.preset,Object.keys(shop)):config)
-      rules.validate(shop)
-      Range=rules.Range
-      lobby=rules.lobby
-    }
     profile=restore(i.profile)
-    postMessage({lobby:true,solo:true,range:range?{...lobby,solo:true}:undefined,profile,mod:told(mod),size:0,roster:[]})
+    postMessage({lobby:true,solo:true,profile,mod:told(mod),size:0,roster:[]})
     return
   }
   if(i.change){
-    if(!range)choose(profile,i.change)
+    choose(profile,i.change)
     postMessage({profile})
     return
   }

@@ -5,29 +5,8 @@ Choose the smallest extension that handles the idea.
 | What you want | Start here | Where it runs |
 | --- | --- | --- |
 | Publish your own game | [Mods](#mods), then [Publish it](#publish-your-game) | In everybody's server browser: solo and friends rooms |
-| Publish a training drill | [Range presets](#range-presets) | Shared directory, solo, friends and eligible dedicated rooms |
 | Change rules, spawns or scoring in a moving game | [Mods](#mods) | Solo and friends rooms on your site, and your own Node host. In a sandbox |
-| Change targets or the shooting lane | [Quickdraw adapter](../mods/quickdraw/README.md) | Your own trusted build |
 | Add an engine capability for everyone | [Contribution worktrees](../CONTRIBUTING.md) | Upstream review, tests and release |
-
-## Range presets
-
-The directory accepts one public format, `range-v1`. A preset is data. The shared browser always runs its own copy of the game. It never imports a fork's JavaScript, HTML, wallet integrations, shaders, models or network destinations. Players need no account or wallet. An independent fork owner controls their own site and can modify its code. Treat that site and its downloads as third-party software.
-
-For the first drill, edit [config.json](../mods/quickdraw/config.json). Keep the values below within their limits.
-
-| Setting | Meaning |
-| --- | --- |
-| title | Visible name, 1–32 characters |
-| goal | 1–100 targets to win |
-| seconds | 10–600 seconds per round |
-| radius | Plate radius of 4–40 map units |
-| distances | 1–16 integers, each 250–800 units down Long A. One value gives a fixed distance |
-| guns | 1–32 primary IDs from the [catalog](../runtime/public/catalog.js), one per round |
-
-Set `PUBLIC=true`, `TYPE=range-v1` and `MOD=quickdraw` in [community.env](../community.env). Set TITLE, MODE, MAP, DESCRIPTION and a numeric three-part VERSION. MOD selects a folder in mods/. For the full publishing steps see [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-The build normalizes the fields and publishes a small release.json with the project, commit, settings and digest. The browser scans public direct forks, checks the deployment against the branch head, validates the settings and recomputes the digest. The digest detects inconsistencies. A creator can recompute it, so the trust boundary is the limited schema and the engine code controlled by this project. Changing a gun ID or map name cannot load a remote file. The worker validates settings again at launch.
 
 ## Mods
 
@@ -59,7 +38,7 @@ npm run mod:check -- sdk/my-mod.mjs
 GAME_MODE=sdk/my-mod.mjs npm run classic
 ```
 
-For solo games and friends rooms on your site, copy the file over [mod.js](../runtime/public/mod.js) and build. While that file holds only comments, players get the stock game and never download the sandbox. Mods do not run in public matches or in drills.
+For solo games and friends rooms on your site, copy the file over [mod.js](../runtime/public/mod.js) and build. While that file holds only comments, players get the stock game and never download the sandbox. Mods do not run in public matches.
 
 ### Publish your game
 
@@ -344,9 +323,9 @@ The hash of its file identifies a mod, down to the last character. `npm run mod:
 
 ### Publication and asset review
 
-The official site takes two things from forks: [mods](#publish-your-game), which run in players' browsers and only in the sandbox, and validated range-v1 settings. The official host of public rooms accepts only the settings. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Mods from others run only through [the sandbox](../runtime/sandbox.mjs), and not yet on the shared host. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
+The official site takes one thing from forks: [mods](#publish-your-game), which run in players' browsers and only in the sandbox. The official host of public rooms runs the stock game only. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Mods from others run only through [the sandbox](../runtime/sandbox.mjs), and not yet on the shared host. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
 
-Run `npm run check:assets` before building. CI and the Pages builder check the bundled assets against [the inventory](../pages/assets.lock.json). Binary and data files are pinned by size and SHA-256. Entries marked source allow edits to existing client code and need normal code review. Mod folders accept only the existing config, rules, view, README and engine patch filenames. Loose media, directories and symlinks fail the check.
+Run `npm run check:assets` before building. CI and the Pages builder check the bundled assets against [the inventory](../pages/assets.lock.json). Binary and data files are pinned by size and SHA-256. Entries marked source allow edits to existing client code and need normal code review. Directories and symlinks in the pack fail the check.
 
 Review any change to the inventory and checker alongside the source and provenance of the changed files. A digest establishes byte identity only. For future uploaded content, quarantine outside the web root, bound file size and decoded dimensions, inspect content in an isolated job without credentials, decode and re-encode supported media, then publish only reviewed outputs under immutable IDs. [Magika Safety](https://huggingface.co/pearsonkyle/magika-safety) could add a second file-type check for supported formats. Its video and subtitle rules do not cover the full game pack. Keep malware scanning and human review separate.
 
@@ -364,20 +343,8 @@ In [friends-only rooms](https://github.com/counter-strike-community/server-brows
 
 Run `npm test`, then `npm run build && npm run test:pages`. Use [the local pilot](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md) for side-by-side solo and multiplayer testing. Exercise spawn, death, round reset, team switching across matches, disconnects and a second tab. Compare live controls with prediction in solo. Include a failing regression test with shared engine fixes.
 
-## Launch paths and standalone forks
+## Launch paths
 
-The official browser links to `dust2/` and `quickdraw/`. Each HTML entry selects its own mode before loading the shared engine assets. Avoid hard-coded absolute paths because Pages projects live under a repository prefix. Keep query parameters for session state and validated preset data.
+The game is at `dust2/`. Avoid hard-coded absolute paths because Pages projects live under a repository prefix. Keep query parameters for session state.
 
-For an independent range, fork publicly, enable Actions and Pages and change the existing config and listing. Add these values to community.env alongside the title, map, version and description.
-
-```ini
-PUBLIC=true
-TYPE=range-v1
-MOD=quickdraw
-STANDALONE=true
-MULTIPLAYER=true
-```
-
-The project root starts the drill. The list of all games moves to `games.html`. The official browser verifies the published release and loads the settings in its own engine. Multiplayer requests use the [shared room policy](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md#community-rooms). A standalone fork cannot open sockets to the official host directly.
-
-Good project names include `quickdraw`, `long-a-range` and `precision-club`. For a project named `precision-club`, the public URL is `https://OWNER.github.io/precision-club/`. Use a short lowercase name and keep it stable so saved progress remains accessible.
+For a project named `gun-game`, the public URL is `https://OWNER.github.io/gun-game/`. Use a short lowercase name and keep it stable so saved progress remains accessible.

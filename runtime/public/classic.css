@@ -43,8 +43,8 @@ body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:
 #lobby :is(input,select){padding:8px}
 #lobby :is(p,footer),#panel:where(:has(#armory[hidden])) p{color:#d5d9ca}
 #lobby button,#lobby .tools button,#lobby #openArmory,#panel:where(:has(#armory[hidden])) button{background-color:var(--olive);color:var(--paper);border-radius:2px;border-color:#738269}
-#lobby #teamChoices button,#lobby main #rangeJoin,#panel:where(:has(#armory[hidden])) button.selected,#panel:where(:has(#armory[hidden])) button:enabled:hover,#lobby button:enabled:hover{background:var(--brass);color:#192017;border-radius:1px}
-#lobby #teamChoices button:enabled:hover,#lobby main #rangeJoin:enabled:hover{background:#f0df83}
+#lobby #teamChoices button,#panel:where(:has(#armory[hidden])) button.selected,#panel:where(:has(#armory[hidden])) button:enabled:hover,#lobby button:enabled:hover{background:var(--brass);color:#192017;border-radius:1px}
+#lobby #teamChoices button:enabled:hover{background:#f0df83}
 #lobby .tools button{padding:9px}
 #lobby #openArmory span{color:#d9dfce}
 #session{display:flex;gap:4px;border-bottom:1px solid var(--rim);padding-bottom:9px}
@@ -71,10 +71,6 @@ body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:
 #admission button{display:inline-block;background:var(--brass);color:#182116;padding:12px 16px;margin-right:15px}
 #admission a{color:var(--paper)}
 #invite button{margin-top:6px;padding:8px;width:100%}
-/* The range lobby is visible even before the engine and map have loaded. */
-#lobby.rangeLobby :is(#teamChoices,#openArmory,#helpKeys,label:has(#size),label:has(#mode)){display:none}
-#lobby.rangeLobby main h1{font:bold clamp(34px,8vw,58px)/1 Arial;letter-spacing:-.055em;text-transform:uppercase;white-space:normal;overflow-wrap:anywhere}
-#lobby.rangeLobby #rangeJoin{display:flex;justify-content:space-between;padding:14px}
 #session #multiplayer{width:auto;align-items:center;font:600 13px var(--ui);padding:10px 12px;background:var(--olive);color:var(--paper);border:0;box-shadow:var(--edge)}
 #session #multiplayer[aria-current],#session #multiplayer:enabled:hover{background:var(--brass);color:#161c17;opacity:1}
 #admission{max-height:92dvh;overflow:auto}

@@ -6294,10 +6294,6 @@
     "size": 203707,
     "sha256": "47acb045cd025d7968e6b6479e669cdca7dc12e733895a2082b810332566d80e"
   },
-  "docs/screenshots/quickdraw.jpg": {
-    "size": 340259,
-    "sha256": "00ea1b9a76c2da8a1543a6c906f2a4bd1b1bfa5bf33b34ce976f5bbea3d86608"
-  },
   "runtime/public/quickjs.js": "source",
   "runtime/public/hud.js": "source",
   "runtime/public/mod-info.js": "source",

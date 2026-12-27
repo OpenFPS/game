@@ -68,7 +68,7 @@ test('nobody tunnels through a wall at top speed',()=>{
  }
 })
 const idle=()=>({yaw:0,pitch:0,f:0,r:0,weapon:0})
-const mode=hooks=>{let api;const m=new Match(1,0,null,null,ctx=>{api=ctx;return {version:1,customObjective:true,...hooks}});m.frame=m.freeze+1;return {m,api,a:m.players[0]}}
+const mode=hooks=>{let api;const m=new Match(1,0,null,ctx=>{api=ctx;return {version:1,customObjective:true,...hooks}});m.frame=m.freeze+1;return {m,api,a:m.players[0]}}
 test('a portal keeps momentum, turns the view, and late commands follow it',()=>{
  const {m,api,a}=mode({}),floor=[...m.players[1].p.slice(0,3)]
  a.p[3]=200;a.p[4]=0
@@ -110,7 +110,7 @@ test('fast players can still be hit where they were seen',()=>{
 test('free-for-all deathmatch: teammates are targets, and respawns keep the rules',async()=>{
  const deaths=[]
  let api
- const m=new Match(5,0,safeWorld(map),null,ctx=>{api=ctx;return {version:1,customObjective:true,freeForAll:true,game:'csgo',
+ const m=new Match(5,0,safeWorld(map),ctx=>{api=ctx;return {version:1,customObjective:true,freeForAll:true,game:'csgo',
   spawn(a){ctx.give(a.id,'ak47')},
   death({from,to}){deaths.push([from,to]);ctx.after(60,()=>ctx.respawn(to))}}})
  for(let k=0;k<60*50;k++)m.step([])
@@ -121,7 +121,7 @@ test('free-for-all deathmatch: teammates are targets, and respawns keep the rule
  assert.equal(JSON.parse(snapshot(m,[],[],[])).freeForAll,true)
 })
 test('a mode can grab, throw, freeze and tie props, like a physics gun and a rope',()=>{
- let api;const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return {version:1}}),idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
+ let api;const m=new Match(1,0,safeWorld(map),a=>{api=a;return {version:1}}),idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
  const run=n=>{for(let k=0;k<n;k++)m.step([idle,idle])},at=id=>api.props.list().find(p=>p.id===id)
  run(5)
  const list=api.props.list(),barrel=list.find(p=>p.name.includes('barrel')),other=list.filter(p=>p.name.includes('barrel'))[1]
@@ -147,7 +147,7 @@ test('a mode can grab, throw, freeze and tie props, like a physics gun and a rop
  assert.throws(()=>api.props.move(barrel.id,{at:[1,2]}),/three numbers/);assert.throws(()=>api.props.tie(barrel.id,{prop:barrel.id}),/Tie/);assert.equal(api.props.freeze(99999),false)
 })
 test('a mode can ask what a player points at',()=>{
- let api;const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return {version:1}}),[a,b]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
+ let api;const m=new Match(1,0,safeWorld(map),a=>{api=a;return {version:1}}),[a,b]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
  for(let k=0;k<5;k++)m.step([idle,idle])
  b.p=a.p.slice();b.p[0]+=100;a.yaw=0;a.pitch=-.2
  const hit=api.look(0);assert.equal(hit.player,1);assert.ok(hit.distance<110)
@@ -158,7 +158,7 @@ test('a mode can ask what a player points at',()=>{
 })
 test('the gravity gun example carries and throws a barrel',async()=>{
  const mod=await example('gravity-gun')
- let api;const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return mod.createMode(a)}),[a]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
+ let api;const m=new Match(1,0,safeWorld(map),a=>{api=a;return mod.createMode(a)}),[a]=m.players,idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
  const run=(n,more)=>{for(let k=0;k<n;k++)m.step([{...idle,...more},idle])}
  run(5)
  const barrel=api.props.list().find(p=>p.name.includes('barrel')),at=()=>api.props.list().find(p=>p.id===barrel.id),shots=a.shots
@@ -171,7 +171,7 @@ test('the gravity gun example carries and throws a barrel',async()=>{
  assert.ok(Math.hypot(...at().velocity)>600,'thrown at '+at().velocity);assert.equal(a.shots,shots,'the gun stays quiet')
 })
 test('a bot behind a teammate steps out the other way when a wall is beside it',()=>{
- const m=new Match(5,0,safeWorld(map),null,()=>({version:1,customObjective:true,damageScale:()=>0}))
+ const m=new Match(5,0,safeWorld(map),()=>({version:1,customObjective:true,damageScale:()=>0}))
  m.step([]);for(const a of m.players)if(![3,7,2].includes(a.id))a.hp=0
  const put=(id,at)=>{const a=m.players[id];at.forEach((x,j)=>a.p[j]=x);a.yaw=id===2?Math.PI/2:-Math.PI/2}
  const still={f:0,r:0,yaw:-Math.PI/2,pitch:0,weapon:1},input=Array(10);input[7]=still;input[2]={...still,yaw:Math.PI/2}
@@ -181,7 +181,7 @@ test('a bot behind a teammate steps out the other way when a wall is beside it',
 test('things break, explosions chain, hidden props come back, and chat commands reach the mode',async()=>{
  const mod=await example('breakables')
  let api
- const m=new Match(1,0,safeWorld(map),null,a=>{api=a;return mod.createMode(a)})
+ const m=new Match(1,0,safeWorld(map),a=>{api=a;return mod.createMode(a)})
  m.step([null,null])
  const barrels=api.props.list().filter(p=>p.name.includes('barrel')),[a,b]=barrels,me=m.players[0]
  me.p.set?.([0,0,0]);api.place(0,{at:[a.at[0]-300,a.at[1],a.at[2]+300]})
@@ -207,13 +207,13 @@ test('things break, explosions chain, hidden props come back, and chat commands 
  assert.equal(api.props.move('99999',{}),false)
 })
 test('a mode that changes part of a command keeps the rest, and one that breaks it is told',()=>{
- const m=new Match(1,0,null,null,()=>({version:1,command:()=>({fire:true})}))
+ const m=new Match(1,0,null,()=>({version:1,command:()=>({fire:true})}))
  m.step([{yaw:1,pitch:.2,f:0,r:0,weapon:1},null]);assert.equal(m.players[0].yaw,1)
- const bad=new Match(1,0,null,null,()=>({version:1,command:()=>({yaw:NaN})}))
+ const bad=new Match(1,0,null,()=>({version:1,command:()=>({yaw:NaN})}))
  assert.throws(()=>bad.step([{yaw:1,pitch:0,f:0,r:0,weapon:1},null]),/yaw or pitch/)
 })
 test('a gun a mode gives stays in hand',()=>{
- let api;const m=new Match(1,0,null,null,a=>{api=a;return {version:1}})
+ let api;const m=new Match(1,0,null,a=>{api=a;return {version:1}})
  m.step([null,null]);api.give(0,'awp')
  const {acquired}=m.players[0];assert.equal(acquired.slot,0);assert.equal(acquired.draw,true);assert.equal(acquired.code,'awp')
 })

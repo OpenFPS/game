@@ -14,7 +14,7 @@ const wasm=readFileSync('runtime/public/quickjs.wasm'),every=Object.keys(powers)
 const load=(code,uses=every)=>sandbox(`export const info={name:'Test',version:'1.0.0',uses:${JSON.stringify(uses)}}\n`+code,{wasm,seed:()=>7})
 const mode=(hooks,uses)=>load(`export function createMode(api){let n=0;return {${hooks}}}`,uses)
 const idle=m=>m.players.map(()=>({yaw:0,pitch:0,f:0,r:0,weapon:0}))
-const play=(mod,ticks=1,size=1,physics=null)=>{const m=new Match(size,0,physics,null,mod.createMode);for(let k=0;k<ticks;k++)m.step(idle(m));return m}
+const play=(mod,ticks=1,size=1,physics=null)=>{const m=new Match(size,0,physics,mod.createMode);for(let k=0;k<ticks;k++)m.step(idle(m));return m}
 const show=m=>JSON.parse(snapshot(m,m.players.map(()=>'x'),m.players.map(()=>true),m.players.map(()=>0),0))
 
 test('a mod changes the match only through requests, and sees copies',async()=>{
@@ -76,13 +76,13 @@ test('a greedy mod is stopped quickly, and the next match starts afresh',async t
  for(const [name,code] of Object.entries(greedy)){
   if(code==='api.damage')continue
   const mod=await mode(`tick(){if(api.match.frame===3){${code}}},state(){return {n}}`),before=process.memoryUsage().rss
-  const m=new Match(2,0,world,null,mod.createMode),began=performance.now()
+  const m=new Match(2,0,world,mod.createMode),began=performance.now()
   let error
   try{for(let k=0;k<6;k++){m.step(idle(m));m.mode.state()}}catch(e){error=e}
   const took=performance.now()-began
   assert(error,name+' went unnoticed');assert(took<400,name+' took '+took);assert(error.message.length<500)
   t.diagnostic(name+': '+took.toFixed(0)+' ms, '+error.message.slice(0,110)+', '+((process.memoryUsage().rss-before)/1048576).toFixed(0)+' MB')
-  await mod.next();const again=new Match(2,0,world,null,mod.createMode);again.step(idle(again))
+  await mod.next();const again=new Match(2,0,world,mod.createMode);again.step(idle(again))
  }
 })
 test('a mod that loops while loading is refused',async()=>{
@@ -137,7 +137,7 @@ test('the fuel gauge stops code between any two steps',async()=>{
 })
 test('the examples play',async()=>{
  for(const name of ['team-deathmatch','gravity-gun','breakables']){
-  const mod=await sandbox(readFileSync('sdk/'+name+'.mjs','utf8'),{wasm,seed:()=>7}),m=new Match(3,0,safeWorld(map),null,mod.createMode)
+  const mod=await sandbox(readFileSync('sdk/'+name+'.mjs','utf8'),{wasm,seed:()=>7}),m=new Match(3,0,safeWorld(map),mod.createMode)
   for(let k=0;k<900;k++)m.step(m.players.map(()=>null))
   assert(m.frame>10);cleanHud(m.mode.hud())
  }

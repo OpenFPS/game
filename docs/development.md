@@ -12,15 +12,7 @@ npm run build
 python3 -m http.server 8091 --bind 127.0.0.1 --directory "$(cat dist/current)"
 ```
 
-For a separate multiplayer variant, copy the [included mode](../mods/quickdraw/README.md) and start its own room.
-
-```sh
-npm ci --prefix runtime
-npm run mod:create -- precision-club 8910
-npm run mod -- precision-club
-```
-
-Open [Precision Club](http://127.0.0.1:8910/). Edit `mods/precision-club/config.json` to change the round length, weapons and target size. Edit `rules.mjs` for scoring and `view.js` for the lobby, target and heads-up display.
+To play your own mod on this computer, run `npm ci --prefix runtime` once, then `GAME_MODE=sdk/my-mod.mjs npm run classic`. [How to write one](sdk.md#mods).
 
 ## Host your own server
 
@@ -29,7 +21,6 @@ Open [Precision Club](http://127.0.0.1:8910/). Edit `mods/precision-club/config.
 | Mode | Prerequisites | Start |
 | --- | --- | --- |
 | [Classic Dust2](#classic-runtime) | Included runtime | `npm run classic` |
-| [Quickdraw](../mods/quickdraw/README.md) | Included runtime | `npm run quickdraw` |
 
 Set `GAME_MIX` from 0 (Counter-Strike: Source) to 1 (CS:GO) to choose [how the guns, hits and grenades behave](sdk.md#between-source-and-csgo).
 
@@ -47,7 +38,7 @@ For a Wi-Fi match, set LAN_IP to the host’s private IPv4 address in .env. Rest
 
 ## Classic runtime
 
-The launcher defaults to [runtime/](../runtime/), including the room and mod adapters. Use `CLASSIC_DIR` in the private .env to select an alternate compatible install for Node matches. The Pages build always uses the checkout. The older patch files are kept for external installs.
+The launcher defaults to [runtime/](../runtime/), including the room adapter. Use `CLASSIC_DIR` in the private .env to select an alternate compatible install for Node matches. The Pages build always uses the checkout. The older patch files are kept for external installs.
 
 Run `npm run classic` in a second terminal. Start only one copy. Open the printed address to reach the game lobby. The first player chooses 1v1 through 5v5. Bots fill remaining positions. The listing counts human players and updates to the selected match capacity.
 
@@ -55,12 +46,11 @@ For Wi-Fi testing set `LAN_IP` in .env to this machine’s private IPv4 address 
 
 ## Checks
 
-- `npm run build && npm run test:pages` checks the start page, static launches and both browser simulations.
+- `npm run build && npm run test:pages` checks the start page, the static launch and the browser simulation.
 
 - `npm run test:update` opens a page from before an update on the updated site and plays from it. Pages lets browsers keep files for ten minutes, so everything that must match is in one folder per release, `r/<id>/`, and `npm run keep` adds the last three published releases to a new build. Media named by its content is shared. See [pages/releases.mjs](../pages/releases.mjs).
 - `npm test` checks the rules, assets, saves, room links and SDK metadata.
-- `npm run test:quickdraw` runs the full weapon rotation with the included game runtime.
-- `npx playwright-core install chromium firefox webkit` installs the browsers used for compatibility checks. After building, run `npm run test:pages`, `PAGES_BROWSER=firefox npm run test:pages` and `PAGES_BROWSER=webkit npm run test:pages`. These exercise worker startup, profiles and both game modes. Setting `PAGES_BROWSER` also runs a rendered Classic match and checks the clock on a WebGL-capable machine. Use `PAGES_BROWSER=chromium` for that check in Chromium.
+- `npx playwright-core install chromium firefox webkit` installs the browsers used for compatibility checks. After building, run `npm run test:pages`, `PAGES_BROWSER=firefox npm run test:pages` and `PAGES_BROWSER=webkit npm run test:pages`. These exercise worker startup and profiles. Setting `PAGES_BROWSER` also runs a rendered Classic match and checks the clock on a WebGL-capable machine. Use `PAGES_BROWSER=chromium` for that check in Chromium.
 - `npm run test:touch` uses a Chromium touch viewport and a test-only opponent. It verifies manual idle behavior, auto-shoot, a solo unlock, the next kill in a friends worker and settings with blocked storage. The fixture stays outside the deployed bundle.
 
 ## Changing the engine without changing the game

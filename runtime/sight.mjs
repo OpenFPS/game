@@ -93,7 +93,7 @@ const memory=new WeakMap()
 // The enemies `team` may know about: since when each has been in view, and the dropped bomb.
 export function known(match,team){
  // Modes of their own may want everyone on show.
- if(match.range||match.mode||match.result)return null
+ if(match.mode||match.result)return null
  let sides=memory.get(match)
  if(sides?.round!==match.round)memory.set(match,sides={round:match.round,pairs:[{},{}],last:[{},{}],since:[{},{}],at:[-1,-1],bomb:[true,true]})
  if(sides.at[team]===match.frame)return sides

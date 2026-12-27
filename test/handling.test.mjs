@@ -73,7 +73,7 @@ test('players surf steep banks without sticking or losing speed',()=>{
  assert.ok(Math.hypot(p[3],p[4],p[5])>395&&p[2]>-450)
 })
 test('a mode can change movement for everyone, and bad settings fail at setup',()=>{
- const mode=movement=>new Match(1,0,null,null,()=>({version:1,movement}))
+ const mode=movement=>new Match(1,0,null,()=>({version:1,movement}))
  const height=m=>{
   const idle={f:0,r:0,yaw:0,pitch:0,weapon:1}
   for(let k=0;k<30;k++)m.step([idle,idle])

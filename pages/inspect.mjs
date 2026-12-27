@@ -8,9 +8,7 @@ import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {crc32,inflateSync} from 'node:zlib'
 import {findHidden} from './hidden.mjs'
-import {preset} from './preset.js'
 import {suspectText} from './suspect.mjs'
-import {shop} from '../runtime/public/catalog.js'
 
 const MB=2**20
 const LIMIT={bin:48*MB,wav:16*MB,mp3:16*MB,jpg:8*MB,png:8*MB,ttf:2*MB,otf:2*MB,json:2*MB,wasm:2*MB}
@@ -20,7 +18,6 @@ const COMPILED={
   'runtime/public/quickjs.wasm':'69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a'
 }
 const HASHED=/^[0-9a-f]{20}\.(bin|jpg|png|wav|mp3|ttf|otf)$/
-const primary=Object.keys(shop).filter(id=>shop[id].slot===0&&shop[id].cap)
 const fail=why=>{throw Error(why)}
 const need=(ok,why)=>{if(!ok)fail(why)}
 const name20=bytes=>createHash('sha256').update(bytes).digest('hex').slice(0,20)
@@ -321,14 +318,8 @@ export async function inspect(root='.',base){
     else if(level==='caution')signs[path]=found.map(s=>s.why).join(', ')
   }
   if(!base)for(const name of names)if(/\.(js|html|css)$/.test(name))attempt(pub+name,()=>code(pub+name))
-  // ---- data beside the pack, drill settings, and code a person has to read
+  // ---- data beside the pack, and code a person has to read
   for(const name of ['hitboxes','nav','wood'])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
-  if(existsSync(join(root,'mods')))for(const id of readdirSync(join(root,'mods')))attempt('mods/'+id+'/config.json',()=>{
-    need(lstatSync(join(root,'mods',id)).isDirectory(),'is a link or loose file')
-    const b=read('mods/'+id+'/config.json')
-    need(b.length<=4096,'is too large')
-    preset(JSON.parse(b),primary)
-  })
   if(base)(function walk(dir){
     for(const entry of readdirSync(join(root,dir),{withFileTypes:true})){
       const path=dir?dir+'/'+entry.name:entry.name
