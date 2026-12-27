@@ -323,7 +323,7 @@ export async function inspect(root='.',base){
   if(!base)for(const name of names)if(/\.(js|html|css)$/.test(name))attempt(pub+name,()=>code(pub+name))
   // ---- data beside the pack, drill settings, and code a person has to read
   for(const name of ['hitboxes','nav','wood'])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
-  for(const id of readdirSync(join(root,'mods')))attempt('mods/'+id+'/config.json',()=>{
+  if(existsSync(join(root,'mods')))for(const id of readdirSync(join(root,'mods')))attempt('mods/'+id+'/config.json',()=>{
     need(lstatSync(join(root,'mods',id)).isDirectory(),'is a link or loose file')
     const b=read('mods/'+id+'/config.json')
     need(b.length<=4096,'is too large')
