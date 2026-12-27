@@ -1,9 +1,11 @@
 import {preferences} from './settings.js'
 import {shop,gunOf,price,unavailable,shotSpread} from './catalog.js'
 const $=id=>document.getElementById(id)
-const defaults={color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100}
+const defaults={shape:'cross',color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100,scope:'original',scopeColor:'#090909',scopeWidth:1}
 let style={...defaults}
 try{Object.assign(style,JSON.parse(preferences.getItem('dust.reticle.v1')))}catch{}
+// What the scope should show. See scope.js.
+export const scopeStyle=()=>style
 function paint(canvas,spread,hit=false,scoped=false){
  const ctx=canvas.getContext('2d'),c=style
  ctx.clearRect(0,0,160,160)
@@ -15,8 +17,27 @@ function paint(canvas,spread,hit=false,scoped=false){
   ctx.fillStyle=c.color;ctx.fillRect(x,y,width,height)
  }
  ctx.save();ctx.translate(80,80);ctx.globalAlpha=c.alpha/100
- if(!scoped)for(let j=0;j<4;j++){line(-Math.floor(w/2),gap,w,l);ctx.rotate(Math.PI/2)}
- if(c.dot&&!scoped)line(-Math.floor(w/2),-Math.floor(w/2),w,w)
+ // The outline first, then the color, along the same path.
+ function trace(path){
+  ctx.lineJoin='miter';ctx.beginPath();path()
+  if(c.outline){ctx.strokeStyle='#101419';ctx.lineWidth=w+2*c.outline;ctx.stroke()}
+  ctx.strokeStyle=c.color;ctx.lineWidth=w;ctx.stroke()
+ }
+ const shape=c.shape,ring=shape==='circle'||shape==='ring'
+ if(!scoped){
+  if(ring)trace(()=>ctx.arc(0,0,gap+l,0,2*Math.PI))
+  if(shape==='chevron'){
+   // The tip is the aim. The arms part as the spread grows.
+   const apart=Math.max(0,gap-c.gap)*.7,end=apart+l*1.3
+   if(apart<1)trace(()=>{ctx.moveTo(-end,end);ctx.lineTo(0,0);ctx.lineTo(end,end)})
+   else trace(()=>{ctx.moveTo(-end,end);ctx.lineTo(-apart,apart);ctx.moveTo(apart,apart);ctx.lineTo(end,end)})
+  }else if(shape!=='circle'&&shape!=='dot')for(let j=0;j<4;j++){
+   if(!(shape==='tee'&&j===2))ring?line(-Math.floor(w/2),gap+l,w,Math.ceil(l*.7)):line(-Math.floor(w/2),gap,w,l)
+   ctx.rotate(Math.PI/2)
+  }
+  const d=shape==='dot'?w+2:w
+  if(c.dot||shape==='dot')line(-Math.floor(d/2),-Math.floor(d/2),d,d)
+ }
  if(hit){
   ctx.rotate(Math.PI/4);ctx.globalAlpha=1
   for(let j=0;j<4;j++){
@@ -27,22 +48,46 @@ function paint(canvas,spread,hit=false,scoped=false){
  }
  ctx.restore()
 }
-const fields={color:['Color'],dynamic:['Dynamic'],length:['Length',1,24],gap:['Gap',0,20],width:['Thickness',1,7],outline:['Outline',0,4],alpha:['Opacity',15,100],response:['Spread response',0,200],dot:['Center dot']}
+// The same marks as in scope.js, small, for the settings.
+function sampleScope(canvas){
+ const ctx=canvas.getContext('2d'),{scope,scopeColor,scopeWidth}=style,own=scope==='weapon',R=70
+ ctx.clearRect(0,0,160,160);ctx.save();ctx.translate(80,80)
+ ctx.fillStyle='#b9a888';ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.fill();ctx.clip()
+ ctx.strokeStyle=ctx.fillStyle=own?'#090909':scopeColor;ctx.lineWidth=own?1:scopeWidth
+ const go=(...points)=>{ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()}
+ const ring=r=>{ctx.beginPath();ctx.arc(0,0,r,0,7);ctx.stroke()},dot=(x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ if(['original','weapon','dots','ticks','circle'].includes(scope)){go([-R,0],[R,0]);go([0,-R],[0,R])}
+ if(own){ctx.lineWidth=3;go([-R,0],[-.42*R,0]);go([R,0],[.42*R,0]);go([0,-R],[0,-.42*R]);go([0,R],[0,.42*R])}
+ if(scope==='dots')for(let k=1;k<6;k++)for(const s of [-k,k]){dot(s*.1*R,0,1.4);dot(0,s*.1*R,1.4)}
+ if(scope==='ticks')for(let k=1;k<8;k++)for(const s of [-k,k]){const h=k%5?2:4;go([s*.08*R,-h],[s*.08*R,h]);go([-h,s*.08*R],[h,s*.08*R])}
+ if(scope==='circle')ring(.17*R)
+ if(scope==='ring'){ring(.12*R);dot(0,0,1.2+scopeWidth/2)}
+ if(scope==='dot')dot(0,0,1.5+scopeWidth/2)
+ if(scope==='chevron')go([-.1*R,.1*R],[0,0],[.1*R,.1*R])
+ ctx.restore();ctx.strokeStyle='#14181b';ctx.lineWidth=7;ctx.beginPath();ctx.arc(80,80,R+3,0,7);ctx.stroke()
+}
+const shapes={cross:'Cross',circle:'Circle',ring:'Circle and cross',chevron:'Chevron ^',tee:'T shape',dot:'Dot'}
+const scopes={original:'Original',weapon:'One for each gun',chevron:'Chevron ^',circle:'Circle and cross',ring:'Ring and dot',dot:'Dot',dots:'Mil dots',ticks:'Range ticks'}
+const scopeFields=['scope','scopeColor','scopeWidth']
+const fields={shape:['Shape',shapes],color:['Color'],dynamic:['Dynamic'],length:['Length',1,24],gap:['Gap',0,20],width:['Thickness',1,7],outline:['Outline',0,4],alpha:['Opacity',15,100],response:['Spread response',0,200],dot:['Center dot'],scope:['Reticle',scopes],scopeColor:['Color'],scopeWidth:['Thickness',1,4]}
 function controls(){
- $('fields').replaceChildren()
+ $('fields').replaceChildren();$('scopeFields').replaceChildren()
+ if(!Object.hasOwn(shapes,style.shape))style.shape=defaults.shape
+ if(!Object.hasOwn(scopes,style.scope))style.scope=defaults.scope
  for(const [key,[name,min,max]] of Object.entries(fields)){
-  const label=document.createElement('label'),input=document.createElement('input'),value=document.createElement('span')
+  const choices=typeof min==='object'&&min,label=document.createElement('label'),input=document.createElement(choices?'select':'input'),value=document.createElement('span')
   label.textContent=name
-  input.type=key==='color'?'color':typeof style[key]==='boolean'?'checkbox':'range'
+  if(choices)for(const [id,title] of Object.entries(choices))input.add(new Option(title,id))
+  else input.type=/color/i.test(key)?'color':typeof style[key]==='boolean'?'checkbox':'range'
   input.id='s-'+key
-  if(min!=null){input.min=min;input.max=max;value.textContent=style[key]}
+  if(max){input.min=min;input.max=max;value.textContent=style[key]}
   input.value=style[key];input.checked=!!style[key]
   input.oninput=()=>{
-   style[key]=input.type==='checkbox'?input.checked:input.type==='color'?input.value:Number(input.value)
-   if(min!=null)value.textContent=style[key]
+   style[key]=input.type==='checkbox'?input.checked:input.type==='color'?input.value:choices?input.value:Number(input.value)
+   if(max)value.textContent=style[key]
    save()
   }
-  label.append(input,value);$('fields').append(label)
+  label.append(input,value);$(scopeFields.includes(key)?'scopeFields':'fields').append(label)
  }
 }
 function save(){try{preferences.setItem('dust.reticle.v1',JSON.stringify(style))}catch{}}
@@ -142,6 +187,7 @@ export function panels(get,command,release,resume,sfx,loadout){
  function update(){
   if(mode==='custom'){
    paint($('preview'),$('tryMove').checked?5+4*Math.sin(performance.now()/260):0)
+   sampleScope($('scopePreview'))
    return
   }
   const a=get()

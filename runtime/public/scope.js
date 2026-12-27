@@ -4,6 +4,11 @@ import * as T from './three.module.min.js'
 // the middle. Around the tube is what the other eye sees: the same place without zoom, dark and out
 // of focus. It is drawn small, and left out where that would cost too much.
 const reticles={awp:1,scout:2,g3sg1:3,sg550:4,aug:5,sg552:6}
+// The others a player can choose for all of them. `original` is the thin cross of the sniper rifles,
+// and on the two rifles the player's own crosshair.
+const chosen={original:8,dots:2,ticks:4,chevron:9,circle:10,dot:11,ring:12}
+const rifles=['aug','sg552']
+export const ownCrosshair=(code,style)=>rifles.includes(code)&&style.scope==='original'
 const wide=new T.PerspectiveCamera(74,1,4,10000)
 const narrow=new T.PerspectiveCamera(6,1,4,10000)
 const corner=new T.Vector2(),full=new T.Vector2()
@@ -46,15 +51,16 @@ export function eyepiece(code){
  mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;mesh.visible=false
  return mesh
 }
-export function createScope(renderer,fov){
- const uniforms={around:{value:null},seen:{value:0},aspect:{value:1},pixel:{value:.002},kind:{value:1},open:{value:0},lean:{value:new T.Vector2()}}
+export function createScope(renderer,fov,style){
+ const uniforms={around:{value:null},seen:{value:0},aspect:{value:1},pixel:{value:.002},kind:{value:1},rifle:{value:0},tint:{value:new T.Color()},weight:{value:1},open:{value:0},lean:{value:new T.Vector2()}}
  const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
   blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
   vertexShader:'varying vec2 at;void main(){at=position.xy;gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:`
   varying vec2 at;
   uniform sampler2D around;
-  uniform float seen,aspect,pixel,open;
+  uniform float seen,aspect,pixel,open,rifle,weight;
+  uniform vec3 tint;
   uniform int kind;
   uniform vec2 lean;
   float stroke(float d,float w){return 1.-smoothstep(w,w+pixel,abs(d));}
@@ -62,7 +68,7 @@ export function createScope(renderer,fov){
   void main(){
    // One unit is half of the shorter side of the screen.
    vec2 p=at*vec2(max(aspect,1.),max(1./aspect,1.));
-   float r=length(p),rifle=step(5.,float(kind)),edge=mix(.965,.9,rifle)*open;
+   float r=length(p),edge=mix(.965,.9,rifle)*open;
    vec2 way=p/max(r,.001);
    vec3 color;
    float cover;
@@ -97,7 +103,7 @@ export function createScope(renderer,fov){
     color*=1.-shade*.6;
     // Reticle. The lines are as thin as before, and the middle is always on the aim.
     vec2 q=abs(p);
-    float thin=pixel*.55,far=edge,ink=0.,red=0.;
+    float thin=pixel*.55*weight,far=edge,ink=0.,red=0.;
     float cross=max(stroke(p.x,thin),stroke(p.y,thin));
     if(kind==1)ink=max(cross,max(stroke(p.y,.0055)*step(.42,q.x),stroke(p.x,.0055)*step(.42,q.y)));
     if(kind==2){
@@ -124,8 +130,13 @@ export function createScope(renderer,fov){
      ink=max(ink,stroke(p.y,thin)*step(.34,q.x));
      red=arrow;
     }
+    if(kind==8)ink=cross;
+    if(kind==9)ink=stroke(p.y+q.x,.0045+thin)*step(q.x,.075);
+    if(kind==10)ink=max(cross,stroke(r-.17,thin));
+    if(kind==11)ink=1.-smoothstep(.005+thin,.005+thin+pixel,r);
+    if(kind==12)ink=max(stroke(r-.085,.0025+thin),1.-smoothstep(.004+thin,.004+thin+pixel,r));
     ink*=.93;
-    color=mix(color,vec3(.02),ink);cover=max(cover,ink);
+    color=mix(color,tint,ink);cover=max(cover,ink);
     color=mix(color,vec3(1.,.13,.06),red);cover=max(cover,red);
    }
    gl_FragColor=vec4(color,cover);
@@ -168,7 +179,13 @@ export function createScope(renderer,fov){
    aim=[yaw,pitch]
    // The tube comes up to the eye from outside the picture, so it never covers the target.
    uniforms.open.value=1+.3*Math.max(0,1-(now-since)/130)**2
-   uniforms.kind.value=reticles[code]
+   const {scope,scopeColor,scopeWidth}=style(),kind=chosen[scope]
+   uniforms.kind.value=ownCrosshair(code,style())?0:kind||reticles[code]
+   uniforms.rifle.value=+rifles.includes(code)
+   uniforms.weight.value=kind&&Number(scopeWidth)||1
+   // The colors on the screen are written as they are.
+   if(kind)uniforms.tint.value.setStyle(scopeColor,T.LinearSRGBColorSpace)
+   else uniforms.tint.value.setScalar(.02)
    uniforms.aspect.value=camera.aspect
    if(!surroundings){uniforms.seen.value=0;return camera}
    wide.fov=fov;wide.aspect=camera.aspect;wide.updateProjectionMatrix()

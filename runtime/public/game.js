@@ -1,7 +1,7 @@
 import {preferences} from './settings.js'
 import {models as teamModels} from './collection.js'
 import {paint,loadPatterns,releasePaint} from './paint.js'
-import {createScope} from './scope.js'
+import {createScope,ownCrosshair} from './scope.js'
 import {scoreboard} from './scoreboard.js'
 import {studioIndices} from './studio.js'
 import {idlePhase,worldCode} from './timing.js'
@@ -15,7 +15,7 @@ import {bindings} from './bindings.js'
 import {advance} from './movement.js'
 import {winsToMatch,shop,gunOf,calls,radioGroups,scopes} from './catalog.js'
 import {settle,seen,calm} from './recoil.js'
-import {panels,icons} from './panels.js'
+import {panels,icons,scopeStyle} from './panels.js'
 import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id)
 import {world,feet,contact,heads,muzzles,castStart,castEnd,pulse,propMaterial} from './lighting.js'
@@ -72,7 +72,7 @@ function matchCursor(){
 }
 $('mouseMatch').onclick=()=>{preferences.setItem('dust.mouseSpeed','');matchCursor()}
 let scopeFov=0,scopeCode=''
-const scope=createScope(renderer,viewFov)
+const scope=createScope(renderer,viewFov,scopeStyle)
 // Only your settings and the scope change how fast the view turns.
 function lookSpeed(up){
  // Counter-Strike slows a scoped mouse by the ratio of the horizontal fields of view.
@@ -1562,7 +1562,7 @@ function frame(now){
   if(s.physics&&$('net').dataset.physics!==s.physics)$('net').dataset.physics=s.physics
   label($('net'),net.info()+(s.physics==='sweep'?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
   $('shellHit').hidden=now>=shellUntil||watch!==me
-  ui.draw(watch,watch===me&&now<hit,fov,!!scopeFov||held===code&&spec?.group==='Snipers')
+  ui.draw(watch,watch===me&&now<hit,fov,!!scopeFov&&!ownCrosshair(code,scopeStyle())||held===code&&spec?.group==='Snipers')
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!key('Tab')
   if(key('Tab'))scoreboard($('board'),s,id)

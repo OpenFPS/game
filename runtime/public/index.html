@@ -53,10 +53,10 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 #items em{display:block;font:12px/1.4 Arial;opacity:.85}
 #panel p,#remaining{font:13px Arial;color:#bad0db}
 .customgrid{display:grid;grid-template-columns:1fr 1.3fr;gap:26px}
-#fields label,.test{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:0;height:36px;color:#d7e3ee}
-#fields input{margin:0 0 0 auto;width:43%;padding:0;accent-color:#ffc064}
-#fields span{width:26px;font:13px monospace}
-#fields input[type=checkbox],.test input{width:16px;height:16px;margin-top:0;accent-color:#ffc064}
+:is(#fields,#scopeFields) label,.test{display:flex;align-items:center;gap:8px;font-size:13px;letter-spacing:0;height:36px;color:#d7e3ee}
+:is(#fields,#scopeFields) input{margin:0 0 0 auto;width:43%;padding:0;accent-color:#ffc064}
+:is(#fields,#scopeFields) span{width:26px;font:13px monospace}
+:is(#fields,#scopeFields) input[type=checkbox],.test input{width:16px;height:16px;margin-top:0;accent-color:#ffc064}
 #panel footer{margin-top:16px}
 .sample{height:270px;display:grid;place-items:center;background:linear-gradient(115deg,#916f51aa,#14202a44),#7f8e9b center/cover;border-radius:6px}
 #gear{position:absolute;left:4%;bottom:calc(5% + 60px);font-size:15px;color:#ffdb9e}
@@ -238,6 +238,11 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <div><div class=sample><canvas id=preview width=160 height=160></canvas></div>
 <label class=test><input id=tryMove type=checkbox> Preview movement</label></div>
 <div id=fields></div>
+</div>
+<h3>Scope</h3>
+<div class=customgrid>
+<div class=sample><canvas id=scopePreview width=160 height=160></canvas></div>
+<div id=scopeFields></div>
 </div>
 <footer><span>Saved on this browser</span><button id=defaults>Restore defaults</button></footer>
 </section>
