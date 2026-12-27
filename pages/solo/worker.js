@@ -2,6 +2,7 @@ import {loadWorld} from './world.js'
 import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
 import {snapshot} from './snapshot.js'
+import {tickTime,due} from './pace.js'
 import {intent,consumeInput} from './input.js'
 import {restore,choose,grant} from './profile-data.js'
 import {createRules} from './rules.js'
@@ -24,10 +25,10 @@ function tick(){
   // Skip elapsed wall time after background suspension.
   if(now-next>100)next=now
   while(next<=now){
-    next+=1000/60
+    next+=tickTime(match)
     match.step(human.map((user,j)=>user?consumeInput(seat,match.players[j],match.round):null))
     if(!match.frame)equip()
-    if(match.frame%2===0){
+    if(due(match)){
       acks[id]=seat.done||0
       postMessage(snapshot(match,names,human,acks))
     }

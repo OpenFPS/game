@@ -13,7 +13,8 @@ import {remember,historical} from './rewind.mjs'
 import {worldCode} from './public/timing.js'
 import {joints} from './hitpose.mjs'
 import {shotOffset,recoverAccuracy,intersectRig,hitDamage,recoil,cool,raiseScope,unsettle} from './ballistics.mjs'
-import {winsToMatch,shop,weaponProfile,cycleTicks,armorRatio,drawTicks,reloadTicks,refillAt,tube,scopes,silencerTime,calls} from './public/catalog.js'
+import {tune} from './public/arms.js'
+import {winsToMatch,shop,gunOf,weaponProfile,cycleTicks,armorRatio,drawTicks,reloadTicks,refillAt,tube,scopes,silencerTime,calls} from './public/catalog.js'
 import {loadout,credit,damage,buyTime,purchase} from './economy.mjs'
 import {readFileSync} from 'node:fs'
 const file=name=>readFileSync(new URL(name,import.meta.url))
@@ -292,6 +293,9 @@ function ai(a,b,s,visible,heard,inputs){
  const p=a.p,e=eye(p),target=eye(b.p)
  target[2]-=13
  const delta=target.map((v,j)=>v-e[j])
+ // Aim ahead of somebody running when the bullets take their time.
+ const slow=visible&&gunOf(a,a.loadout[a.weapon])?.custom?.bulletSpeed
+ if(slow){const wait=Math.min(1.5,Math.hypot(...delta)/slow);delta[0]+=b.p[3]*wait;delta[1]+=b.p[4]*wait}
  // Sound only turns the head. Fire still requires direct sight and reaction time.
  if(heard&&(!a.sound||s.frame-a.sound.frame>16)){
   const direction=Math.atan2(heard.p[1]-p[1],heard.p[0]-p[0])
@@ -401,7 +405,7 @@ function ai(a,b,s,visible,heard,inputs){
   else if(!a.ammo&&loaded&&visible&&range<650)weapon=1-weapon
   else if(weapon===1&&!visible&&!a.reload&&(loaded||reserve)&&unseen>90)weapon=0
  }
- const spec=shop[a.loadout[weapon]]
+ const spec=gunOf(a,a.loadout[weapon])
  // Finish a committed burst. Seek a shorter lull if the next one would
  // be incomplete. Empty magazines still auto-reload in the firing loop.
  const shortBurst=a.modes[spec?.id]&&a.ammo<3
@@ -636,25 +640,37 @@ function nextShot(a,gun,frame){
  return delay
 }
 function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
- const players=m.players,e=eye(a.p)
- const melee=gun.id==='knife'
+ const e=eye(a.p)
+ const melee=gun.id==='knife',speed=gun.custom?.bulletSpeed
  const seed=(m.spreadSeed||0)^Math.imul(m.round,0x9e3779b1)^Math.imul(a.id+1,0x85ebca6b)^Math.imul(a.shots,0xc2b2ae35)
  const [right,up]=melee?[0,0]:shotOffset(a,gun,zoomed,seed,pellet)
  const pitch=Math.min(1.54,a.pitch+a.recoil),yaw=a.yaw+a.drift
  const c=Math.cos(pitch),s=Math.sin(pitch),u=Math.cos(yaw),v=Math.sin(yaw)
  const len=Math.hypot(1,right,up)
  const dir=[(u*(c-up*s)-v*right)/len,(v*(c-up*s)+u*right)/len,(s+up*c)/len]
- let nearest=melee?(a.stab?32:48):gun.range,victim,region,bone
- if(m.range&&!melee&&m.range.shot(m,a,e,dir,nearest,w.trace))return
- if(!m.range)for(const b of players){
+ const range=melee?(a.stab?32:48):gun.range
+ if(m.range&&!melee&&m.range.shot(m,a,e,dir,range,w.trace))return
+ if(speed)launchBullet(m,a,gun,e,dir,range,speed,shell)
+ else land(m,a,gun,e,dir,{range,seenFrame,shell})
+}
+// What a bullet meets on its way from `e`. All of the way at once, or for one that takes its time only
+// the stretch `from`..`to`: then `as` holds the shooter's gun as it was. True once the bullet is gone.
+function land(m,a,gun,e,dir,{range,seenFrame,shell,from=0,to=range,as=a,flight}){
+ const melee=gun.id==='knife',flying=as!==a,start=from?e.map((v,j)=>v+dir[j]*from):e
+ let nearest=Math.min(range,to),victim,region,bone
+ if(!m.range)for(const b of m.players){
   if(!b.hp||!foes(m,a,b))continue
-  const pose=melee?b:historical(m,b,seenFrame)
-  const hit=intersectRig(e,dir,joints(pose,pose===b?m.frame:pose.frame,w),melee?7:0)
-  if(hit.range<nearest){nearest=hit.range;victim=b;region=hit.region;bone=hit.bone}
+  // Nobody is this far from their feet.
+  if(flying&&farOff(start,dir,nearest-from,b.p))continue
+  const pose=melee||flying?b:historical(m,b,seenFrame)
+  const hit=intersectRig(start,dir,joints(pose,pose===b?m.frame:pose.frame,w),melee?7:0)
+  if(hit.range+from<nearest){nearest=hit.range+from;victim=b;region=hit.region;bone=hit.bone}
  }
+ // Walls are measured from the muzzle, so a slow bullet loses as much in them as a fast one.
+ if(flying&&!victim)nearest=range
  let f=w.trace(...e,...dir.map(v=>v*nearest),0),path,normal,expired=false
  const propHit=(prop,at,far)=>m.mode?.hit?.({prop,from:a.id,weapon:gun.id,at,
-  amount:melee?a.stab?65:a.slashDamage:hitDamage(gun,'chest',far,a,path)})
+  amount:melee?a.stab?65:a.slashDamage:hitDamage(gun,'chest',far,as,path)})
  function mark(distance,n,through=false){
   const pos=e.map((v,j)=>Math.round((v+dir[j]*distance)*16)/16)
   m.impacts.push([++m.mark,m.frame,a.id,+melee,...pos,...n.map(v=>Math.round(v*1000)/1000)])
@@ -669,25 +685,34 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
   }
   if(m.impacts.length>48)m.impacts.shift()
  }
- if(f>0&&f<1&&!melee&&weaponProfile(a,gun).penetration>0){
-  path=penetrate(e,dir,nearest,gun,a)
-  for(const [distance,...n] of path.holes)mark(distance,n,true)
+ if(f>0&&f<1&&!melee&&weaponProfile(as,gun).penetration>0){
+  path=penetrate(e,dir,nearest,gun,as,flight)
+  for(const [distance,...n] of path.holes)if(!flying||distance>from&&distance<=to)mark(distance,n,true)
   expired=path.expired
   normal=path.normal;f=path.stop/nearest
  }
+ if(flying&&f*nearest<from-1){
+  // Something moved into the way it has already come. Look ahead from here instead.
+  const left=nearest-from,ahead=w.trace(...start,...dir.map(v=>v*left),0)
+  f=ahead<1?(from+ahead*left)/nearest:1;expired=false
+  normal=ahead<1?[0,1,2].map(j=>w.hitNormal(j)):undefined
+ }
+ // It does not get as far as that yet.
+ const later=flying&&(!victim||f<1)&&f*nearest>to,end=later?to:nearest*f
  // Small props receive impulse without shielding a player behind a tin can.
  for(const [id,x,y,z,r] of map.loose||[]){
   const obj=m.debris[id],cx=(obj?.[0]??x)-e[0],cy=(obj?.[1]??y)-e[1],cz=(obj?.[2]??z)-e[2]
   const along=cx*dir[0]+cy*dir[1]+cz*dir[2]
-  if(along<0||along>nearest*f||cx*cx+cy*cy+cz*cz-along*along>r*r)continue
+  if(along<from||along>end||cx*cx+cy*cy+cz*cz-along*along>r*r)continue
   // Keep light debris controllable while preserving projectile differences.
   propHit(+id,[cx+e[0],cy+e[1],cz+e[2]],along)
   const speed=Math.min(520,(melee?390:ammunition[gun.id].force)*.7/Math.max(4,r))
   m.debris[id]=[cx+e[0],cy+e[1],cz+e[2],speed*dir[0],speed*dir[1],115+speed*dir[2]*.4,0,r]
  }
+ if(later)return false
  if(!victim||f<1){
   if(!expired&&f>0&&f<1)mark(f*nearest,normal||e.map((_,j)=>w.hitNormal(j)))
-  return
+  return true
  }
  const head=!melee&&region==='head',through=!!path?.holes.length
  // Whoever shoots through a wall or smoke is not told that they hit: it would give the place away.
@@ -695,9 +720,9 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
  const dx=victim.p[0]-a.p[0],dy=victim.p[1]-a.p[1]
  const behind=melee&&dx*Math.cos(victim.yaw)+dy*Math.sin(victim.yaw)>.475*Math.hypot(dx,dy)
  const armor=victim.armor
- const amount=behind?(a.stab?blend(195,180,m.mix.damage):blend(a.slashDamage,90,m.mix.damage)):hitDamage(gun,region,nearest,a,path)
+ const amount=behind?(a.stab?blend(195,180,m.mix.damage):blend(a.slashDamage,90,m.mix.damage)):hitDamage(gun,region,nearest,as,path)
  shove(m,victim,dir,melee?knifeShove:ammunition[gun.id].force*shoveScale*(head?headShove:1),region,bone)
- if(hurt(m,a,victim,gun.id,amount,melee?'melee':region,melee?1.7:armorRatio(a,gun),through,shell,blindly)===false)return
+ if(hurt(m,a,victim,gun.id,amount,melee?'melee':region,melee?1.7:armorRatio(as,gun),through,shell,blindly)===false)return true
  // Extend the wall impact format with victim, headshot and armor contact.
  const last=m.impacts.at(-1)
  if(last?.[1]!==m.frame||last[2]!==a.id||last[10]!==victim.id){
@@ -708,6 +733,42 @@ function shoot(m,a,gun,pellet,seenFrame,zoomed,shell){
  }
  if(!blindly)a.hits++
  if(!victim.hp)kill(m,a,victim,gun.id,head,through)
+ return true
+}
+function farOff(from,dir,length,p){
+ const to=[p[0]-from[0],p[1]-from[1],p[2]+36-from[2]],along=Math.max(0,Math.min(length,to.reduce((s,v,j)=>s+v*dir[j],0)))
+ return to.reduce((s,v,j)=>s+(v-dir[j]*along)**2,0)>120**2
+}
+// Bullets that take time to arrive, for guns with a `bulletSpeed` (public/arms.js). They fly straight.
+const mostBullets=256
+function launchBullet(m,a,gun,e,dir,range,speed,shell){
+ let f=w.trace(...e,...dir.map(v=>v*range),0),far=f*range
+ const flight={}
+ const as={id:a.id,mix:a.mix,guns:a.guns,suppressed:{...a.suppressed},modes:{...a.modes},scoped:a.scoped}
+ if(f>0&&f<1&&weaponProfile(as,gun).penetration>0)far=penetrate(e,dir,range,gun,as,flight).stop
+ const id=m.lastBullet=(m.lastBullet||0)+1,round=(v,n)=>Math.round(v*n)/n
+ // Browsers work out the rest of the way by themselves, up to where the first thing stops it.
+ const record=[id,a.id,m.frame,...e.map(v=>round(v,16)),...dir.map(v=>round(v,1e5)),speed,Math.round(far)]
+ const b={id,record,gun,e,dir,as,range,speed,shell,flight,at:0}
+ if(flyOn(m,b))return
+ m.bullets??=[]
+ if(m.bullets.length>=mostBullets)m.bullets.shift()
+ m.bullets.push(b)
+}
+// One tick of the way. True once it is over.
+function flyOn(m,b){
+ const a=m.players[b.record[1]],{shell}=b,hits=a.hits,damage=shell?.damage,to=Math.min(b.range,b.at+b.speed/60)
+ const over=land(m,a,b.gun,b.e,b.dir,{range:b.range,shell,from:b.at,to,as:b.as,flight:b.flight})
+ b.at=to
+ if(shell){
+  shell.hits=(shell.hits||0)+a.hits-hits
+  if(shell.damage>damage)a.shellHit={frame:m.frame,hits:shell.hits,damage:shell.damage}
+ }
+ return over||to>=b.range
+}
+function advanceBullets(m){
+ for(const b of m.bullets||[])if(!m.result&&m.bullets.includes(b)&&flyOn(m,b)&&m.bullets)m.bullets=m.bullets.filter(o=>o!==b)
+ if(m.result||!m.bullets?.length)m.bullets=undefined
 }
 // What a player points at: the nearest of wall, prop and player, for modes.
 function look(m,id,reach){
@@ -730,15 +791,18 @@ export class Match{
   Object.defineProperty(this,'physics',{get:()=>physics?.failed?null:physics})
   this.size=size;this.freeze=freeze;this.score=[0,0];this.round=0
   this.mode=range?null:bindMode(this,factory,{shop,map,respawn:id=>this.respawn(id),look:(id,reach)=>look(this,id,reach),
+   bullets:{list:()=>(this.bullets||[]).map(b=>({id:b.id,from:b.as.id,weapon:b.gun.id,at:b.e.map((v,j)=>v+b.dir[j]*b.at),dir:[...b.dir],speed:b.speed})),
+    remove:id=>{const n=this.bullets?.length;this.bullets=this.bullets?.filter(b=>b.id!==id);return this.bullets?.length!==n}},
    explode:(at,by,power)=>{syncCover(this);explode(this,at,this.players[by],power);this.effects.push({kind:'he',p:at,start:this.frame,life:24})}})
   this.mix=this.mode?.mix??stock
+  this.guns=tune(this.mode?.weapons)
   this.reset()
  }
  respawn(id){
   const old=this.players[id]
   this.physics?.revive?.(id)
   const a={...spawn(old.team,this.round+Math.floor(id/2)),id,kills:old.kills,deaths:old.deaths,
-    hits:old.hits,dealt:old.dealt,roundShots:old.roundShots,style:old.style,spawnFrame:this.frame,game:old.game,mix:old.mix}
+    hits:old.hits,dealt:old.dealt,roundShots:old.roundShots,style:old.style,spawnFrame:this.frame,game:old.game,mix:old.mix,guns:old.guns}
   a.turn=(old.turn||0)+a.yaw-old.yaw
   loadout(a,old)
   this.players[id]=a
@@ -752,12 +816,13 @@ export class Match{
   this.players=Array.from({length:this.size*2},(_,id)=>{
    const prev=this.players?.[id]
    const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,
-    hits:0,dealt:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix}
+    hits:0,dealt:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix,guns:this.guns}
    loadout(a,prev)
    return a
   })
   this.routePlan=null
   this.contacts={}
+  this.bullets=this.timeScale=undefined
   this.lastHE=[]
   this.orders=[]
   this.frame=0;this.time=120*60;this.bomb=null;this.result='';this.round++;this.feed=[];this.thrown=[];this.effects=[];this.debris={};this.impacts=[];this.mark=0
@@ -798,7 +863,7 @@ export class Match{
   if(!a||!buyTime(this,a,map.zones))return 'Buy time ended or outside spawn'
   if(key==='auto'||key==='rebuy'){
    const options=a.team?['m4a1','famas','mp5','tmp']:['ak47','galil','mp5','mac10']
-   const best=options.find(k=>shop[k].cost<=a.cash)
+   const best=options.find(k=>gunOf(a,k).cost<=a.cash)
    const list=key==='rebuy'?a.rebuy:[!a.loadout[0]&&best,'helmet','vest','kit','he','flash','smoke']
    const cash=a.cash
    for(const k of list)if(k)purchase(a,k)
@@ -898,7 +963,7 @@ export class Match{
  win(t,reason){
   if(this.result)return
   this.score[t]++
-  this.thrown=[]
+  this.thrown=[];this.bullets=undefined
   this.losses[t]=0
   for(const a of this.players){
    a.buy=a.progress=a.windup=a.burstLeft=a.reload=a.attach=a.throwDelay=0
@@ -978,9 +1043,9 @@ export class Match{
    const code=a.loadout[a.weapon]
    if(a.rest>(reset[code]??14))a.burst=0
    settle(a,1)
-   cool(a,shop[code])
+   cool(a,gunOf(a,code))
    recoverTag(a)
-   recoverAccuracy(a,shop[code])
+   recoverAccuracy(a,gunOf(a,code))
   }
   this.physics?.tick(this)
   if(!this.physics)advanceDrops(this,w)
@@ -1004,6 +1069,7 @@ export class Match{
   }
   if(this.frame<=this.freeze)return
   advanceGrenades(this)
+  if(this.bullets)advanceBullets(this)
   if(this.result){this.thrown=[];return}
   if(!this.physics)for(const o of Object.values(this.debris)){
    if(!o[3]&&!o[4]&&!o[5])continue
@@ -1051,7 +1117,7 @@ export class Match{
    a.yaw=i.yaw;a.pitch=i.pitch
    if(a.delay)a.delay--
    this.swap(a,i)
-   const gun=shop[a.loadout[a.weapon]],cap=gun?.cap
+   const gun=gunOf(a,a.loadout[a.weapon]),cap=gun?.cap
    if(!i.fire||a.trigger!==gun?.id)a.trigger=null
    this.selectItem(a,i)
    this.flushMode(a)

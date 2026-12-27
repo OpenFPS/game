@@ -22,6 +22,9 @@ const requests={
  place:['players',5e3,({api},id,o)=>api.place(id,o??undefined)],
  speed:['players',5e3,({api},id,scale)=>api.speed(id,scale)],
  health:['players',5e3,({api},id,hp,armor)=>api.health(id,hp,armor??undefined)],
+ timeScale:['time',5e3,({api},scale)=>api.timeScale(scale)],
+ 'bullets.list':[null,5e4,({api})=>api.bullets.list()],
+ 'bullets.remove':['damage',2e4,({api},id)=>api.bullets.remove(id)],
  clock:['score',5e3,({api},ticks)=>api.clock(ticks)],
  finish:['score',5e3,({api},team,reason)=>api.finish(team,reason)],
  explode:['explosions',4e5,({api},at,o)=>api.explode(at,o??undefined)],
@@ -40,7 +43,7 @@ const requests={
 }
 const list=v=>Array.from(v??[])
 function view(m,api){
- return {frame:m.frame,freeze:m.freeze,time:m.time,round:m.round,score:list(m.score),size:m.size,result:m.result??'',bomb:m.bomb??null,
+ return {frame:m.frame,freeze:m.freeze,time:m.time,timeScale:m.timeScale??1,round:m.round,score:list(m.score),size:m.size,result:m.result??'',bomb:m.bomb??null,
   players:list(m.players).map(a=>person(a,api))}
 }
 function person(a,api){

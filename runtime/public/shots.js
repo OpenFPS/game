@@ -1,13 +1,13 @@
 // Which of your own clicks fire, known at once instead of after a round trip to the server.
 // Only for what you see and hear of your own gun. Hits, ammunition and recoil stay the server's.
-import {shop,cycleTicks} from './catalog.js'
+import {gunOf,cycleTicks} from './catalog.js'
 export function trigger(){
  let shots=0,heard=0,ammo=0,delay=0,due=0,error=0,held=false,ready=false,gun,me
  // Start again from what the server says, then replay the commands it has not played yet.
  function sync(player,able){
   me=player
   const [d=0,n=0,e=0,h=0]=me.wait||[]
-  gun=shop[me.loadout[me.weapon]]
+  gun=gunOf(me,me.loadout[me.weapon])
   ;({shots,ammo}=me);delay=d;due=n;error=e;held=!!h
   // A server from before this says nothing about the gun's clock. Its shots are heard when they arrive.
   ready=able&&!!me.wait&&!!me.hp&&!!gun?.cap&&!me.knife&&!me.c4&&!me.selected&&!me.reload&&!me.attach&&!me.progress&&!me.prime&&!(me.throwDelay>24)&&!me.modes?.[gun.id]

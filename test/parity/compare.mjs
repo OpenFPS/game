@@ -1,13 +1,13 @@
 // Did a change alter the game? npm run parity -- origin/main
 // Plays the recorded match, and bots on their own, on another commit and on the working copy.
 import {execFileSync} from 'node:child_process'
-import {mkdtempSync,rmSync,symlinkSync,existsSync} from 'node:fs'
+import {mkdtempSync,realpathSync,rmSync,symlinkSync,existsSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {parting} from './play.mjs'
 const ref=process.argv[2]??'origin/main',root=fileURLToPath(new URL('../../',import.meta.url))
 const git=(...a)=>execFileSync('git',['-C',root,...a],{encoding:'utf8'}).trim()
-const sha=git('rev-parse','--verify',ref+'^{commit}'),old=mkdtempSync(tmpdir()+'/parity-old-')
+const sha=git('rev-parse','--verify',ref+'^{commit}'),old=realpathSync(mkdtempSync(tmpdir()+'/parity-old-'))
 let changed=0
 try{
  git('worktree','add','--quiet','--detach','--force',old,sha)

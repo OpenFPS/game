@@ -12,7 +12,7 @@ import {trigger} from './shots.js'
 import {timeline} from './timeline.js'
 import {bindings} from './bindings.js'
 import {advance} from './movement.js'
-import {winsToMatch,shop,calls,radioGroups,scopes} from './catalog.js'
+import {winsToMatch,shop,gunOf,calls,radioGroups,scopes} from './catalog.js'
 import {settle,seen,calm} from './recoil.js'
 import {panels,icons} from './panels.js'
 import * as T from './three.module.min.js'
@@ -533,9 +533,11 @@ function groundItems(s,prior,mix){
 import {mixer} from './sound.js'
 import {clouds} from './smoke.js'
 import {told} from './mix.js'
+import {told as weaponStats} from './arms.js'
+import {worldNow,timeScale,setTimeScale} from './world-clock.js'
 import {bulletHoles} from './impacts.js'
 let mute=false
-let team,id,state,prev,yaw=0,pitch=0,fire=false,kick=0,round=-1,weapon=0,seq=0,stamp=0
+let team,id,state,prev,yaw=0,pitch=0,fire=false,kick=0,round=-1,weapon=0,seq=0,stamp=0,arrived=0
 let drift=0,secondary=false,altTap=false,notice='',noticeUntil=0
 let tuckUntil=0,jumpUntil=0,reloadUntil=0,tapped=false,unlocked=false,hit=0,shellUntil=0,hurt=0,lobby,joining=false,offline=false
 const keys=new Set(),buttons=[...document.querySelectorAll('#lobby .row button:not([id])')]
@@ -811,7 +813,7 @@ function receive(s){
   if(!s.error&&(shop[s.key]?.cap||['rebuy','auto'].includes(s.key)))equip(s.slot)
   if(!s.error&&shop[s.key]?.group==='Grenades'){armed=false;grenade=s.key}
   ui.receipt(s)
-  notice=s.error||(shop[s.key]?.name||'Loadout')+' purchased'
+  notice=s.error||(gunOf(state?.players[id],s.key)?.name||'Loadout')+' purchased'
   noticeUntil=performance.now()+1100
   return
  }
@@ -854,7 +856,10 @@ function receive(s){
  }
  // Poses and sounds both run on these times.
  const mix=told(s.mix)
- for(const a of s.players)a.mix=mix
+ const guns=weaponStats(s.weapons)
+ s.guns=guns
+ for(const a of s.players){a.mix=mix;a.guns=guns}
+ setTimeScale(s.timeScale)
  if(!s.range)updateDeaths(s,id)
  solidHulls.update(s.debris||{})
  prev=state||s
@@ -867,7 +872,7 @@ function receive(s){
  audio.snapshot(s,prev,id,me.hp?id:following??id,shots.heard);combat.receive(s,state,worldCode,id,shots.heard);shots.told();impacts(s,record=>combat.impact(record,id,s.players))
  if(me.acquired?.frame>prev.frame){
   if(me.acquired.draw)equip(me.acquired.slot)
-  notice='Picked up '+shop[me.acquired.code].name
+  notice='Picked up '+gunOf(me,me.acquired.code).name
   noticeUntil=performance.now()+950
  }
  if(old.hp&&!me.hp){clearInput();toggleRadio(false);night=false}
@@ -885,7 +890,7 @@ function receive(s){
   label($('shellHit'),shell.damage+' dmg · '+shell.hits+(shell.hits===1?' pellet':' pellets'))
  }
  if(old.hp>me.hp)hurt=performance.now()+280
- stamp=performance.now();state=s;remote.push(s,stamp)
+ stamp=performance.now();arrived=worldNow(stamp);state=s;remote.push(s,arrived)
  if(me.p.length<16)predicted.fill(0,me.p.length<10?8:10)
  predicted.set(me.p)
  pending=pending.filter(i=>i.seq>s.acks[id])
@@ -1079,10 +1084,10 @@ function pressAction(code){
   cancelPrime()
   return equip(armed?opts[(opts.indexOf(grenade)+1)%opts.length]:grenade)
  }
- if(code==='Space'||code==='KeyY')jumpUntil=performance.now()+50
- if(code==='KeyY')tuckUntil=performance.now()+550
+ if(code==='Space'||code==='KeyY')jumpUntil=worldNow()+50
+ if(code==='KeyY')tuckUntil=worldNow()+550
  keys.add(code)
- if(code==='KeyR')reloadUntil=performance.now()+250
+ if(code==='KeyR')reloadUntil=worldNow()+250
  if(code==='KeyN'&&state.players[id].nv)night=!night
  if(code==='KeyM')mute=audio.mute()
  if(code==='KeyL'&&!document.pointerLockElement)location.reload()
@@ -1265,9 +1270,9 @@ let hops=0,jumped=false
 let autoPressed=false
 function automatic(i){
  if(!touch.autoShoot()||pad.active||document.hidden||ui.active()||!chat.hidden||!$('radioMenu').hidden||
-    state.range||state.result||state.frame<=state.freeze||performance.now()-stamp>250||
+    state.range||state.result||state.frame<=state.freeze||performance.now()-stamp>250/Math.min(1,timeScale())||
     i.fire||i.secondary||i.reload||i.use||knife||c4||armed||priming)return false
- const me=state.players[id],code=me.loadout[weapon],gun=shop[code]
+ const me=state.players[id],code=me.loadout[weapon],gun=gunOf(me,code)
  if(!me.hp||me.blind||me.bolt||me.reload||me.progress||me.throwDelay||me.selected||me.knife||me.c4||
     !me.ammo||me.weapon!==weapon||!gun?.cap)return false
  if(autoPressed&&(!gun.fullAuto||me.modes?.[code]))return false
@@ -1279,7 +1284,7 @@ function sendInput(simulate=true){
  if(!state||offline)return
  const hop=hops>0&&!jumped
  if(hop)hops--
- const i={aspect:Math.round(camera.aspect*100)/100,deepScope:zoom===2||undefined,yaw,turn,pitch,knife,c4,seenFrame,grenade:armed?grenade:undefined,zoom:!!zoom&&!state.players[id].bolt,secondary:secondary||altTap,fire:fire||tapped,weapon,round,seq:++seq,f:touch.f||pad.f||key('KeyW')-key('KeyS'),r:touch.r||pad.r||key('KeyD')-key('KeyA'),jump:hop||performance.now()<jumpUntil||!!key('Space')||!!key('KeyY'),walk:pad.walk||either('Shift'),duck:either('Control')||!!key('KeyV')||!!key('KeyY')||performance.now()<tuckUntil,use:!!key('KeyE'),reload:performance.now()<reloadUntil||!!key('KeyR')}
+ const i={aspect:Math.round(camera.aspect*100)/100,deepScope:zoom===2||undefined,yaw,turn,pitch,knife,c4,seenFrame,grenade:armed?grenade:undefined,zoom:!!zoom&&!state.players[id].bolt,secondary:secondary||altTap,fire:fire||tapped,weapon,round,seq:++seq,f:touch.f||pad.f||key('KeyW')-key('KeyS'),r:touch.r||pad.r||key('KeyD')-key('KeyA'),jump:hop||worldNow()<jumpUntil||!!key('Space')||!!key('KeyY'),walk:pad.walk||either('Shift'),duck:either('Control')||!!key('KeyV')||!!key('KeyY')||worldNow()<tuckUntil,use:!!key('KeyE'),reload:worldNow()<reloadUntil||!!key('KeyR')}
  if(state.range){i.f=i.r=0;i.jump=false}
  autoPressed=simulate&&automatic(i)
  if(autoPressed)i.fire=true
@@ -1402,7 +1407,8 @@ function frame(now){
  }
  else{
   const s=state,me=s.players[id],watch=me.hp?me:s.players[following]||me
-  const motion=remote.read(now)
+  // `then` and `step` follow the match, which a mod may slow down. The rest is the player's own time.
+  const then=worldNow(now),step=dt*timeScale(),motion=remote.read(then,timeScale())
   seenFrame=Math.round(motion.from.frame+(motion.to.frame-motion.from.frame)*motion.mix)
   const mix=motion.mix
   updateDebris(motion.to,motion.from,mix)
@@ -1418,22 +1424,22 @@ function frame(now){
   pitch=clamp(pitch+(key('ArrowUp')-key('ArrowDown'))*dt*1.45,-1.54,1.54)
   // Run fixed prediction steps on the same clock as the display. Limit catch-up
   // after a pause and retain the fractional tick even when all inputs are acked.
-  debt+=dt
+  debt+=step
   while(debt>=tick){sendInput();debt-=tick}
   const active=me.hp&&!offline&&s.frame>s.freeze&&pending.length<foresight
   if(!active)localMotion.reset()
-  const pos=active?localMotion.sample(now,p,debt):p
-  const eyeZ=eyeHeight.sample(sim,p,pos,dt,viewer!==watch.id)
+  const pos=active?localMotion.sample(then,p,debt):p
+  const eyeZ=eyeHeight.sample(sim,p,pos,step,viewer!==watch.id)
   if(viewer!==watch.id)compression=0
   else if(p[6]&&lastVz< -160){
    compression=clamp((-lastVz-160)*.009,0,4.5)
-   landingAt=now
+   landingAt=then
   }
   lastVz=p[5]
-  const elapsed=(now-landingAt)/65
+  const elapsed=(then-landingAt)/65
   const dip=elapsed<8?compression*elapsed*Math.exp(1-elapsed):0
   viewer=watch.id
-  const age=clamp((now-stamp)*.06,0,6)
+  const age=clamp((then-arrived)*.06,0,6)
   // Bullets climb further than the view does.
   const aim=settle(me.go?{go:me.go,push:me.push,source:me.source,flick:me.flick,mix:me.mix}:calm(),age),[rise,sway]=seen(aim)
   kick=aim.recoil;drift=aim.drift
@@ -1455,7 +1461,7 @@ function frame(now){
     feet[a.id].z=-5000
     body.visible=!s.range&&actor.fellAt!=null&&a.id!==watch.id
     if(body.visible){
-     fallen(actor,a.rag?a:s.players[a.id],now,sim,motion.from.players[a.id],mix)
+     fallen(actor,a.rag?a:s.players[a.id],then,sim,motion.from.players[a.id],mix)
      bones[0].getWorldPosition(feet[a.id])
      bones[12].getWorldPosition(contact[a.id])
     }
@@ -1478,13 +1484,13 @@ function frame(now){
    body.rotation.z=shortest(old.yaw,a.yaw,mix)
    avatar.frame=motion.from.frame+(motion.to.frame-motion.from.frame)*mix
    avatar.clock=idlePhase(avatar.frame)
-   poseActor(avatar,a,old,mix,worldCode(a),worldGuns,now,dt,sim)
+   poseActor(avatar,a,old,mix,worldCode(a),worldGuns,then,step,sim)
    bones[14].getWorldPosition(lightPoint)
    heads[a.id].set(lightPoint.x,lightPoint.y,lightPoint.z+3,1)
    bones[31].getWorldPosition(muzzles[a.id])
    bones[3].getWorldPosition(feet[a.id]).z-=4
    bones[7].getWorldPosition(contact[a.id]).z-=4
-   combat.world(avatar,now)
+   combat.world(avatar,then)
    const sky=sunshine(avatar,avatar.bones[12].getWorldPosition(lightPoint),now,dt)
    for(const part of body.children)if(part.isSkinnedMesh)part.material.color.setRGB(.63+.37*sky,.67+.33*sky,.73+.27*sky)
    if(avatar.flash.visible){
@@ -1492,7 +1498,7 @@ function frame(now){
     if(lightPoint.distanceToSquared(camera.position)<450000&&lightVisible(lightPoint.x,lightPoint.y,lightPoint.z))pulse.set(lightPoint.x,lightPoint.y,lightPoint.z,avatar.flash.material.opacity)
    }
   }
-  const pistol=watch.weapon,code=watch.loadout[pistol],spec=shop[code]
+  const pistol=watch.weapon,code=watch.loadout[pistol],spec=gunOf(watch,code)
   const held=watch.throwDelay>24?watch.thrownKind:watch.selected?watch.selected:watch.c4||watch.progress&&!watch.team?'c4':watch.knife||!code?'knife':code
   scopeFov=held!==code||watch.bolt||watch.reload||watch!==me||!zoom?0:scopes[code]?.[Number(zoom)-1]||0
   const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:viewFov,sniping=!!scopeFov&&spec.group==='Snipers'
@@ -1505,8 +1511,8 @@ function frame(now){
   effects(motion.to,mix,motion.from)
   const fromCycle=motion.from.players[watch.id].cycle,toCycle=motion.to.players[watch.id].cycle
   const cycle=watch===me?me.cycle:(fromCycle+cycleDelta(fromCycle,toCycle)*mix+1)%1
-  const tip=firstPerson.update(watch,held,spec,now,dt,!!watch.hp&&!sniping,clamp((now-stamp)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle)
-  combat.render(watch,held,tip,muzzleLight,now,dt,yaw,$('hitDirection'),camera,view)
+  const tip=firstPerson.update(watch,held,spec,then,step,!!watch.hp&&!sniping,clamp((then-arrived)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle,dt)
+  combat.render(watch,held,tip,muzzleLight,then,step,yaw,$('hitDirection'),camera,view,s,motion.live)
   if(tip&&muzzleLight.intensity>0&&pulse.w<1){
    camera.updateMatrixWorld()
    lightPoint.copy(tip).applyMatrix4(camera.matrixWorld).sub(camera.position)
@@ -1514,7 +1520,7 @@ function frame(now){
    lightPoint.multiplyScalar(fraction*.92).add(camera.position)
    pulse.set(lightPoint.x,lightPoint.y,lightPoint.z,muzzleLight.intensity/78)
   }
-  const pickup=me.pickup==='c4'?'C4':shop[s.drops?.find(d=>d.id===me.pickup)?.code]?.name
+  const pickup=me.pickup==='c4'?'C4':gunOf(me,s.drops?.find(d=>d.id===me.pickup)?.code)?.name
   if(ui.section()==='pause'){
    $('nightButton').hidden=!me.hp||!me.nv
    label($('nightButton'),night?'Disable night vision':'Enable night vision')

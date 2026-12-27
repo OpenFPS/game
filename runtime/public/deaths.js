@@ -20,8 +20,8 @@ function icon(node,glyph,label){
  }
  node.append(mark)
 }
-function write(node,f,names,personal){
- const weapon=shop[f.weapon]?.name||({knife:'Knife',fall:'Fall',c4:'C4'})[f.weapon]||f.weapon
+function write(node,f,names,personal,guns){
+ const weapon=(guns?.[f.weapon]??shop[f.weapon])?.name||({knife:'Knife',fall:'Fall',c4:'C4'})[f.weapon]||f.weapon
  const self=f.from===f.to||f.weapon==='fall'
  if(personal){
   node.textContent=f.weapon==='fall'?'You fell to your death':f.weapon==='c4'?'Killed by the bomb':self?'Killed by your own '+weapon:'Killed by '+names[f.from]+'  ·  '+weapon
@@ -70,10 +70,10 @@ export function updateDeaths(s,id){
  feed.replaceChildren()
  for(const f of recent){
   const row=document.createElement('div')
-  write(row,f,s.names,false)
+  write(row,f,s.names,false,s.guns)
   feed.append(row)
  }
- if(fatal)write(death,fatal,s.names,true)
+ if(fatal)write(death,fatal,s.names,true,s.guns)
  else death.textContent=''
 }
 let feedKey=''

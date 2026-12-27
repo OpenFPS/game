@@ -2,6 +2,7 @@ import * as T from './three.module.min.js'
 import {library} from './actors.js'
 import {tracerEvery} from './catalog.js'
 import {throughLens} from './lens.js'
+import {worldNow} from './world-clock.js'
 
 export function combatFX(scene,hands,actors,tex){
  const flame=library.flash.map(name=>tex(name))
@@ -30,17 +31,18 @@ export function combatFX(scene,hands,actors,tex){
  // A short streak that flies from the tip of the gun to where a bullet landed. Rifles and
  // SMGs show every third, pistols and shotguns every one, snipers and Elites none.
  // Flat ribbons that face the camera, all in one draw call.
- const tracerSpeed=6000,tracerLength=110,most=24
- const ribbons=new T.BufferGeometry(),corners=new Float32Array(most*12)
+ const tracerSpeed=6000,tracerLength=110,most=24,mostRibbons=most+256
+ const ribbons=new T.BufferGeometry(),corners=new Float32Array(mostRibbons*12)
  ribbons.setAttribute('position',new T.BufferAttribute(corners,3).setUsage(T.DynamicDrawUsage))
- ribbons.setIndex(Array.from({length:most},(_,k)=>[0,1,2,2,1,3].map(n=>n+4*k)).flat())
+ ribbons.setIndex(Array.from({length:mostRibbons},(_,k)=>[0,1,2,2,1,3].map(n=>n+4*k)).flat())
+ let drawn=0
  const glow=new T.Mesh(ribbons,new T.MeshBasicMaterial({color:0xffdf9e,blending:T.AdditiveBlending,transparent:true,opacity:.75,depthWrite:false,fog:false,side:T.DoubleSide}))
  glow.frustumCulled=false;glow.visible=false;scene.add(glow)
  const tracers=Array.from({length:most},()=>({from:new T.Vector3(),to:new T.Vector3(),way:new T.Vector3(),shooter:null,at:0,end:0}))
  let streak=0
  function trace(id,shooter,x,y,z){
   const every=tracerEvery(shooter?.firedCode)
-  if(!every||id%every||shooter.suppressed?.[shooter.firedCode]||shooter.firedCode==='tmp')return
+  if(!every||id%every||shooter.suppressed?.[shooter.firedCode]||shooter.firedCode==='tmp'||shooter.guns?.[shooter.firedCode]?.custom.bulletSpeed)return
   const tracer=tracers[streak++%most]
   tracer.to.set(x,y,z)
   // It leaves with the next frame, once everybody stands where that frame shows them.
@@ -60,8 +62,47 @@ export function combatFX(scene,hands,actors,tex){
   return out.set(px,py,pz+height-13)
  }
  const near=new T.Vector3(),side=new T.Vector3(),spot=new T.Vector3()
+ // A strip of light from `tail` to `head`, facing the camera.
+ function ribbon(tail,head,camera,size=1){
+  if(drawn>=mostRibbons)return
+  line.subVectors(head,tail)
+  for(const [k,end] of [tail,head].entries()){
+   near.subVectors(end,camera.position)
+   const away=near.length()
+   side.crossVectors(line,near)
+   if(side.lengthSq()<1e-6)side.setFromMatrixColumn(camera.matrixWorld,0)
+   // As thin next to your gun as further away, and never thinner than a pixel or so.
+   side.setLength(size*Math.max(Math.min(.275,away*.003),away*.0009))
+   for(const [m,sign] of [-1,1].entries()){
+    const c=(drawn*4+k*2+m)*3
+    corners[c]=end.x+sign*side.x;corners[c+1]=end.y+sign*side.y;corners[c+2]=end.z+sign*side.z
+   }
+  }
+  drawn++
+ }
+ // Bullets that take their time. The host says once how each one flies, and `live` is its clock now.
+ // They leave the tip of the gun and join their true path on the way.
+ const flying=new Map(),spot2=new T.Vector3(),line=new T.Vector3()
+ function flyBullets(list,live,players,watch,tip,camera,view){
+  for(const id of flying.keys())if(!list?.some(b=>b[0]===id))flying.delete(id)
+  for(const [id,by,born,x,y,z,u,v,w,speed,far] of list||[]){
+   const at=Math.min(far,Math.max(0,live-born+1)*speed/60)
+   if(!players[by])continue
+   let own=flying.get(id)
+   if(!own){
+    muzzle(spot,players[by],watch,tip,camera,view)
+    flying.set(id,own={at,off:[spot.x-x-u*at,spot.y-y-v*at,spot.z-z-w*at]})
+   }
+   const length=Math.min(110,Math.max(9,speed*.025)),join=Math.max(1,Math.min(500,.8*(far-own.at)))
+   const put=(out,d)=>{
+    const left=Math.max(0,1-Math.max(0,d-own.at)/join)
+    return out.set(x+u*d+own.off[0]*left,y+v*d+own.off[1]*left,z+w*d+own.off[2]*left)
+   }
+   const tail=Math.max(own.at,at-length)
+   if(at-tail>.5)ribbon(put(spot2,tail),put(spot,at),camera,1.7)
+  }
+ }
  function flyTracers(watch,tip,camera,view,dt){
-  let n=0
   for(const tracer of tracers){
    const {from,to,way}=tracer
    if(tracer.at>=tracer.end)continue
@@ -71,23 +112,9 @@ export function combatFX(scene,hands,actors,tex){
     if(tracer.end<96){tracer.at=tracer.end;continue}
    }
    const head=Math.min(tracer.end,tracer.at+tracerLength)
-   for(const [k,along] of [tracer.at,head].entries()){
-    spot.copy(from).addScaledVector(way,along);near.subVectors(spot,camera.position)
-    const away=near.length()
-    side.crossVectors(way,near)
-    if(side.lengthSq()<1e-6)side.setFromMatrixColumn(camera.matrixWorld,0)
-    // As thin next to your gun as further away, and never thinner than a pixel or so.
-    side.setLength(Math.max(Math.min(.275,away*.003),away*.0009))
-    for(const [m,sign] of [-1,1].entries()){
-     const c=(n*4+k*2+m)*3
-     corners[c]=spot.x+sign*side.x;corners[c+1]=spot.y+sign*side.y;corners[c+2]=spot.z+sign*side.z
-    }
-   }
-   tracer.at+=tracerSpeed*dt;n++
+   ribbon(spot2.copy(from).addScaledVector(way,tracer.at),spot.copy(from).addScaledVector(way,head),camera)
+   tracer.at+=tracerSpeed*dt
   }
-  glow.visible=n>0
-  if(!n)return
-  ribbons.setDrawRange(0,n*6);ribbons.attributes.position.needsUpdate=true
  }
  let cursor=0,cloud=0,bearing=0,until=0
  function impact(record,self,players){
@@ -123,11 +150,11 @@ export function combatFX(scene,hands,actors,tex){
   }
  }
  function shot(a,code,index){
-  actors[a.id].shot=code==='knife'||code==='tmp'||a.suppressed?.[code]||code.endsWith('_sil')?null:{at:performance.now(),code,index}
+  actors[a.id].shot=code==='knife'||code==='tmp'||a.suppressed?.[code]||code.endsWith('_sil')?null:{at:worldNow(),code,index}
  }
  // Your own shots up to `heard` have been shown already.
  function receive(s,prev,worldCode,self,heard=0){
-  const now=performance.now()
+  const now=worldNow()
   if(!prev){
    until=0
    for(const p of clouds)p.sprite.visible=false
@@ -166,15 +193,19 @@ export function combatFX(scene,hands,actors,tex){
   const tips=library.weapons[current][1]
   flash.position.fromArray(tips[actor.shot.index%tips.length])
  }
- function render(watch,held,tip,light,now,dt,yaw,indicator,camera,view){
+ function render(watch,held,tip,light,now,dt,yaw,indicator,camera,view,s,live){
   const visible=tip&&show(local,actors[watch.id],held,now,8)
   if(visible){
    local.position.copy(tip)
    light.position.copy(tip);light.intensity=78*local.material.opacity
   }else{local.visible=false;light.intensity=0}
-  indicator.style.opacity=T.MathUtils.clamp((until-now)/360,0,1)
-  if(until>now)indicator.style.transform='translate(-50%,-50%) rotate('+(yaw-bearing)+'rad)'
+  indicator.style.opacity=T.MathUtils.clamp((until-performance.now())/360,0,1)
+  if(until>performance.now())indicator.style.transform='translate(-50%,-50%) rotate('+(yaw-bearing)+'rad)'
+  drawn=0
   flyTracers(watch,tip,camera,view,dt)
+  if(s.bullets||flying.size)flyBullets(s.bullets,live,s.players,watch,tip,camera,view)
+  glow.visible=drawn>0
+  if(drawn){ribbons.setDrawRange(0,drawn*6);ribbons.attributes.position.needsUpdate=true}
   for(const puff of clouds){
    const {sprite}=puff
    if(!sprite.visible)continue
