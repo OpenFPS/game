@@ -6,6 +6,52 @@
 #reticle>:not(button){grid-column:1/-1}
 #panel#panel #reticle>button{margin:0;justify-content:center;text-align:center}
 
+/* Every screen: one typeface, nothing to read under 14 pixels, and settings in tidy rows. */
+#lobby#lobby :is(label,#kind,#load,#openArmory span,footer),#panel#panel :is(label,p,footer,#equipped,#receipt,#remaining,#items em,#skinProgress,.profileNote){font-family:var(--ui);font-size:14px;line-height:1.4;letter-spacing:0;opacity:1}
+#lobby#lobby :is(#kind,label){font-weight:600;letter-spacing:.4px}
+#lobby#lobby #kind{font-size:13px}
+#lobby#lobby #load{min-height:20px}
+#panel#panel :is(p,footer,#remaining,#items em){color:#d5dccb}
+#panel#panel label{color:#e6ebdc;font-weight:500}
+#panel#panel :is(button,select,input){font-family:var(--ui)}
+#panel#panel button{font-size:14px}
+#panel#panel :is(#matchMetal,#resetParts,#equipStyle,#viewTools button,#partsEditor [aria-controls],#partsEditor strong,#weaponTypes button,#finishKinds button,.placing,#previewSilencer,#motionChoice){font-size:14px;line-height:1.25}
+#panel#panel :is(#weaponRail button,#weaponNumber,#weaponTypes button){font-size:13px;letter-spacing:0}
+#panel#panel :is(#fields,#scopeFields) span{font:14px var(--ui);font-variant-numeric:tabular-nums}
+#panel#panel input[type=checkbox]{flex:none;width:20px;height:20px;margin:0;accent-color:#ffce75}
+#panel#panel input[type=range]{height:32px;margin:0;padding:0;border:0;background:none;accent-color:#ffce75}
+#panel#panel input[type=color]{height:32px;padding:3px}
+#panel#panel input[type=number]{height:36px;margin:0;padding:4px 10px;font-size:15px}
+#session#session>*{font-size:14px}
+#admission#admission .hostForm small{font-size:13px;letter-spacing:.06em}
+#helpKeys#helpKeys,#shopKeys#shopKeys{display:flex;flex-wrap:wrap;gap:6px 14px}
+.mobile :is(#helpKeys#helpKeys#helpKeys,#shopKeys#shopKeys#shopKeys){display:none}
+:is(#helpKeys,#shopKeys) span{white-space:nowrap}
+:is(#helpKeys,#shopKeys) kbd{display:inline-block;min-width:22px;margin-right:4px;padding:1px 5px;font:600 13px/1.4 var(--ui);text-align:center;color:#ffe2a6;background:#161c17;border:1px solid #ffffff30;border-radius:3px}
+#displayPrefs#displayPrefs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:8px 28px;margin:14px 0 18px}
+#displayPrefs#displayPrefs label{display:grid;grid-template-columns:128px minmax(0,1fr);align-items:center;gap:12px;min-width:0;min-height:36px}
+#displayPrefs#displayPrefs :is(select,input){margin:0;width:100%}
+body #displayPrefs#displayPrefs label:has([type=checkbox]){display:flex}
+body.mobile #displayPrefs#displayPrefs .mouseSetting,body:not(.mobile) #displayPrefs#displayPrefs .touchSetting{display:none}
+#displayPrefs#displayPrefs #mouseMatch{justify-content:center}
+#panel#panel :is(#fields,#scopeFields) label{display:grid;grid-template-columns:120px minmax(0,1fr) 34px;gap:12px;height:auto;min-height:36px}
+#panel#panel :is(#fields,#scopeFields) :is(select,input:not([type=checkbox])){margin:0;width:100%}
+#panel#panel :is(#fields,#scopeFields) select{grid-column:2/-1}
+#panel#panel :is(#fields,#scopeFields) [type=checkbox]{justify-self:start}
+:is(#fields,#scopeFields) select+span{display:none}
+#panel#panel :is(#prevWeapon,#nextWeapon,#prevGloveModel,#nextGloveModel,#prevGloveGun,#nextGloveGun){font-size:24px;line-height:1}
+#panel#panel #partOptions summary{min-height:32px;padding:6px 0;box-sizing:border-box;font-size:15px}
+#soundpanel#soundpanel label{grid-template-columns:150px minmax(0,1fr) 48px;padding:6px 0;min-height:44px}
+#panel#panel .padPrefs label{display:grid;gap:4px;align-content:start}
+#panel#panel .padPrefs select{margin:0}
+#panel#panel .padGuide label{color:var(--paper);background:#2c372a}
+/* What you cannot buy stays readable, and a price you cannot pay is red. */
+#panel#panel #items button:disabled{opacity:1;color:#b9c0ae;background:#2f392c}
+#panel#panel #items button:disabled :is(em,i){color:#a9b19e}
+#panel#panel #items .costly strong{color:#ff9d8a}
+#panel#panel :is(#auto,#rebuy):disabled{opacity:1;color:#a9b19e}
+#panel#panel #partsEditor button:disabled{opacity:.75}
+
 /* Fingers: nothing to tap under 44 pixels, nothing to read under 13. */
 @media(pointer:coarse),(max-width:640px),(max-height:520px){
  #panel#panel :is(button,select){min-height:44px}

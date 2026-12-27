@@ -57,11 +57,18 @@ export function bindings(){
   }
  }catch{}
  const label=k=>pretty(map[k])
+ // Each key and its action stay on one line together.
+ const keycaps=(box,list)=>box.replaceChildren(...list.map(([codes,title])=>{
+  const pair=document.createElement('span')
+  for(const code of codes){const cap=document.createElement('kbd');cap.textContent=label(code);pair.append(cap)}
+  pair.append(' '+title)
+  return pair
+ }))
  function refresh(){
   reverse=new Map(Object.entries(map).map(([k,v])=>[v,k]))
   const key=label
-  $('helpKeys').textContent=[['KeyW','KeyA','KeyS','KeyD'].map(key).join(' ')+'  Move',key('Space')+'  Jump',key('KeyY')+'  Crouch jump',key('ShiftLeft')+'  Walk',key('ControlLeft')+' / '+key('KeyV')+'  Crouch',key('KeyF')+'  Fullscreen',key('Tab')+'  Scores',['KeyZ','KeyX','KeyC'].map(key).join(' / ')+'  Radio',key('KeyK')+'  Aim settings',key('KeyB')+'  Buy',key('KeyQ')+'  Last item',key('Enter')+'  Chat',key('KeyU')+'  Team chat',key('KeyR')+'  Reload',mapInfo.goal==='Hostage rescue'?key('KeyE')+'  Lead a hostage':'Hold '+key('KeyE')+'  Plant or defuse'].join('　 ·　')
-  $('shopKeys').textContent=['Digit1','Digit2','Digit3','Digit4','Digit5','KeyG','KeyH','KeyN'].map(k=>key(k)+'  '+actions[k]).join('　 ')
+  keycaps($('helpKeys'),[[['KeyW','KeyA','KeyS','KeyD'],'Move'],[['Space'],'Jump'],[['KeyY'],'Crouch jump'],[['ShiftLeft'],'Walk'],[['ControlLeft','KeyV'],'Crouch'],[['KeyR'],'Reload'],[['KeyB'],'Buy'],[['KeyQ'],'Last item'],[['KeyE'],mapInfo.goal==='Hostage rescue'?'Lead a hostage':'Hold to plant or defuse'],[['Tab'],'Scores'],[['KeyZ','KeyX','KeyC'],'Radio'],[['Enter'],'Chat'],[['KeyU'],'Team chat'],[['KeyK'],'Aim settings'],[['KeyF'],'Fullscreen']])
+  keycaps($('shopKeys'),['Digit1','Digit2','Digit3','Digit4','Digit5','KeyG','KeyH','KeyN'].map(k=>[[k],actions[k]]))
   $('auto').firstElementChild.textContent='A / '+key('F1')+'　'
   $('rebuy').firstElementChild.textContent='R / '+key('F2')+'　'
   $('audioKeys').textContent=key('KeyM')+' mutes audio during play. Press '+key('KeyJ')+' to reopen these controls.'

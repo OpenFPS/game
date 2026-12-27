@@ -221,7 +221,7 @@ export function panels(get,command,release,resume,sfx,loadout){
   tabs[7].dataset.icon=icons[a.loadout[1]]||icons.usp
   for(const b of tabs)b.classList.toggle('selected',b.textContent===categories[category])
   $('items').replaceChildren()
-  $('hint').textContent=sub?'Choose item   /   Backspace returns to categories':'Choose category   /   0 cancels'
+  $('hint').textContent=sub?'Press a number to buy. Backspace goes back to the categories.':'Press a number to choose a category. 0 closes the menu.'
   const list=slots(a.team)[category]
   for(const [index,key] of list.entries()){
    const item=gunOf(a,key)
@@ -233,6 +233,7 @@ export function panels(get,command,release,resume,sfx,loadout){
    if(item.group==='Grenades')desc.textContent+='  ·  '+a.grenades[item.id]+' held'
    info.append(desc)
    cost.textContent=reason&&reason!=='Not enough cash'?reason:'$'+price(a,item)
+   b.classList.toggle('costly',reason==='Not enough cash')
    b.title=reason;b.disabled=!a.buy||!!reason
    b.onclick=()=>buy(item.id)
    const glyph=document.createElement('i')
