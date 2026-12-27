@@ -1,10 +1,13 @@
 import {api,site} from './project.js'
 // Shared by the static directory and the launch client. Never accept an
 // endpoint, launch path or hostname from a listing or a query string.
-export const modes=['classic']
+// Every public game, the map it is played on and its port on the match host.
+export const liveGames={classic:{map:'dust2',port:8911},office:{map:'office',port:8912}}
+export const modes=Object.keys(liveGames)
+export const liveFor=map=>modes.find(id=>liveGames[id].map===map)
 // Rooms of a game that is gone. A match host from before may still list them.
 const retired=id=>typeof id==='string'&&/^(quickdraw(-[0-9a-f]{32})?|range-[0-9a-f]{64})$/.test(id)
-export const sessionMode=id=>typeof id==='string'&&/^classic-[0-9a-f]{32}$/.test(id)?id.split('-')[0]:null
+export const sessionMode=id=>typeof id==='string'&&/^(classic|office)-[0-9a-f]{32}$/.test(id)?id.split('-')[0]:null
 function socket(base,id){
   if(sessionMode(id))return base+'/v1/play/'+sessionMode(id)+'?session='+id
   return modes.includes(id)?base+'/v1/play/'+id:null
@@ -15,7 +18,7 @@ export const publicSocketOrigin=publicOrigin.replace('https:', 'wss:')
 export const localOrigin='http://127.0.0.1:8091'
 export function endpoints(kind,origin){
   if(kind==='local'&&origin===localOrigin)return {api:'http://127.0.0.1:8093/v1/rooms',
-    socket:id=>socket('ws://127.0.0.1:8911',id)}
+    socket:id=>socket('ws://127.0.0.1:'+liveGames[sessionMode(id)??id]?.port,id)}
   if(kind==='public'&&siteOrigins.includes(origin))return {api:publicOrigin+'/v1/rooms',
     socket:id=>socket(publicSocketOrigin,id)}
 }

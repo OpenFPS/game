@@ -11,6 +11,9 @@ test('live launch routes are fixed and isolated by deployment',()=>{
   assert.equal(endpoints('public',origin).socket('classic'),'wss://api.openfps.gg/v1/play/classic')
   assert.equal(endpoints('local',localOrigin).socket('classic'),'ws://127.0.0.1:8911/v1/play/classic')
   assert.equal(endpoints('public',origin).socket('https://example.com'),null)
+  assert.equal(endpoints('public',origin).socket('office'),'wss://api.openfps.gg/v1/play/office')
+  assert.equal(endpoints('local',localOrigin).socket('office-'+'1'.repeat(32)),'ws://127.0.0.1:8912/v1/play/office?session=office-'+'1'.repeat(32))
+  assert.equal(endpoints('local',localOrigin).socket('constructor'),null)
 })
 test('discovery only accepts consistent occupancy and discards launch data',()=>{
   const r={id:'classic',capacity:10,players:2,active:true,url:'https://example.com'}

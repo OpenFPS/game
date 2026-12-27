@@ -35,7 +35,7 @@ const addresses=interfaces.map(a=>a.address)
 const live=process.env.LIVE_MODE
 const lan=process.argv.includes('--lan')
 if(live){
- if(lan||!process.send||!process.env.LIVE_ORIGIN||live!=='classic')throw Error('Invalid live room')
+ if(lan||!process.send||!process.env.LIVE_ORIGIN||live!==(mapName==='dust2'?'classic':mapName))throw Error('Invalid live room')
  process.once('disconnect',()=>process.exit())
 }
 const ip=lan?(process.env.LAN_IP||addresses[0]):'127.0.0.1'

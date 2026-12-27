@@ -1,5 +1,5 @@
 import {packPhysics} from './pack-physics.mjs'
-import {publicSocketOrigin} from '../live.js'
+import {liveGames,publicSocketOrigin} from '../live.js'
 import {copyFileSync as copy, readFileSync,writeFileSync as write,mkdirSync,readdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
@@ -42,7 +42,7 @@ export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
   }
   copy(root+'LICENSE',dest+'/LICENSE')
   copy(root+'pages/solo/session.js',dest+'/public/session.js')
-  const sockets=live==='public'?publicSocketOrigin:live==='local'?'ws://127.0.0.1:8911 ws://127.0.0.1:8093':''
+  const sockets=live==='public'?publicSocketOrigin:live==='local'?[8093,...Object.values(liveGames).map(g=>g.port)].map(port=>'ws://127.0.0.1:'+port).join(' '):''
   const policy=`default-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://*.github.io ${sockets}`
   const html=read('public/index.html')
   const script=html.match(/<script type=module>([\s\S]*?)<\/script>/)

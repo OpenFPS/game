@@ -1,16 +1,16 @@
 import {live} from '../../deployment.js'
-import {endpoints,launch} from '../../live.js'
+import {endpoints,launch,liveFor} from '../../live.js'
 import {browser,site} from '../../project.js'
 import {asked,fetchMod,link as naming} from '../../listing.js'
 import * as serverless from './direct.js'
-import {mapInfo} from './maps.js'
+import {mapInfo,mapName} from './maps.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
 export let endpoint,peer
 let issue='',wanted
 // Somebody else's game: {name, digest, code, info} once it is here and checked.
 export let given
-try{endpoint=launch(live,location.origin,mode,query)}catch(error){issue=error.message}
+try{endpoint=launch(live,location.origin,liveFor(mapName),query)}catch(error){issue=error.message}
 try{
   wanted=asked(query)
   if(wanted&&(mode!=='classic'||endpoint))throw Error('Invalid game link.')
@@ -151,7 +151,7 @@ function setup(button){
   }
   async function begin(params,credentials,friend){
     if(given){for(const [k,v] of Object.entries(naming(given)))params.set(k,v);friend.given=given}
-    const socket=friend?null:launch(live,location.origin,mode,params)
+    const socket=friend?null:launch(live,location.origin,liveFor(mapName),params)
     pass.value=''
     pending=true
     for(const el of form.elements)if(el.id!=='cancelHost')el.disabled=true
