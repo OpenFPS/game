@@ -18,7 +18,7 @@ import {ready,connect} from './webrtc.mjs'
 import {snapshot} from './snapshot.mjs'
 import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
-import {mapName} from './public/maps.js'
+import {mapName,teamSize} from './public/maps.js'
 import {mapPage} from './map-page.mjs'
 // A mod from docs/sdk.md: GAME_MODE=sdk/breakables.mjs, or the one in public/mod.js. It runs in a sandbox,
 // and never in public matches.
@@ -273,7 +273,7 @@ function receive(s,i){
  if(typeof i.resume==='string')return resume(s,i)
  if(i.team!==0&&i.team!==1)return
  if(!seats.length){
-  const size=[1,2,3,4,5].includes(i.size)?i.size:2
+  const size=teamSize(i.size)
   seats=Array(size*2).fill(null)
   match=new Match(size,180,arenaPhysics(),mode?.createMode)
   match.onKill=(id,code)=>{

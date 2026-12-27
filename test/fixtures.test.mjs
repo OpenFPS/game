@@ -5,7 +5,7 @@ process.env.GAME_MAP='office'
 const {Match,map,path}=await import('../runtime/match.mjs')
 const {createPhysics}=await import('../runtime/vphysics.mjs')
 const {snapshot}=await import('../runtime/snapshot.mjs')
-const {plans}=await import('../runtime/tactics.mjs')
+const {plans,found}=await import('../runtime/tactics.mjs')
 const {clear}=await import('../runtime/sight.mjs')
 const {belowCeiling}=await import('../runtime/public/local-motion.js'),{readFileSync}=await import('node:fs')
 const solids=readFileSync(new URL('../runtime/public/'+map.collision,import.meta.url)),look=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(new URL('../runtime/public/motion.wasm',import.meta.url)))).exports
@@ -129,10 +129,11 @@ test('the soda machines sell five cans each, one at a time',()=>{
  assert.equal(cans(),5);for(const id of map.soda[0][6])assert(at(m,id)[2]>-200,'the can lies on the floor at '+at(m,id))
 })
 test('wherever bots are sent is on the ground, and a path leads there',()=>{
- const {attack,guard,cutoff}=plans.office
- for(const to of [...attack.flat(),...guard,...cutoff])for(const side of map.spawns){
-  const {found,ground}=path(side[0],to)
-  assert(found,'nobody gets to '+to);assert(Math.abs(ground-to[2])<8,to+' is not on the ground at '+ground)
+ const {attack,cutoff}=plans.office,posts=Object.values(found()).flat().map(p=>p.at)
+ assert(posts.length>100)
+ for(const to of [...attack.flat(),...posts,...cutoff])for(const side of map.spawns){
+  const {found:way,ground}=path(side[0],to)
+  assert(way,'nobody gets to '+to);assert(Math.abs(ground-to[2])<8,to+' is not on the ground at '+ground)
  }
 })
 test('nobody sees through the ceiling, wherever they jump from',()=>{

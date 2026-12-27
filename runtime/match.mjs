@@ -7,7 +7,7 @@ import {ammunition} from './ammunition.mjs'
 import {eyeFloor,belowCeiling} from './public/local-motion.js'
 import {location,landmarks} from './locations.mjs'
 import {map,mapName,nav} from './arena.mjs'
-import {pursue,escorting} from './tactics.mjs'
+import {pursue,escorting,plantSpot,hold,lookout,assist,survey} from './tactics.mjs'
 import {strideLength} from './public/gait.js'
 import {advance,tag,recoverTag} from './public/movement.js'
 import {drop,recover,onDeath,checkPickup,advanceDrops} from './equipment.mjs'
@@ -325,8 +325,23 @@ export function routePlan(s){
  return {site:route&1,viaMid:!!(route&2),flankMid:!!(x&4),defense:(x>>>3)&1,
   flankSeat:(s.carrier+(x&16?2:4))%(2*s.size),guardOffset:x>>>8}
 }
+// Where somebody on the way from the other side's spawn to this spot first comes into view.
+const defenders=dust?1:0
+function threat(p){
+ const steps=distancesTo(nearest(p)),seen=q=>w.trace(p[0],p[1],p[2]+60,q[0]-p[0],q[1]-p[1],groundAt(nearest([...q,p[2]]).c,q)-p[2],0)===1
+ for(let n=nearest(map.spawns[1-defenders][0]),k=0;n&&k<200;k++){
+  const door=steps.get(n)
+  if(!door)return
+  if(Math.hypot(door[0]-p[0],door[1]-p[1])<1400&&seen([door[0],door[1]]))return door
+  n=nav[door.way.split('>')[1]]
+ }
+}
+// Wherever in a site the bomb can be put down.
+export const plantable=Object.fromEntries((dust?['A','B']:[]).map(k=>[k,nodes.map(n=>n.mid).filter(p=>site(p)===k&&w.trace(p[0],p[1],p[2]+2,0,0,0,72)>0)]))
+// Every place worth holding, found once. Both teams can walk there and back.
+const places=survey({nodes,trace:w.trace,threat,reachable:p=>map.spawns.every(([start])=>path(start,p).found&&path(p,start).found)})
 function guardPost(a,s,plan){
- const bomb=s.bomb,positions=guards[Number(bomb[0]<0)]
+ const bomb=s.bomb,b=Number(bomb[0]<0),positions=guards[b].concat((places[b?'b':'a']??[]).map(p=>p.at))
  const start=(plan.guardOffset+Math.floor(a.id/2))%positions.length
  let best,score=-1
  for(let j=0;j<positions.length;j++){
@@ -374,8 +389,6 @@ function ai(a,b,s,visible,heard,inputs){
  // Defenders rotate between sites or investigate their last sighting.
  // Never route to an unseen enemy's live position.
  const recent=a.lastSeen&&s.frame-a.lastSeen[3]<240
- const defendB=(Math.floor(a.id/2)+plan.defense+Math.floor(s.frame/1200))%2
- const defense=sites[defendB]
  // Guard a reachable angle with a clear line to the device instead of a blind corner.
  if(s.bomb&&!a.team&&!a.post)a.post=guardPost(a,s,plan)
  const covering=a.team&&s.bomb&&s.players.some(mate=>mate!==a&&mate.team&&mate.hp&&mate.progress>0)
@@ -384,7 +397,7 @@ function ai(a,b,s,visible,heard,inputs){
  const reaction=botReaction(s,a.id)
  const peek=a.heardDefuse!=null&&s.frame-a.heardDefuse>=reaction&&s.frame-a.heardDefuse<reaction+300
  const post=peek?null:covering?guards[Number(s.bomb[0]<0)][Math.floor(a.id/2)]:a.post
- let goal=dust?post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:defense):recent&&!escorting(a,s)?a.lastSeen:pursue(a,s,plan)
+ let goal=dust?post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:assist(a,s)??hold(a,s).at):recent&&!escorting(a,s)?a.lastSeen:pursue(a,s,plan)
  let holding=false
  if(leader){
   const separation=dist(p,leader.p)
@@ -401,6 +414,11 @@ function ai(a,b,s,visible,heard,inputs){
    while(a.leg<plan.length&&dist(p,plan[a.leg])<94)a.leg++
    goal=plan[a.leg]||goal
   }
+ }
+ // The carrier takes the bomb to a spot of its own, unless somebody shoots or the time runs out.
+ let plant=null
+ if(dust&&s.carrier===a.id&&!s.bomb&&(goal===sites[0]||goal===sites[1])&&dist(p,goal)<650&&s.time>1500&&!recent){
+  goal=plant=plantSpot(s,plantable[goal===sites[1]?'B':'A'])
  }
  const free=!!s.mode?.free
  if(free&&!order&&!s.bomb)goal=roam(a,s)
@@ -445,6 +463,7 @@ function ai(a,b,s,visible,heard,inputs){
   const [x,y]=covering?(s.bomb[0]<0?[-1890,1850]:[1350,1650]):s.bomb
   yaw=Math.atan2(y-p[1],x-p[0])
  }
+ else if(a.stand&&goal===a.stand.at&&dist(p,goal)<120)yaw=lookout(a,s)
  // Damped shortest-arc acquisition. Travel follows the route independently.
  const turn=Math.atan2(Math.sin(yaw-a.yaw),Math.cos(yaw-a.yaw))
  const limit=visible?.087:.063
@@ -454,7 +473,7 @@ function ai(a,b,s,visible,heard,inputs){
  // Fight an exposed threat while a defuse can still be restarted.
  const duration=a.kit?300:600
  const safe=!visible||(a.team?s.bomb&&(s.time<duration+60||duration-a.progress<=75):a.progress>75)
- const use=!covering&&safe&&(a.team?s.bomb&&dist(p,s.bomb)<76:s.carrier===a.id&&site(p))
+ const use=!covering&&safe&&(a.team?s.bomb&&dist(p,s.bomb)<76:s.carrier===a.id&&site(p)&&(!plant||dist(p,plant)<48||a.progress>0))
  const range=Math.hypot(...delta),age=s.frame-a.spotted-reaction
  const onTarget=Math.abs(pitch+a.recoil-Math.atan2(delta[2],Math.hypot(delta[0],delta[1])))<Math.atan2(25,range)&&Math.abs(Math.atan2(Math.sin(yaw+a.drift-Math.atan2(delta[1],delta[0])),Math.cos(yaw+a.drift-Math.atan2(delta[1],delta[0]))))<Math.atan2(16,range)
  const burst=age%(range>900?41:35)<(range>900?7:14)

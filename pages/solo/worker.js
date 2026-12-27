@@ -1,3 +1,4 @@
+import {teamSize} from './public/maps.js'
 import {loadWorld} from './world.js'
 import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
@@ -34,7 +35,7 @@ function tick(){
   setTimeout(tick,Math.max(0,next-performance.now()))
 }
 function join(i){
-  const size=[1,2,3,4,5].includes(i.size)?i.size:2
+  const size=teamSize(i.size)
   id=Number(i.team===1)
   match=new Match(size,180,world,mod?.createMode)
   match.spreadSeed=crypto.getRandomValues(new Uint32Array(1))[0]

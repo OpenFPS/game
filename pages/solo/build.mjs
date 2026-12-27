@@ -1,6 +1,6 @@
 import {packPhysics} from './pack-physics.mjs'
 import {liveGames,publicSocketOrigin} from '../live.js'
-import {copyFileSync as copy, readFileSync,writeFileSync as write,mkdirSync,readdirSync} from 'node:fs'
+import {copyFileSync as copy, readFileSync,writeFileSync as write,mkdirSync,readdirSync,existsSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {packed} from '../../runtime/public/unpack.js'
@@ -35,11 +35,14 @@ export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
   for(const name of ['hitboxes.json',...Object.values(maps).map(m=>m.nav),'wood.json'])copy(src+'/'+name,dest+'/'+name)
   copy(src+'/hitboxes.json',dest+'/public/hitboxes.json')
   packPhysics(dest)
-  for(const name of ['arena','hostages','tactics','physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
+  for(const name of ['arena','hostages','tactics','posts','physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
     const source=read(name+'.mjs').replace("'node:fs'","'./files.js'")
     if(source.includes('node:'))throw Error('Unsupported runtime import in '+name)
     write(dest+'/'+name+'.js',source.replaceAll(".mjs'",".js'"))
   }
+  // A module that is missing from the list above would only show up as a game that never starts.
+  for(const file of readdirSync(dest).filter(f=>f.endsWith('.js')&&f!=='files.js'))for(const [,to] of readFileSync(dest+'/'+file,'utf8').matchAll(/(?:from\s*|import\s*\(?\s*)'(\.\/[^']+)'/g))
+    if(!existsSync(dest+'/'+to)&&!existsSync(root+'pages/solo/'+to))throw Error(file+' needs '+to+', add it to the modules in pages/solo/build.mjs')
   copy(root+'LICENSE',dest+'/LICENSE')
   copy(root+'pages/solo/session.js',dest+'/public/session.js')
   const sockets=live==='public'?publicSocketOrigin:live==='local'?[8093,...Object.values(liveGames).map(g=>g.port)].map(port=>'ws://127.0.0.1:'+port).join(' '):''

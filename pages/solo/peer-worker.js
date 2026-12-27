@@ -1,4 +1,5 @@
 // One simulation per host tab. Peers only supply commands for their assigned seat.
+import {teamSize} from './public/maps.js'
 import {loadWorld} from './world.js'
 import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
@@ -80,7 +81,7 @@ function join(c,i){
     return
   }
   if(!match){
-    const size=saved?saved.seats.length/2:[1,2,3,4,5].includes(i.size)?i.size:2
+    const size=saved?saved.seats.length/2:teamSize(i.size)
     seats=Array(size*2).fill(null)
     match=new Match(size,180,world,mod?.createMode)
     if(!given)match.onKill=(slot,code)=>{

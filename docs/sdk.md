@@ -308,6 +308,24 @@ Give a solid a material with `made('wood', box(...))` and bullets pass through i
 
 A solid is any closed convex list of planes. [The tests](../test/collision.test.mjs) build a small yard and play in it. Textures, lighting, bot navigation and bomb sites still come from the Dust2 files, so a complete new map needs more engine work.
 
+## Make it play your way
+
+These are the places to change first in a fork. Each is a short table, and `npm test` says when an entry does not fit the map.
+
+| What | Where | How |
+| --- | --- | --- |
+| Players on each side | [maps.js](../runtime/public/maps.js) | `size` of the map. Whoever opens a match can still pick 1v1 to 5v5 |
+| Which places bots hold | [tactics.mjs](../runtime/tactics.mjs) | `areas`: `name: [x, y, z, radius]`. The spots inside, and where to look from them, are found by [posts.mjs](../runtime/posts.mjs) from the walking mesh |
+| Who starts where | the same | `splits`: one line per setup, five area names each. The first two bots mostly stay. A round never repeats the setup before it |
+| Where they move on to | the same | `next`: the neighbours of each area |
+| How much they help each other | the same | `help` from 0 to 1, and `anchors` for how much of that goes for the first two |
+| Ways in, on a map without a bomb | the same | `attack`: routes of a few stops. `cutoff`: where defenders wait for hostages |
+| Red dot sights | [scope.js](../runtime/public/scope.js) | One line in `sights`: where the glass is on the first-person model and on the one others see |
+
+A map that is not in `plans` works too: its bots spread out around both spawns until you give it areas.
+
+After changing a plan, let the bots play a few hundred rounds and count who wins. Both maps were tuned this way to between 45 and 55 percent for either side. Choices come from `spreadSeed`, which stays on the host, so nobody can work out from the page where the bots will be.
+
 ## Building a new mode
 
 Start from [team deathmatch](../sdk/team-deathmatch.mjs). The host tracks points, issues equipment, protects new spawns for one second, respawns players after three seconds and ends the round at 20 eliminations or three minutes. CT wins ties. Its `hud` shows the score. This example uses the Classic slot and stock bots. It does not register another public game.
