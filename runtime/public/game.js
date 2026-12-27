@@ -652,6 +652,10 @@ sceneryTextures.clear()
 // Two at a time, so a slow connection keeps room for live match traffic.
 background([...later.map(code=>()=>firstPerson.preload(code)),...banks.map(audio.bankTask)],2)
  .then(complete=>{if(complete)audio.checkSounds(voices)}).catch(error=>console.warn(error.message))
+// Bots carry painted guns. Build that paint's shaders in the background now, not when the first one comes into view.
+const samples=new T.Group()
+for(const code of ['ak47','glock18','knife']){const gun=worldGuns[code].clone();paint(gun,1);samples.add(gun)}
+renderer.compileAsync(samples,camera,scene).catch(error=>console.warn(error.message))
 $('load').textContent='Connecting to lobby…'
 import {armory} from './armory.js'
 const loadout=armory(worldGuns,tex,change=>{
