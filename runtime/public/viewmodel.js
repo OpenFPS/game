@@ -89,7 +89,7 @@ export function createHands(scene,tex,cue){
    model.group.visible=false;scene.add(model.group);cache.set(code,model)
   }).catch(e=>{cache.delete(code);retryAt.set(code,performance.now()+3000);throw e})
  }
- function update(a,code,spec,now,dt,visible,elapsed,local,movement=a.p,frame=0,yaw=a.yaw,pitch=a.pitch,cycle=a.cycle){
+ function update(a,code,spec,now,dt,visible,elapsed,local,movement=a.p,frame=0,yaw=a.yaw,pitch=a.pitch,cycle=a.cycle,own=dt){
   // This runs every frame. After a failed download, wait before asking again.
   if(!(performance.now()<retryAt.get(code)))preload(code)?.catch(error=>console.warn(error.message))
   const model=cache.get(code)
@@ -163,7 +163,8 @@ export function createHands(scene,tex,cue){
   }
   const angle=phase*2*Math.PI
   vertical+=(clamp(-movement[5]/950,-.32,.36)-vertical)*(1-Math.exp(-dt*14))
-  const decay=Math.exp(-dt*12)
+  // Turning is in the player's own time, also in slow motion.
+  const decay=Math.exp(-own*12)
   sway=clamp(sway*decay+Math.sin(yaw-(previousYaw??yaw))*1.2,-.65,.65)
   tilt=clamp(tilt*decay+(pitch-(previousPitch??pitch))*.9,-.47,.47)
   previousYaw=yaw;previousPitch=pitch

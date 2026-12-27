@@ -1,6 +1,7 @@
 import {unpackLoadout} from './profile-data.mjs'
 import {sessions} from './sessions.mjs'
 import {visitor,share} from './visitor.mjs'
+import {tickTime,due} from './pace.mjs'
 import {present,told} from './own-mod.mjs'
 import {powers} from './public/mod-info.js'
 import {identify,profileFor,choose,grant} from './profiles.mjs'
@@ -496,7 +497,7 @@ function tick(){
  const now=Date.now()
  match.step(seats.map((s,j)=>consumeInput(s,match.players[j],match.round,now)))
  if(match.frame===0)for(const a of match.players)if(seats[a.id])startLoadout(a,seats[a.id])
- if(match.frame%2!==0)return
+ if(!due(match))return
  // Each side gets its own, without the enemies it cannot know about.
  const human=seats.map(Boolean),acks=seats.map(s=>s?.done||0),views=[],packed=new Map()
  const press=text=>{if(!packed.has(text))packed.set(text,gzipSync(text,{level:1}));return packed.get(text)}
@@ -520,7 +521,7 @@ function startClock(){
   const now=performance.now()
   // Skip time lost to a pause.
   if(now-next>100)next=now
-  try{while(next<=now&&match===mine){tick();next+=1000/60}}catch(error){return collapse(error)}
+  try{while(next<=now&&match===mine){next+=tickTime(match);tick()}}catch(error){return collapse(error)}
   if(match===mine)clock=setTimeout(run,Math.max(0,next-performance.now()))
  }
  clock=setTimeout(run)

@@ -1,5 +1,5 @@
 import {calm} from './public/recoil.js'
-import {shop,price,unavailable,drawTicks} from './public/catalog.js'
+import {shop,gunOf,price,unavailable,drawTicks} from './public/catalog.js'
 export const credit=(a,n)=>{a.cash=Math.min(16000,a.cash+n)}
 export function loadout(a,prev){
  const alive=!!prev?.hp
@@ -12,9 +12,9 @@ export function loadout(a,prev){
  a.loadout=carry('loadout')||[null,a.team?'usp':'glock18']
  a.loadout[1]??=a.team?'usp':'glock18'
  a.weapon=a.loadout[0]?0:1
- const item=shop[a.loadout[a.weapon]]
+ const item=gunOf(a,a.loadout[a.weapon]),sidearm=gunOf(a,a.loadout[1])
  a.ammo=item.cap;a.reserve=item.reserve
- a.spare=a.weapon?[0,0]:[shop[a.loadout[1]].cap,shop[a.loadout[1]].reserve]
+ a.spare=a.weapon?[0,0]:[sidearm.cap,sidearm.reserve]
  a.grenades=carry('grenades')||{he:0,flash:0,smoke:0}
  a.nv=carry('nv')
  a.rebuy=prev?.bought?.length?prev.bought:prev?.rebuy||[]
@@ -30,7 +30,7 @@ export function buyTime(m,a,zones){
 }
 export function purchase(a,id){
  if(!Object.hasOwn(shop,id))return 'Unknown item'
- const item=shop[id],reason=unavailable(a,item)
+ const item=gunOf(a,id),reason=unavailable(a,item)
  if(reason)return reason
  a.cash-=price(a,item)
  if(item.cap)a.bought=a.bought.filter(k=>shop[k].slot!==item.slot)
@@ -47,7 +47,7 @@ export function purchase(a,id){
  else if(id==='helmet'||id==='vest'){a.armor=100;if(id==='helmet')a.helmet=true}
  else if(item.group==='Grenades')a.grenades[id]++
  else{
-  const slot=Number(id==='secondary'),max=shop[a.loadout[slot]].reserve
+  const slot=Number(id==='secondary'),max=gunOf(a,a.loadout[slot]).reserve
   if(slot===a.weapon)a.reserve=max
   else a.spare[1]=max
  }

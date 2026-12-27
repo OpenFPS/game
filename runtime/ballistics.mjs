@@ -1,7 +1,7 @@
 import {steadiness} from './public/handling.js'
 import {blend,share} from './public/mix.js'
 import {jerk,kick,pattern} from './public/recoil.js'
-import {weaponProfile,firingMode,accuracy,inaccuracy,classicDamage,cycleTicks} from './public/catalog.js'
+import {weaponProfile,firingMode,accuracy,inaccuracy,ownSpread,classicDamage,cycleTicks} from './public/catalog.js'
 // Entry distance for a unit ray against a vertical capsule with hemispherical ends.
 function capsule(e,d,x,y,z0,z1,r){
  const a=x-e[0],b=y-e[1],h=1-d[2]*d[2],dot=a*d[0]+b*d[1]
@@ -52,7 +52,7 @@ export function hitDamage(gun,region,range,shooter,path){
  const [damage,keeps]=classicDamage(shooter,gun),{falloff}=weaponProfile(shooter,gun)
  const {scales=[1,1],inside=0}=path??{}
  const source=scales[0]*damage*keeps**(range/500),go=scales[1]*gun.damage*falloff**((range-inside)/500)
- return multipliers[region]*blend(source,go,share(shooter,path?.holes.length?'walls':'damage'))
+ return (region==='head'&&gun.custom?.headshot!==undefined?gun.custom.headshot:multipliers[region])*blend(source,go,share(shooter,path?.holes.length?'walls':'damage'))
 }
 
 // A scope starts as inaccurate as the hip and settles like a shot does, so a
@@ -82,7 +82,8 @@ export function recoil(a,gun,zoomed=false,seed=a.shots||0){
  a.heat=(a.heat||0)+1;a.cooling=0
  let step=0
  const roll=()=>turnSample(seed^profile.seed^Math.imul(burst+1,0x9e3779b1)^Math.imul(step++,0x5bd1e995))
- kick(a,pattern(profile,mode)[burst%64],jerk(a,gun.id,a.heat,roll))
+ const much=gun.custom?.recoil??1,go=pattern(profile,mode)[burst%64],source=jerk(a,gun.id,a.heat,roll)
+ kick(a,much===1?go:go.map(x=>x*much),much===1?source:source.map((x,j)=>a.source[j]+(x-a.source[j])*much))
  a.bloom=Math.min(250,(a.bloom||0)+accuracy(a,gun,zoomed).fire)
  a.rest=0
 }
@@ -124,6 +125,6 @@ export function spreadPair(seed){
 export function shotOffset(a,gun,zoomed,seed,pellet){
  const [x,y]=spreadPair(seed)
  const [u,v]=spreadPair(Math.imul(seed,1664525)+Math.imul(pellet+1,1013904223))
- const aim=inaccuracy(a,gun,zoomed),spread=accuracy(a,gun,zoomed).spread*.001
+ const aim=inaccuracy(a,gun,zoomed),spread=ownSpread(a,gun,zoomed)
  return [x*aim+u*spread,y*aim+v*spread]
 }

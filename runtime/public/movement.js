@@ -37,9 +37,9 @@ export function limit(a,i,predictCarrier){
   if(a.selected)return run[a.selected]??run.he
   if(a.knife||a.c4)return run.knife
  }
- const code=a.loadout[slot]
- if(i.zoom&&scoped[code]&&(slot!==a.weapon||!a.reload&&!a.bolt&&!cyclingBolt(a)))return scoped[code]
- return run[code]??run.knife
+ const code=a.loadout[slot],own=a.guns?.[code]?.custom.runSpeed
+ if(i.zoom&&scoped[code]&&(slot!==a.weapon||!a.reload&&!a.bolt&&!cyclingBolt(a)))return own?own*scoped[code]/run[code]:scoped[code]
+ return own??run[code]??run.knife
 }
 // What a mode may change with its `movement` setting: [default, least, most].
 const settings={gravity:[800,0,4000],friction:[4,0,20],airAcceleration:[10,0,1000],jumpHeight:[57,0,1000],stamina:[1,0,4],hopCap:[1.1,0,100],topSpeed:[3500,100,10000]}

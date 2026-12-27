@@ -1,5 +1,5 @@
 import {preferences} from './settings.js'
-import {shop,price,unavailable,shotSpread} from './catalog.js'
+import {shop,gunOf,price,unavailable,shotSpread} from './catalog.js'
 const $=id=>document.getElementById(id)
 const defaults={color:'#bfff61',length:7,gap:4,width:2,outline:1,alpha:100,dot:false,dynamic:true,response:100}
 let style={...defaults}
@@ -102,8 +102,8 @@ export function panels(get,command,release,resume,sfx,loadout){
  }
  function buy(key){
   const a=get()
-  if(!a?.buy||shop[key]&&unavailable(a,shop[key])){
-   feedback=a?.buy?unavailable(a,shop[key]):'Buying unavailable'
+  if(!a?.buy||shop[key]&&unavailable(a,gunOf(a,key))){
+   feedback=a?.buy?unavailable(a,gunOf(a,key)):'Buying unavailable'
    expires=performance.now()+1200
    return
   }
@@ -156,7 +156,7 @@ export function panels(get,command,release,resume,sfx,loadout){
   $('auto').disabled=!a.buy
   $('rebuy').disabled=!a.buy||!a.rebuy.length
   $('money').textContent='$'+a.cash.toLocaleString('en-US')
-  $('equipped').textContent=[shop[a.loadout[0]]?.name||'No primary',shop[a.loadout[1]]?.name||'No sidearm',a.armor+' armor',a.helmet?'Helmet':'',a.kit?'Kit':'',a.nv?'NV':''].filter(Boolean).join('   /   ')
+  $('equipped').textContent=[gunOf(a,a.loadout[0])?.name||'No primary',gunOf(a,a.loadout[1])?.name||'No sidearm',a.armor+' armor',a.helmet?'Helmet':'',a.kit?'Kit':'',a.nv?'NV':''].filter(Boolean).join('   /   ')
   const tabs=$('categories').children
   tabs[3].dataset.icon=a.team?icons.m4a1:icons.ak47
   tabs[6].dataset.icon=icons[a.loadout[0]]||tabs[3].dataset.icon
@@ -166,7 +166,7 @@ export function panels(get,command,release,resume,sfx,loadout){
   $('hint').textContent=sub?'Choose item   /   Backspace returns to categories':'Choose category   /   0 cancels'
   const list=slots(a.team)[category]
   for(const [index,key] of list.entries()){
-   const item=shop[key]
+   const item=gunOf(a,key)
    const b=document.createElement('button'),info=document.createElement('span'),cost=document.createElement('strong'),desc=document.createElement('em')
    const reason=unavailable(a,item)
    b.dataset.item=item.id
@@ -190,7 +190,7 @@ export function panels(get,command,release,resume,sfx,loadout){
   },
   // With a sniper rifle in hand there are no lines, only the mark of a hit.
   draw(a,hit,fov,scoped){
-   const gun=shop[a.loadout[a.weapon]]
+   const gun=gunOf(a,a.loadout[a.weapon])
    const radians=!gun||a.knife||a.c4||a.selected||a.throwDelay>24?0:shotSpread(a,gun,fov<74)
    const spread=Math.tan(radians)*innerHeight/(2*Math.tan(fov*Math.PI/360))
    const next=Math.round(style.gap+(style.dynamic?spread*style.response/100:0))+'-'+hit+scoped

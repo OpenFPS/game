@@ -3,6 +3,7 @@ import {loadWorld} from './world.js'
 import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
 import {snapshot} from './snapshot.js'
+import {tickTime,due} from './pace.js'
 import {intent,consumeInput,validCommand} from './input.js'
 import {blank,choose,grant,unpackLoadout} from './profile-data.js'
 import {createRules} from './rules.js'
@@ -54,11 +55,11 @@ function tick(){
   const now=performance.now()
   if(now-next>100)next=now
   while(next<=now){
-    next+=1000/60
+    next+=tickTime(match)
     match.step(seats.map((s,j)=>s?consumeInput(s,match.players[j],match.round):null))
     if(match.frame%120===0||match.result&&match.frame%15===0)checkpoint()
     if(!match.frame)for(const [id,c] of clients)if(c.slot!=null)equip(id,c)
-    if(match.frame%2===0){
+    if(due(match)){
       updates.next()
       const names=seats.map((s,j)=>s?.name||'Bot '+(j+1))
       // Each side gets its own, without the enemies it cannot know about.

@@ -4,24 +4,28 @@ import {profiles} from './weapon-data.js'
 export const winsToMatch=10
 import {limit} from './movement.js'
 export const shop={}
+// A gun as this player's match has it: see arms.js.
+export const gunOf=(a,code)=>a?.guns?.[code]??shop[code]
 // Ticks each action takes for player `a`: see `busy` in handling.js.
 const ticks=(a,pair)=>Math.round(blend(pair[0],pair[1],share(a,'timing'))*60)
 export const silencerTime=(code,a)=>busy[code]?.silencer?ticks(a,busy[code].silencer):0
 // From pulling a weapon out until it can fire.
-export const drawTicks=(code,a)=>busy[code]?ticks(a,busy[code].draw):30
+const quicker=(code,a,k)=>a?.guns?.[code]?.custom[k]??1,faster=(n,k)=>k===1?n:Math.max(1,Math.round(n/k))
+export const drawTicks=(code,a)=>busy[code]?faster(ticks(a,busy[code].draw),quicker(code,a,'drawSpeed')):30
 // The stages of filling a tube magazine, or null for guns with a box magazine.
 export function tube(code,a){
  const {start,shell,end}=busy[code]
- return start?{start:ticks(a,start),shell:ticks(a,shell),end:ticks(a,end)}:null
+ const k=quicker(code,a,'reloadSpeed')
+ return start?{start:faster(ticks(a,start),k),shell:faster(ticks(a,shell),k),end:faster(ticks(a,end),k)}:null
 }
-export function reloadTicks(code,a,shells=shop[code].cap){
+export function reloadTicks(code,a,shells=gunOf(a,code).cap){
  const t=tube(code,a)
- return t?t.start+shells*t.shell+t.end:ticks(a,busy[code].reload)
+ return t?t.start+shells*t.shell+t.end:faster(ticks(a,busy[code].reload),quicker(code,a,'reloadSpeed'))
 }
 // Ticks left in a reload when the magazine is filled.
 export function refillAt(code,a){
  const [source,go,full]=busy[code].reload
- return reloadTicks(code,a)-Math.round(blend(source,full,share(a,'timing'))*60)
+ return reloadTicks(code,a)-faster(Math.round(blend(source,full,share(a,'timing'))*60),quicker(code,a,'reloadSpeed'))
 }
 // Where a reload is: `t` of the whole, and for a tube its stage with the share of that stage.
 export function reloading(code,a,left=a.reload){
@@ -82,7 +86,7 @@ export function unavailable(a,item){
  if(k==='nv'&&a.nv||k==='kit'&&a.kit||k==='vest'&&a.armor===100||k==='helmet'&&a.helmet&&a.armor===100)return 'Equipped'
  if(item.group==='Grenades'&&a.grenades[k]>=(k==='flash'?2:1))return 'Full'
  if(k==='primary'||k==='secondary'){
-  const slot=Number(k==='secondary'),gun=shop[a.loadout[slot]]
+  const slot=Number(k==='secondary'),gun=gunOf(a,a.loadout[slot])
   if(!gun)return slot?'No sidearm':'No primary'
   if((slot===a.weapon?a.reserve:a.spare[1])>=gun.reserve)return 'Full'
  }
@@ -98,7 +102,18 @@ export const radioGroups={
 }
 
 export function weaponProfile(a,gun){
- return profiles[gun.id==='m4a1'&&a?.suppressed?.m4a1?'m4a1_sil':gun.id]
+ const profile=profiles[gun.id==='m4a1'&&a?.suppressed?.m4a1?'m4a1_sil':gun.id]
+ return gun.custom?own(profile,gun.custom):profile
+}
+const owned=new WeakMap()
+function own(profile,custom){
+ let mine=owned.get(custom)
+ if(!mine)owned.set(custom,mine=new Map())
+ if(!mine.has(profile)){
+  const {damage=profile.damage,falloff=profile.falloff,penetration=1}=custom
+  mine.set(profile,{...profile,damage,falloff,penetration:profile.penetration*penetration})
+ }
+ return mine.get(profile)
 }
 const alternate=(a,gun,zoomed)=>gun.id==='usp'||gun.id==='m4a1'?a.suppressed?.[gun.id]:
  gun.id==='famas'||gun.id==='glock18'?a.modes?.[gun.id]:zoomed
@@ -123,6 +138,7 @@ export function accuracy(a,gun,zoomed){
  return set
 }
 export function cycleTicks(a,gun){
+ if(gun.custom?.rate)return 3600/gun.custom.rate
  const cycle=weaponProfile(a,gun).cycle
  // One detachable M4 in the classic model. Preserve part of the slower suppressed cadence.
  const go=gun.id==='m4a1'?(profiles.m4a1.cycle+cycle)/2:cycle
@@ -138,10 +154,11 @@ export function runFraction(a,zoomed){
 // Which damage row Source uses: silencers and burst fire have their own.
 export function classicDamage(a,gun){
  const set=bullets[gun.id]
- return set.alt&&alternate(a,gun)?set.alt:set.damage
+ const usual=set.alt&&alternate(a,gun)?set.alt:set.damage,custom=gun.custom
+ return custom?[custom.damage??usual[0],custom.falloff??usual[1]]:usual
 }
 // Twice the share of damage that armor lets through.
-export const armorRatio=(a,gun)=>blend(bullets[gun.id].armorRatio,weaponProfile(a,gun).armorRatio,share(a,'damage'))
+export const armorRatio=(a,gun)=>gun.custom?.armorPiercing!==undefined?2*gun.custom.armorPiercing:blend(bullets[gun.id].armorRatio,weaponProfile(a,gun).armorRatio,share(a,'damage'))
 // Share of CS:GO's running error at a speed: it rises steeply once you run and evenly
 // while you walk (test/reference/accuracy). Source's always rises evenly.
 export function runError(a,zoomed){
@@ -157,9 +174,10 @@ export function inaccuracy(a,gun,zoomed){
  const running=blend(move[0]*runFraction(a,zoomed),move[1]*runError(a,zoomed),share(a,'accuracy'))
  // The lasting part of the airborne error is in bloom, so it outlives the landing. See unsettle.
  const air=a.p[6]?0:weaponProfile(a,gun).jumpInitial*airError(a.p[5])
- return ((a.p[6]&&a.p[7]===54?crouch:stand)+running+air+(a.bloom||0))*.001
+ return ((a.p[6]&&a.p[7]===54?crouch:stand)+running+air+(a.bloom||0))*.001*(gun.custom?.spread??1)
 }
-export const shotSpread=(a,gun,zoomed)=>accuracy(a,gun,zoomed).spread*.001+inaccuracy(a,gun,zoomed)
+export const ownSpread=(a,gun,zoomed)=>accuracy(a,gun,zoomed).spread*.001*(gun.custom?.spread??1)
+export const shotSpread=(a,gun,zoomed)=>ownSpread(a,gun,zoomed)+inaccuracy(a,gun,zoomed)
 // One tracer per this many bullets, 0 for none (TracerFrequency, test/reference/weapons).
 export function tracerEvery(code){
  const gun=shop[code]

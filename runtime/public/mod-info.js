@@ -2,7 +2,7 @@
 // What a mod can be allowed, in the words players see.
 export const powers={
  weapons:'give weapons',players:'move, heal and respawn players',damage:'change damage',input:'change what players press',
- chat:'read chat',props:'move objects',explosions:'cause explosions',score:'decide rounds',rules:'change the rules'
+ chat:'read chat',props:'move objects',explosions:'cause explosions',score:'decide rounds',time:'slow down and speed up time',rules:'change the rules'
 }
 const plain=(s,most)=>typeof s==='string'&&s.trim()&&s.length<=most&&!/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/.test(s)
 export function checkInfo(info){

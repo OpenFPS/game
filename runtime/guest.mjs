@@ -56,7 +56,9 @@ export const guest=String.raw`
   place:(id,o)=>act('place',id,o),
   speed:(id,scale)=>act('speed',id,scale),
   health:(id,hp,armor)=>act('health',id,hp,armor),
+  timeScale:scale=>act('timeScale',scale),
   clock:ticks=>act('clock',ticks),
+  bullets:{list:()=>call('bullets.list'),remove:id=>act('bullets.remove',id)},
   finish:(team,reason)=>act('finish',team,reason),
   explode:(at,o)=>act('explode',at,o),
   props:{
@@ -69,7 +71,7 @@ export const guest=String.raw`
    tie(id,to,o){const rope=act('props.tie',id,to,o);return ()=>act('props.cut',rope)}
   }
  }
- freeze(api.props);freeze(api)
+ freeze(api.props);freeze(api.bullets);freeze(api)
  const run={
   info:mod=>mod.info,
   start(mod){

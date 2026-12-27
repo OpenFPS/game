@@ -3,7 +3,7 @@
 const history=new WeakMap()
 // How many ticks a shot can look back: a third of a second.
 export const oldest=20
-const fields=['id','mix','team','hp','yaw','pitch','cycle','weapon','knife','selected','prime','c4','progress','reload','shells','ammo','throwDelay','thrownKind','fired','firedCode','landedAt','hurtFrame','blendFrom','shots','stab']
+const fields=['id','mix','guns','team','hp','yaw','pitch','cycle','weapon','knife','selected','prime','c4','progress','reload','shells','ammo','throwDelay','thrownKind','fired','firedCode','landedAt','hurtFrame','blendFrom','shots','stab']
 export function remember(match){
  let ring=history.get(match)
  if(!ring||ring.round!==match.round){

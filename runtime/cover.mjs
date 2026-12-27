@@ -61,7 +61,7 @@ export function barrier(tree,wooden=new Set(),bind){
   const {penetration,falloff,damage}=profile
   const limit=gun.range??profile.range
   const holes=[]
-  const classic=bullets[gun.id],bullet={scale:1,power:classic.power,walls:classic.walls},much=share(shooter,'walls')
+  const classic=bullets[gun.id],bullet={scale:1,power:classic.power*(gun.custom?.penetration??1),walls:classic.walls},much=share(shooter,'walls')
   let go=1,inside=0
   const result=more=>({holes,scales:[bullet.scale,go],inside,...more})
   // Adjacent solids can describe the same obstacle. Charge the way in

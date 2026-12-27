@@ -60,7 +60,19 @@ async function fails(when){
   await p.getByText('mod stopped working').first().waitFor()
   await p.context().close()
 }
-async function room(){
+// Slow motion, bullets one can see fly, and other guns, for both players of a room.
+const custom=mod(`weapons:{all:{bulletSpeed:600,damage:0,rate:600},ak47:{name:'Blaster',magazine:77}},
+ spawn(p){api.give(p.id,'ak47')},tick(){const f=api.match.frame;if(f===api.match.freeze+20)api.timeScale(.2)},
+ command:(p,i)=>api.match.frame>api.match.freeze?{fire:true,weapon:0}:{},
+ hud:()=>[{text:'x'+api.match.timeScale+' '+(api.bullets.list().length>3?'many':'few')}]`,['weapons','time','rules','input'])
+async function changed(){
+  await room(async p=>{
+    await p.locator('#modHud').getByText('x0.2 many').waitFor()
+    assert.match(await p.textContent('#hud'),/Blaster/i)
+    await clock(p);assert.deepEqual(p.errors,[]);await shot(p,'changed')
+  },'Test mod 1.2.3')
+}
+async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0'){
   const host=await open()
   await host.click('#multiplayer');await host.click('#hostDirect')
   await host.waitForSelector('#copyDirect:not([disabled])')
@@ -69,8 +81,9 @@ async function room(){
   await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
   await host.getByText('Connected. 1').waitFor();await host.click('#closeDirect')
   for(const [team,p] of [host,guest].entries()){
-    await p.getByText('Mod: Team deathmatch 1.0.0').waitFor();await play(p,team)
-    await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)
+    await p.getByText('Mod: '+name).waitFor();await play(p,team)
+    // Say why a match ended, if it did.
+    await check(p).catch(async e=>{throw Error(e.message+'\n'+(team?'Guest':'Host')+' saw: '+await p.textContent('#load')+' '+p.errors)})
   }
   assert(!guest.asked.some(u=>/quickjs/.test(u)),'a guest runs the mod too')
   await host.context().close();await guest.context().close()
@@ -81,6 +94,7 @@ try{
   await deathmatch({width:1280,height:720},'desktop')
   await deathmatch({width:740,height:360},'phone')
   await room()
+  use(custom);await changed()
   use(mod(`hud:()=>[{text:'<img src=x onerror=alert(1)>',x:50,y:20}]`));await hostile()
   use(mod(`tick(){if(api.match.frame>60)for(;;);}`));await fails('later')
   use(mod(`tick(){if(api.match.frame>60)'a'.repeat(3e6).indexOf('a'.repeat(1e6)+'b')}`));await fails('later')

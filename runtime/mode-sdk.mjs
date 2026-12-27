@@ -1,10 +1,10 @@
 import {mixture} from './public/mix.js'
 import {calm} from './public/recoil.js'
-import {drawTicks} from './public/catalog.js'
+import {drawTicks,gunOf} from './public/catalog.js'
 import {cleanHud} from './public/hud.js'
 import {movementRules} from './public/movement.js'
 // Binds a factory of hooks to a match. Mods do not get here themselves: sandbox.mjs speaks for them.
-export function bindMode(match,factory,{shop,map,respawn,look,explode}){
+export function bindMode(match,factory,{shop,map,respawn,look,explode,bullets}){
   const timers=new Map()
   const humans=new Set(),hits=[]
   let shown
@@ -85,6 +85,13 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
       if(armor!==undefined)a.armor=armor
       return true
     },
+    // How fast time passes for everybody: .5 is half as fast. Each round starts at 1.
+    timeScale(scale){
+      if(!(scale>=.1&&scale<=2))throw Error('Expected a time scale from 0.1 to 2')
+      match.timeScale=scale===1?undefined:Math.round(scale*1000)/1000
+    },
+    // Those under way, for guns with a bulletSpeed.
+    bullets,
     // Ticks left in the round.
     clock(ticks){
       if(!Number.isInteger(ticks)||ticks<1||ticks>216000)throw Error('Expected 1 to 216000 ticks')
@@ -122,7 +129,7 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
     give(id,code){
       const a=match.players[id]
       if(!Number.isInteger(id)||typeof code!=='string'||!a?.hp||!Object.hasOwn(shop,code))return false
-      const gun=shop[code]
+      const gun=gunOf(a,code)
       if(!gun.cap||![0,1].includes(gun.slot))return false
       const other=gun.slot===a.weapon?a.spare:[a.ammo,a.reserve]
       a.loadout[gun.slot]=code
@@ -143,7 +150,7 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
   const hooks={...made}
   if(hooks.version!==1)throw Error('Expected mode SDK v1')
   for(const key of Object.keys(hooks)){
-    if(['version','movement','game','mix'].includes(key))continue
+    if(['version','movement','game','mix','weapons'].includes(key))continue
     if(['customObjective','lockedLoadout','freeForAll'].includes(key)){
       if(typeof hooks[key]!=='boolean')throw Error('Invalid mode flag '+key)
       continue
@@ -163,6 +170,7 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
     game:hooks.game??'source',
     movement:movementRules(hooks.movement,hooks.game),
     mix:mixture(hooks.mix,hooks.game),
+    weapons:hooks.weapons,
     scale:hooks.damageScale&&((from,to,weapon,region,amount,through=false)=>{
       const scale=hooks.damageScale({from,to,weapon,region,amount,through})??1
       if(!Number.isFinite(scale)||scale<0||scale>10)throw Error('Invalid damage scale')

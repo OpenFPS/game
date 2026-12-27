@@ -1,4 +1,5 @@
 import {preferences} from './settings.js'
+import {worldNow,soundRate} from './world-clock.js'
 import {manifest,binary} from './payload.js'
 import {footfall} from './gait.js'
 import {drawTime,clipTime} from './timing.js'
@@ -107,7 +108,8 @@ export function mixer(map,sim,surface=()=>'concrete'){
   const start=performance.now(),buffer=await load(url)
   if(!buffer||!loop&&(background||performance.now()-start>650||voices.size>=48))return
   const src=ctx.createBufferSource(),gain=ctx.createGain()
-  src.buffer=buffer;src.loop=loop;src.connect(gain);gain.gain.value=volume
+  src.buffer=buffer;src.loop=loop;if(!loop&&!['music','radioVolume'].includes(channel))src.playbackRate.value=soundRate()
+  src.connect(gain);gain.gain.value=volume
   if(p){
    const pan=ctx.createPanner()
    // Default to clean stereo on speakers. Avoid a hard near-field volume
@@ -182,7 +184,7 @@ export function mixer(map,sim,surface=()=>'concrete'){
  // Own shots up to `heard` have been played already.
  function snapshot(s,prev,id,listenerId=id,heard=0){
   if(!ctx)return
-  const me=s.players[id],now=performance.now()
+  const me=s.players[id],now=worldNow()
   if(s===prev){clocks.clear();clatter.clear();strides.clear();nextBeep=0;play('stinger',.27,null,0,'music')}
   if(prev.frame<=s.freeze&&s.frame>s.freeze)play('go',.26,null,220,'radioVolume')
   if(!prev.bomb&&s.bomb){play(map.sounds[6],.2,null,220,'radioVolume');play('plant',.35,s.bomb)}
