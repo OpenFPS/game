@@ -25,7 +25,7 @@ async function open(path='dust2/',viewport={width:640,height:480}){
     const body=away.get(new URL(r.request().url()).pathname)
     return r.fulfill(body===undefined?{status:404}:{body,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}})
   })
-  p.setDefaultTimeout(process.env.CI?40000:15000);p.errors=[];p.asked=[]
+  p.setDefaultTimeout(process.env.CI?120000:15000);p.errors=[];p.asked=[]
   p.on('pageerror',e=>p.errors.push(e.message))
   p.on('request',r=>p.asked.push(r.url()))
   await p.goto(path.startsWith('http')?path:site.base+path)
