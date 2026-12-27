@@ -127,6 +127,7 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
  const T=tuningFor(map,overrides)
  const step=T.step, gravity=T.gravity
  const hulls=loadHulls()
+ const tree=(all=>all.subarray(0,all[all[0]+6]))(new Float32Array(w.memory.buffer,w.buffer(),1000000))
  const cover=propCover(map,w)
  const bodies=new Map()      // debris key -> body
  const grenades=new Map()     // grenade -> body
@@ -167,7 +168,8 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   const ext=Math.abs(ux)*b.half[0]+Math.abs(uy)*b.half[1]
   const zc=b.pos[2]
   let bestT=1,bestN=null,bx=0,by=0
-  for(const [ox,oy,oz] of [[0,0,0],[ux*ext,uy*ext,0]]){
+  // Props feel walls with their whole outline: see wallContacts.
+  for(const [ox,oy,oz] of b.drop?[[0,0,0],[ux*ext,uy*ext,0]]:[[0,0,0]]){
    const t=w.trace(b.pos[0]+ox,b.pos[1]+oy,zc+oz,dx,dy,dz,0)
    if(t<=0)continue
    if(t<bestT){bestT=t;bx=ox;by=oy;bestN=[w.hitNormal(0),w.hitNormal(1),w.hitNormal(2)]}
@@ -286,6 +288,49 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   }
   return b.shape.points.map(p=>q.rot(b.quat,p))
  }
+ // Is there anything but floor within reach? Saves the rays below for the props that need them.
+ function nearWall(b,reach){
+  const lo=b.pos.map(v=>v-reach),hi=b.pos.map(v=>v+reach),bottom=b.pos[2]-b.half[2]
+  for(let k=tree[0];k<tree.length;){
+   if(hi[0]<tree[k]||hi[1]<tree[k+1]||hi[2]<tree[k+2]||lo[0]>tree[k+3]||lo[1]>tree[k+4]||lo[2]>tree[k+5]){k=tree[k+6];continue}
+   const ref=tree[k+7],top=tree[k+5];k+=8
+   if(!ref||ref>0&&(tree[ref+1]>0||top<bottom+1))continue
+   if(ref>0)return true
+   const [ax,ay,az,bx,by,bz,cx,cy,cz]=tree.subarray(-ref,9-ref)
+   const n=v3.cross([bx-ax,by-ay,bz-az],[cx-ax,cy-ay,cz-az])
+   if(Math.abs(n[2])<=T.groundNormal*v3.len(n))return true
+  }
+  return false
+ }
+ // Rays from the middle out to the whole outline: along the axis of a round thing, and from there
+ // to its rim. What they meet on the way is a wall, a corner or a ledge the prop is inside of, or
+ // about to be. One contact for each surface and height is enough.
+ const circle=Array.from({length:16},(_,k)=>[Math.cos(k*Math.PI/8),Math.sin(k*Math.PI/8)])
+ function wallContacts(b,dt,found){
+  const o=b.shape.solid,speed=v3.len(b.vel)+v3.len(b.angVel)*v3.len(b.half),slack=Math.max(.1,speed*dt)
+  if(!nearWall(b,v3.len(b.half)+slack))return
+  const kept=new Map()
+  const feel=(from,arm,level)=>{
+   const way=v3.sub(arm,from),len=v3.len(way);if(len<.01)return true
+   const reach=1+slack/len
+   const t=w.trace(b.pos[0]+from[0],b.pos[1]+from[1],b.pos[2]+from[2],way[0]*reach,way[1]*reach,way[2]*reach,0)
+   if(t>=1||t<=0)return t>0
+   const n=normal();if(n[2]>T.groundNormal)return true
+   const depth=v3.dot(way,n)*(t*reach-1),key=level+'/'+n.map(v=>Math.round(v*20)),old=kept.get(key)
+   if(!old||depth>old.depth)kept.set(key,{a:arm,n,depth})
+   return t*reach>1
+  }
+  if(o?.r){
+   const mid=o.mid?q.rot(b.quat,o.mid):[0,0,0],[x,u,v]=[0,1,2].map(j=>q.rot(b.quat,[0,1,2].map(i=>+(i===(o.axis+j)%3))))
+   for(const e of [0,-1,-.5,.5,1]){
+    const at=v3.add(mid,v3.mul(x,e*o.h))
+    // The end itself is behind a wall: nothing beyond it is worth asking.
+    if(!feel([0,0,0],at,e))continue
+    for(const [c,s] of circle)feel(at,v3.add(at,v3.add(v3.mul(u,c*o.r),v3.mul(v,s*o.r))),e)
+   }
+  }else b.shape.points.forEach((p,k)=>feel([0,0,0],q.rot(b.quat,p),k))
+  found.push(...kept.values())
+ }
  // Contacts at the rotated corners, so an edge can catch, tip and roll. Each
  // corner is tested against the floor straight below it, from the prop's middle.
  function rigidContact(b,dt){
@@ -315,6 +360,14 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
    const rn=v3.cross(a,n),ki=1/b.mass+v3.dot(v3.cross(twist(b,rn),a),n)
    hits.push({a,rub:a.rub??a,n,ki,slip:vn<-T.propBounceSpeed?v3.sub(v,v3.mul(n,vn)):null,jn:0,jt:[0,0,0],bounce:vn<-T.propBounceSpeed&&depth<T.pushOut-vn*dt?-vn*(b.drop?T.dropRestitution:T.propBounce):Math.min(0,depth/dt)})
   }
+  const floor=hits.length>0,walls=[]
+  if(!b.drop)wallContacts(b,dt,walls)
+  for(const {a,n,depth} of walls){
+   const v=speedAt(b,a),vn=v3.dot(v,n)
+   if(depth<-.1&&depth-vn*dt<0)continue
+   const rn=v3.cross(a,n),ki=1/b.mass+v3.dot(v3.cross(twist(b,rn),a),n)
+   hits.push({a,rub:a,n,ki,slip:null,jn:0,jt:[0,0,0],bounce:vn<-T.propBounceSpeed?-vn*T.wallRestitution:Math.min(0,depth/dt)})
+  }
   if(!hits.length)return false
   const mu=b.grip??(b.heavy?(b.mass===T.propMass.tire?T.tyreGrip:T.propGrip):T.smallGrip)
   for(let pass=0;pass<8;pass++)for(const h of hits){
@@ -329,6 +382,13 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
    push(b,h.rub,v3.sub(jt,h.jt));h.jt=jt
   }
   if(deep>.05)b.pos=v3.add(b.pos,v3.mul(out,Math.min(T.pushOut,(deep-.05)*.5)))
+  // Out of every wall in turn, as far as the ones before have not done it already.
+  const moved=[0,0,0]
+  for(const {n,depth} of walls.sort((a,b)=>b.depth-a.depth)){
+   const left=depth-.05-v3.dot(moved,n);if(left<=0)continue
+   const by=v3.mul(n,Math.min(T.pushOut,left*.5));for(let j=0;j<3;j++){moved[j]+=by[j];b.pos[j]+=by[j]}
+  }
+  if(!floor)return false
   b.angVel=v3.mul(b.angVel,(b.heavy?T.propRollLoss:b.drop?T.dropRollLoss:T.smallRollLoss)**(dt/step))
   return true
  }

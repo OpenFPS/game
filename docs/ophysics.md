@@ -40,6 +40,10 @@ The brushes are shown again for grenades, bullets and players. A prop,
 weapon or joint is never allowed to end a tick on the far side of a surface.
 Grenades use the shared `grenadeSweep`, so they hit terrain, brushes and players.
 
+Props meet floors with their corners and walls with their whole outline: rays go from the middle out
+to the rim or the corners (`wallContacts`), so a barrel cannot turn, roll or settle into a wall, a corner
+or a low ledge. `test/prop-walls.test.mjs` throws them at everything.
+
 ### OPH hull format
 
 `runtime/private/oph/*.oph` (built by `node runtime/oph-build.mjs`) is an open
