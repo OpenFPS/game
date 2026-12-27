@@ -108,6 +108,11 @@ test('disguised submissions are refused',async t=>{
   assert.deepEqual(problems.filter(p=>!expected.some(e=>e.path===p.path)),[],'only the planted files are refused')
   assert.deepEqual(review.filter(p=>p.startsWith('mods/')),['mods/quickdraw/config.json','mods/quickdraw/rules.mjs','mods/quickdraw/view.js'])
 })
+test('a copy without the mods folder is inspected all the same',async t=>{
+  const {root}=copy(t)
+  rmSync(join(root,'mods'),{recursive:true})
+  assert.deepEqual((await inspect(root,'.')).problems,[])
+})
 test('a new, valid model is accepted',async t=>{
   const {root,put}=copy(t)
   const old=map.arsenal.elite.parts[0][1],b=Buffer.from(read(old))
