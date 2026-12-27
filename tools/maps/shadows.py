@@ -38,9 +38,10 @@ class Sun:
   return np.dstack([np.rint(self.foot*255),e(self.props),e(self.world)]).astype('u1')
  def top(self,which,at):
   c=np.clip(((at[...,:2]+at[...,2:]*self.slope+self.field[:2])/self.span*N).astype(int),0,N-1);return which[c[...,1],c[...,0]]
- def clean(self,atlas,at,P,M,near_shade=120):
+ def clean(self,atlas,at,P,M,near_shade=120,dark=None):
   """Takes the smudges out. What it finds in their place is the light of the nearest open ground that lies alike.
-  `at` says which patch of the light picture each place P with the normal M is: see `patches`."""
+  `at` says which patch of the light picture each place P with the normal M is: see `patches`. `dark(colours,places)`
+  picks the shaded ground to take the colour of shade from, where the edges of the walls' shadows will not do."""
   C=atlas[at[:,0],at[:,1]].astype(float);open_=np.zeros(len(P));near=np.zeros(len(P),bool);ring=[(0,0)]+[(r*np.cos(a),r*np.sin(a)) for r in(9,18) for a in np.arange(8)*np.pi/4]
   for dx,dy in ring:
    q=P+[dx,dy,2];open_+=self.top(self.world,q)<q[:,2]+9;near|=self.top(self.props,q)>q[:,2]+1
@@ -49,7 +50,7 @@ class Sun:
   new=(G[i]*(w*np.clip(face[swap][:,None]/F[i],.8,1.2))[...,None]).sum(1)/w.sum(1)[:,None]
   out=C.copy();out[swap]=np.maximum(C[swap],new*np.clip(open_[swap],0,1)[:,None]);atlas[at[:,0],at[:,1]]=np.rint(np.clip(out,0,255)).astype('u1')
   # The colour of shade is that of the ground just past the edge of a wall's shadow. Rooms are darker, and not asked.
-  dark=np.nonzero(open_==0)[0];shade=dark[tree.query(P[dark],distance_upper_bound=near_shade)[0]<near_shade]
+  hidden=np.nonzero(open_==0)[0];shade=hidden[dark(C[hidden],P[hidden])] if dark else hidden[tree.query(P[hidden],distance_upper_bound=near_shade)[0]<near_shade]
   self.shade=(np.median(C[shade],0)/255).round(4).tolist();print('sun: cleaned',int(swap.sum()),'of',len(P),'patches, shade',self.shade,'open',np.median(C[good],0))
 def patches(geometry,size,up=.35):
  """Where each patch of the light picture lies, for all ground that faces up. `geometry` has eight numbers a corner:

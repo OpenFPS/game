@@ -8,6 +8,7 @@ Read the creator’s goal and inspect the current checkout before editing. Find 
 | --- | --- | --- |
 | Change Classic rules, scoring, respawns, weapons or movement | One file like `sdk/team-deathmatch.mjs`. Test it with `npm run mod:check -- file` and `GAME_MODE=file npm run classic`, then copy it over `runtime/public/mod.js` | Runs in a sandbox in solo, friends rooms and on Node. See [Mods](docs/sdk.md#mods) |
 | Change the engine or bot tactics | `runtime/tactics.mjs` for bots, `runtime/match.mjs`, `runtime/equipment.mjs`, `runtime/economy.mjs`. See [Make it play your way](docs/sdk.md#make-it-play-your-way) | Both the worker and Node use the same rules |
+| Change what stands on a map, or bring a new one | `tools/maps`. See [Map tools](tools/maps/README.md) | Packed into `runtime/public`. Run `npm run map:check -- dust2` afterwards |
 | Publish the game to the server browser | `runtime/public/mod.js`, `community.env` | Use TYPE=mod-v1 and PUBLIC=true on a public fork. See [Publish your game](docs/sdk.md#publish-your-game) |
 | Change the start page | `pages/index.html`, `pages/start.css`, `pages/build.mjs` | Lists this copy’s own games. It runs no scripts |
 | Change discovery, live rooms or moderation | [The server browser repository](https://github.com/OpenFPS/server-browser) | Not part of a fork. It pins one commit of this repository |
