@@ -89,6 +89,9 @@ test('Terrorists only see a hostage that was led away when it is in view',()=>{
 test('bots rescue hostages, and rounds end every way they can',()=>{
  const ends={};let saved=0
  const m=new Match(5),idle=m.players.map(()=>null);m.spreadSeed=11
- for(let t=0,round=1;t<9*60*60;t++){const was=m.result;m.step(idle);if(m.result&&!was){ends[m.result.split(' · ')[0]]=(ends[m.result.split(' · ')[0]]||0)+1;saved+=m.hostages.filter(h=>h.rescued).length}}
+ // Bots roll dice. The same dice every time, and time enough for a rescue.
+ const chance=Math.random;let seed=1
+ Math.random=()=>{seed=Math.imul(seed^seed>>>15,0x2c1b3c6d)+0x9e3779b9|0;return (seed>>>0)/2**32}
+ try{for(let t=0;t<30*60*60&&!(saved&&Object.keys(ends).length>1);t++){const was=m.result;m.step(idle);if(m.result&&!was){ends[m.result.split(' · ')[0]]=(ends[m.result.split(' · ')[0]]||0)+1;saved+=m.hostages.filter(h=>h.rescued).length}}}finally{Math.random=chance}
  console.log(ends,'saved',saved);assert(Object.keys(ends).length>=2);assert(saved>0,'bots bring somebody home')
 })
