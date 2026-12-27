@@ -12,7 +12,7 @@ const origin='http://127.0.0.1:8091',{geo}=JSON.parse(readFileSync('runtime/publ
 const pause=ms=>new Promise(r=>setTimeout(r,ms))
 async function until(check,what,ms=9000){
  for(const end=performance.now()+ms;performance.now()<end;await pause(20))if(check())return
- assert.fail('Timed out: '+what)
+ assert.fail('Timed out: '+(typeof what==='function'?what():what))
 }
 async function host(t,ice){
  const probe=net.createServer().listen(0,'127.0.0.1');await once(probe,'listening')
@@ -22,7 +22,7 @@ async function host(t,ice){
  let log='';child.stdout.on('data',d=>log+=d);child.stderr.on('data',d=>log+=d)
  if(ice)child.send({ice})
  await until(()=>log.includes('http://'),'server start '+log)
- return {child,url:'ws://127.0.0.1:'+port+'/v1/play/classic'}
+ return {child,log:()=>log,url:'ws://127.0.0.1:'+port+'/v1/play/classic'}
 }
 let peers=[],leaving=[]
 async function player(t,url,id=0){
@@ -43,11 +43,11 @@ async function player(t,url,id=0){
  const walk=setInterval(()=>{if(c.last)c.link.input({seq:++c.seq,round:c.last.round,f:1,r:0,yaw:0,pitch:0,weapon:1})},16)
  t.after(()=>{clearInterval(walk);for(const f of leaving.splice(0))f();for(const p of peers.splice(0))p.close()})
  c.kind=()=>c.link.info().split(' ')[0]
- c.playing=async what=>{const {frames,seq}=c;await until(()=>c.frames>frames+30&&c.last.acks[id]>seq,what)}
+ c.playing=async what=>{const {frames,seq}=c;await until(()=>c.frames>frames+30&&c.last.acks[id]>seq,()=>what+' '+JSON.stringify({id,info:c.link.info(),frames:c.frames-frames,seq,acks:c.last?.acks,frame:c.last?.frame,notice:c.notice,closed:c.closed}))}
  return c
 }
 test('a seated player moves to the data channel, and back when it falls silent either way',{skip,timeout:60000},async t=>{
- const {child,url}=await host(t,{iceServers:[]})
+ const {child,log,url}=await host(t,{iceServers:[]})
  for(const [id,mute] of [ch=>{ch.send=()=>{}},ch=>{ch.onmessage=()=>{}},ch=>ch.close()].entries()){
   const c=await player(t,url,id%2)
   await until(()=>c.kind()==='WebRTC','the data channel')
@@ -55,12 +55,20 @@ test('a seated player moves to the data channel, and back when it falls silent e
   const seen=c.frames
   mute(peers.at(-1).channel)
   await until(()=>c.kind()==='WebSocket','coming back')
-  await c.playing('playing on the WebSocket')
+  await c.playing('playing on the WebSocket').catch(e=>{e.message+=' server '+child.exitCode+' '+child.signalCode+' '+log().slice(-1500);throw e})
   assert(c.frames>seen);assert.equal(c.seats.length,1);assert(!c.closed,c.notice)
   for(const f of leaving.splice(0))f()
   await pause(200)
  }
  assert.equal(child.exitCode,null)
+})
+test('the host passes on a crosshair, and only a real one',{skip,timeout:30000},async t=>{
+ const {url}=await host(t),c=await player(t,url),{defaults,packLook}=await import('../runtime/public/look.js')
+ await c.playing('playing')
+ const look=packLook({...defaults,shape:'chevron',scope:'ring'}),mine=()=>c.last.players[c.seats[0]].look
+ c.link.command({look});await until(()=>mine()===look,'the crosshair')
+ for(const bad of [look+'.1','x',7,{}])c.link.command({look:bad})
+ await c.playing('playing on');assert.equal(mine(),look)
 })
 test('without a way to reach it the match stays on the WebSocket',{skip,timeout:30000},async t=>{
  const {url}=await host(t),c=await player(t,url),before=peers.length

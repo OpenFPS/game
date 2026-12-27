@@ -561,3 +561,30 @@ body select:not([hidden]){padding-right:18px!important}
 #modHud i{display:block;width:120px;height:6px;margin:4px auto 0;background:#171511b0}
 #modHud i[hidden]{display:none}
 #modHud i b{display:block;height:100%;background:currentColor}
+#weaponTypes{display:flex;gap:3px;margin:6px 0 5px}
+#panel #weaponTypes button{flex:1 1 auto;justify-content:center;min-width:0;min-height:32px;padding:4px 5px;font-size:12px;border:1px solid transparent;border-bottom:2px solid #456074;background:#162735;color:#bed0dc}
+#panel #weaponTypes [aria-pressed=true]{color:#ffdb91;background:#293845;border-bottom-color:#ffce77}
+#weaponRail button[hidden]{display:none}
+#panel #weaponRail button{flex-grow:1;max-width:150px}
+#partsEditor #finishKinds{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+#panel #partsEditor #finishKinds button{min-height:32px;padding:4px;font-size:12px;background:#162735;color:#bed0dc;border:1px solid transparent;border-bottom:2px solid #456074}
+#panel #partsEditor #finishKinds [aria-pressed=true]{color:#ffdb91;background:#293845;border-bottom-color:#ffce77}
+#partsEditor .placing{grid-column:span 3;display:grid;grid-template-columns:auto minmax(0,1fr) 40px;align-items:center;gap:7px;min-height:36px;font-size:12px;color:#bed0dc}
+#partsEditor .placing input{width:100%;min-width:0;margin:0;accent-color:#ffca78}
+#partsEditor .placing input:disabled{opacity:.35}
+#partsEditor .placing output{text-align:right;color:white;font-variant-numeric:tabular-nums}
+#panel #partsEditor .swatches [data-color="32"]{background:conic-gradient(#4b573a 25%,#87906a 0 50%,#23291f 0 75%,#c3c2a0 0) 0 0/12px 12px}
+#panel #partsEditor .swatches [data-color="33"]{background:repeating-linear-gradient(105deg,#e98a22 0 6px,#1c1512 7px 11px)}
+#panel #partsEditor .swatches [data-color="34"]{background:repeating-radial-gradient(circle at 30% 60%,#1c4a50 0 4px,#57d3c5 5px 6px)}
+@media(max-width:640px) and (orientation:portrait),(max-width:520px){
+ #weaponTypes{gap:2px;margin:3px 0}
+ #panel #weaponTypes button{padding:4px 2px;font-size:11px;min-height:36px}
+ #panel #partsEditor #finishKinds button{min-height:36px}
+}
+#panel #weaponTypes button,#panel #partsEditor #finishKinds button,#panel #partsEditor #matchMetal,#panel #partsEditor #resetParts{display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.2}
+#partsEditor .placing{letter-spacing:0}
+@media(pointer:coarse){#panel #previewSilencer:not([hidden]){min-height:34px;display:flex;align-items:center}}
+@media(max-width:360px){#partsEditor .placing{grid-column:1/-1}}
+#reticle h3{margin:18px 0 8px;font-size:15px}
+#scopeFields{align-self:center}
+:is(#fields,#scopeFields) select{margin:0 0 0 auto;width:52%;min-height:32px;padding-block:3px}

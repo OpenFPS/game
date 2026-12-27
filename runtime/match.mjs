@@ -813,7 +813,9 @@ export class Match{
   if(this.score.includes(winsToMatch)){this.score=[0,0];this.players=[]}
   this.players=Array.from({length:this.size*2},(_,id)=>{
    const prev=this.players?.[id]
-   const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,paint:prev?.paint??Math.floor(Math.random()*2**31),
+   const a={...spawn(id%2,this.round+Math.floor(id/2)),id,kills:prev?.kills||0,deaths:prev?.deaths||0,
+    // What a bot wears comes from this: other skins and another crosshair every round.
+    paint:prev?Math.imul(prev.paint^this.round,0x2c1b3c6d)>>>1:Math.floor(Math.random()*2**31),
     hits:0,dealt:{},game:this.mode?.game==='csgo'?'csgo':undefined,mix:this.mix,guns:this.guns}
    loadout(a,prev)
    return a
@@ -1124,6 +1126,7 @@ export class Match{
     const zoom=scopes[gun?.id]
     if(zoom)a.sightSlope=Math.tan((zoom[+!!i.deepScope]??zoom[0])*Math.PI/360)*.75
    }
+   a.deepScope=!!i.deepScope
    raiseScope(a,gun,!!i.zoom&&!a.reload&&!a.knife&&!a.selected&&!a.c4)
    const impact=this.locomotion(a,i)
    a.walking=!!i.walk

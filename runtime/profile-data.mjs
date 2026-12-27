@@ -53,7 +53,7 @@ export function packLoadout(data){
  })])
 }
 export function unpackLoadout(text){
- if(typeof text!=='string'||text.length>760)return blank()
+ if(typeof text!=='string'||text.length>880)return blank()
  let rows
  try{rows=JSON.parse(text)}catch{return blank()}
  if(!Array.isArray(rows)||rows.length!==4+weapons.length)return blank()
@@ -61,7 +61,7 @@ export function unpackLoadout(text){
  data.ladder=rows[0];data.models=rows.slice(1,3);data.glove=rows[3]
  for(const [index,code] of weapons.entries()){
   const row=rows[index+4]
-  if(!Array.isArray(row)||row.length!==4||!row.every(Number.isSafeInteger))return blank()
+  if(!Array.isArray(row)||row.length!==4||!row.slice(0,3).every(Number.isSafeInteger))return blank()
   const [kills,original,previous,skin]=row
   if(kills<0||kills>1000)return blank()
   data.kills[code]=kills

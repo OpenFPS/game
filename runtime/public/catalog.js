@@ -35,8 +35,11 @@ export function reloading(code,a,left=a.reload){
  const turns=(done-s.start)/s.shell
  return turns<a.shells?{t,stage:'insert',part:turns%1}:{t,stage:'end',part:Math.min(1,(left?s.end-left:s.end)/s.end)}
 }
+// Damage up close where this game differs from both others on purpose. Everything else is a mix of
+// the two, as measured.
+export const tuned={p228:40}
 function gun(id,name,group,cost,team,cap,reserve){
- const {fullAuto,damage,range,falloff,armorRatio,pellets,cycle}=profiles[id]
+ const {fullAuto,damage:measured,range,falloff,armorRatio,pellets,cycle}=profiles[id],damage=tuned[id]??measured
  shop[id]={id,fullAuto,name,group,cost,team,cap,reserve,damage,range,falloff,armorRatio,pellets,delay:Math.round(blend(bullets[id].cycle,cycle,stock.damage)*60),slot:group==='Pistols'?1:0}
 }
 gun('glock18','Glock 18','Pistols',400,null,20,120)
@@ -103,7 +106,13 @@ export const radioGroups={
 
 export function weaponProfile(a,gun){
  const profile=profiles[gun.id==='m4a1'&&a?.suppressed?.m4a1?'m4a1_sil':gun.id]
- return gun.custom?own(profile,gun.custom):profile
+ const mine=tuned[gun.id]?retuned(profile,tuned[gun.id]):profile
+ return gun.custom?own(mine,gun.custom):mine
+}
+const balanced=new Map()
+function retuned(profile,damage){
+ if(!balanced.has(profile))balanced.set(profile,{...profile,damage})
+ return balanced.get(profile)
 }
 const owned=new WeakMap()
 function own(profile,custom){
@@ -154,7 +163,8 @@ export function runFraction(a,zoomed){
 // Which damage row Source uses: silencers and burst fire have their own.
 export function classicDamage(a,gun){
  const set=bullets[gun.id]
- const usual=set.alt&&alternate(a,gun)?set.alt:set.damage,custom=gun.custom
+ const measured=set.alt&&alternate(a,gun)?set.alt:set.damage,custom=gun.custom
+ const usual=tuned[gun.id]?[tuned[gun.id],measured[1]]:measured
  return custom?[custom.damage??usual[0],custom.falloff??usual[1]]:usual
 }
 // Twice the share of damage that armor lets through.

@@ -38,7 +38,7 @@ Choose a side, shop between rounds and play bomb defusal from 1v1 to 5v5. These 
 
 ### Make the loadout yours
 
-Preview animated finishes, match the whole weapon or pick a different finish for each part. Choose player models and gloves for your loadout.
+Browse weapons by type and finishes by kind: colors, textures and animated. Match the whole weapon or pick a different finish for each part, then set the size and rotation of its pattern. Choose player models and gloves for your loadout.
 
 | Yellow gold AK-47 | Glove preview |
 | --- | --- |

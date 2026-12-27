@@ -5,16 +5,17 @@ import {snapshot} from './snapshot.js'
 import {tickTime,due} from './pace.js'
 import {intent,consumeInput} from './input.js'
 import {restore,choose,grant} from './profile-data.js'
+import {readLook} from './public/look.js'
 
 // Somebody else's game. It must not hand out this game's unlocks.
 const given=new URL(import.meta.url).searchParams.has('given')
 const [world,mod]=await Promise.all([loadWorld(map),ownMod(given)])
 
-let profile,match,id,names,human,acks,next
+let look,profile,match,id,names,human,acks,next
 const seat={seq:0}
 function equip(){
   const {models,skins,glove}=profile
-  match.players[id].style={models,skins:{...skins},glove}
+  match.players[id].style={models,skins:{...skins},glove,look}
   postMessage({roundSkins:skins,glove})
 }
 function tick(){
@@ -59,6 +60,11 @@ self.onmessage=({data:i})=>{
   if(i.change){
     choose(profile,i.change)
     postMessage({profile})
+    return
+  }
+  if(i.look!=null){
+    if(readLook(i.look))look=i.look
+    if(match)match.players[id].style.look=look
     return
   }
   if(!match)return i.join&&join(i.join)

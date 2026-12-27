@@ -6,11 +6,15 @@ import {knifeTime,drawTime,clipTime,pinTicks} from './timing.js'
 import {silencerTime,reloading,reloadTicks} from './catalog.js'
 import * as T from './three.module.min.js'
 import {library} from './actors.js'
+import {eyepiece} from './scope.js'
 const tip=new T.Vector3()
 const catalog=await manifest('views.json')
 const clamp=T.MathUtils.clamp
 const one=new T.Vector3(1,1,1)
 const q=new T.Quaternion(),next=new T.Quaternion(),pos=new T.Vector3(),to=new T.Vector3()
+
+// From the space of the models to that of the camera.
+const axes=new T.Matrix4().set(0,-1,0,0,0,0,1,0,-1,0,0,0,0,0,0,1)
 
 async function build(code,tex){
  const info=catalog[code]
@@ -72,14 +76,21 @@ async function build(code,tex){
   }
  }
  group.matrixAutoUpdate=false
- return {group,pose,bones,clips:info.clips,reset(){
+ // The scope looks straight ahead when the gun is held still.
+ const glass=eyepiece(code)
+ if(glass){
+  const {bone,place,level}=glass.userData
+  pose('idle',0,0)
+  level.setFromRotationMatrix(new T.Matrix4().extractRotation(axes.clone().multiply(bones[bone].matrixWorld).multiply(place))).invert()
+  group.add(glass)
+ }
+ return {group,glass,pose,bones,clips:info.clips,reset(){
   previous=undefined;previousFraction=0;changed=-1e4
  }}
 }
 
 export function createHands(scene,tex,cue){
  const cache=new Map(),retryAt=new Map()
- const axes=new T.Matrix4().set(0,-1,0,0,0,0,1,0,-1,0,0,0,0,0,0,1)
  let progress=-1
  let active,drawAt=0,shotAt=-10000,shots=0,phase=0,bob=0,vertical=0,sway=0,tilt=0,previousYaw,previousPitch
  function preload(code){
@@ -174,11 +185,13 @@ export function createHands(scene,tex,cue){
   const inset=code==='elite'?0:spec?.slot===1?.52:.72
   group.matrix.setPosition(sway+.19*bob*Math.sin(angle)-inset,-.48-lower-tilt+vertical+.14*bob*Math.sin(angle*2)+.04*Math.sin(now*.00165),-1)
   group.matrixWorldNeedsUpdate=true
+  if(model.glass)model.glass.matrix.multiplyMatrices(model.bones[model.glass.userData.bone].matrixWorld,model.glass.userData.place)
   const tips=library.view[code]
   if(tips){
    const [bone,point]=tips[a.shots%tips.length]
    return tip.fromArray(point).applyMatrix4(model.bones[bone].matrixWorld).applyMatrix4(group.matrix)
   }
  }
- return {preload,update}
+ // The glass of the scope in view, if any.
+ return {preload,update,get glass(){return active?.group.visible?active.glass:undefined}}
 }
