@@ -3,18 +3,27 @@ import {shop} from './catalog.js'
 import {live} from '../../deployment.js'
 import {endpoints,launch,isPresetRoom} from '../../live.js'
 import {browser,site} from '../../project.js'
+import {asked,fetchMod,link as naming} from '../../listing.js'
+import {powers,reportLink} from './mod-info.js'
 import * as serverless from './direct.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
 export let endpoint,peer
-let issue=''
+let issue='',wanted
+// Somebody else's game: {name, digest, code, info} once the player agreed to it.
+export let given
 try{endpoint=launch(live,location.origin,mode,query)}catch(error){issue=error.message}
+try{
+  wanted=asked(query)
+  if(wanted&&(mode!=='classic'||endpoint))throw Error('Invalid game link.')
+}catch(error){issue=error.message}
+const settings=['drill','mod','v']
 if(query.has('friends')){
   const service=endpoints(live,location.origin)
   const key=location.hash.slice(1)||'new'
   try{
     if(!service||query.get('friends')!=='1'||query.getAll('friends').length!==1||
-      [...query.keys()].some(k=>k!=='friends'&&k!=='drill')||key!=='new'&&!/^[a-f0-9]{48}$/.test(key))throw Error()
+      [...query.keys()].some(k=>k!=='friends'&&!settings.includes(k))||key!=='new'&&!/^[a-f0-9]{48}$/.test(key))throw Error()
     let drill
     if(query.has('drill')){
       const data=query.get('drill')
@@ -27,7 +36,7 @@ if(query.has('friends')){
 // Friends without a server: the code in the link is the host's, and there is none on the host's own page.
 if(query.has('direct')){
   try{
-    if(query.get('direct')!=='1'||[...query.keys()].some(k=>k!=='direct'&&k!=='drill')||query.getAll('drill').length>1)throw Error()
+    if(query.get('direct')!=='1'||[...query.keys()].some(k=>k!=='direct'&&!settings.includes(k))||query.getAll('drill').length>1)throw Error()
     let drill
     if(query.has('drill')){
       const data=query.get('drill')
@@ -92,7 +101,7 @@ function setup(button){
   dialog.innerHTML=`<form class="hostForm">
     <small>MULTIPLAYER</small><h2 id="roomTitle"></h2>
     <div class="roomTypes" role="group" aria-label="Room type">
-      ${!service?'':drill?(shared?'<button type="button" data-kind="shared">Public</button>':''):`
+      ${!service||wanted?'':drill?(shared?'<button type="button" data-kind="shared">Public</button>':''):`
       <button type="button" data-kind="public">Public</button>
       <button type="button" data-kind="private">Private</button>`}
       ${service?'<button type="button" data-kind="friends">Friends · P2P</button>':''}
@@ -110,7 +119,7 @@ function setup(button){
     </div>
   </form>`
   const find=id=>dialog.querySelector('#'+id)
-  find('roomTitle').textContent=drill?.title||(mode==='classic'?'Classic Dust2':'Quickdraw')
+  find('roomTitle').textContent=given?.info.name||drill?.title||(mode==='classic'?'Classic Dust2':'Quickdraw')
   const name=find('roomName'),pass=find('passkey')
   const kinds=dialog.querySelectorAll('[data-kind]')
   if(kinds.length===1)dialog.querySelector('.roomTypes').hidden=true
@@ -170,6 +179,7 @@ function setup(button){
     begin(params,undefined,{key:'new',drill,room:inviting(drill)})
   }
   async function begin(params,credentials,friend){
+    if(given){for(const [k,v] of Object.entries(naming(given)))params.set(k,v);friend.given=given}
     const socket=friend?null:launch(live,location.origin,mode,params)
     pass.value=''
     pending=true
@@ -218,6 +228,7 @@ function inviting(drill){
       try{
         const url=new URL(location.pathname+'?direct=1',location.href)
         if(drill)url.searchParams.set('drill',JSON.stringify(drill))
+        if(given)for(const [k,v] of Object.entries(naming(given)))url.searchParams.set(k,v)
         url.hash=await room.invite()
         find('directLink').value=url.href;find('copyDirect').disabled=false
       }catch{say('This browser cannot connect directly.')}
@@ -243,12 +254,53 @@ function inviting(drill){
   bar.append(button)
   return room
 }
+// Nothing of somebody else's game starts before the player has seen what it is and said yes.
+async function agree(wanted){
+  const dialog=document.createElement('dialog'),make=(tag,text,to=dialog)=>{const el=document.createElement(tag);el.textContent=text;to.append(el);return el}
+  dialog.id='admission';dialog.setAttribute('aria-labelledby','modTitle')
+  const title=make('h2','Loading a community game…');title.id='modTitle'
+  make('p','By '+wanted.name)
+  const status=make('p','Checking its file…');status.setAttribute('role','status')
+  const buttons=make('div','');buttons.className='roomActions'
+  const back=make('a','Back',buttons);back.href='../../'
+  document.body.append(dialog)
+  dialog.oncancel=()=>location.assign(new URL('../../',document.baseURI))
+  dialog.showModal()
+  try{
+    const code=await fetchMod(wanted),info=await inspect(code)
+    title.textContent=info.name
+    status.textContent=info.description;status.hidden=!info.description
+    const can=make('p',info.uses.length?'This game can '+info.uses.map(k=>powers[k]).join(', ')+'.':'This game changes only what is on the screen.')
+    const safe=make('p','It runs in a sandbox, cut off from your files, your accounts and other sites. It passed the automatic checks, but nobody has reviewed it.')
+    buttons.before(can,safe)
+    const play=make('button','Play');play.type='button';play.id='playMod';buttons.prepend(play)
+    const report=make('a','Report ↗',buttons);report.href=reportLink(info,wanted.name);report.target='_blank';report.rel='noreferrer'
+    play.focus()
+    await new Promise(resolve=>{play.onclick=resolve})
+    dialog.remove()
+    return {...wanted,code,info}
+  }catch(error){
+    title.textContent='This game cannot be played'
+    status.textContent=error.message
+    return new Promise(()=>{})
+  }
+}
+function inspect(code){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('../mod-check.js',import.meta.url),{type:'module'})
+    const end=(act,value)=>{clearTimeout(timer);worker.terminate();act(value)}
+    const timer=setTimeout(()=>end(reject,Error('Its check took too long. Reload to try again.')),30000)
+    worker.onerror=e=>end(reject,Error(e.message.replace(/^(Uncaught )?(Error: )?/,'').slice(0,200)||'Its check failed.'))
+    worker.onmessage=({data})=>data.wants==='mod'?worker.postMessage({mod:code}):end(resolve,data.info)
+  })
+}
 async function copy(field,button){
   const label=button.dataset.label??=button.textContent
   try{await navigator.clipboard.writeText(field.value);button.textContent='Copied'}
   catch{field.select();button.textContent='Copy the selected text'}
   setTimeout(()=>button.textContent=label,2000)
 }
+if(wanted){given=await agree(wanted);if(peer)peer.given=given}
 if(peer?.code!=null){
   if(peer.key==='new')peer.room=inviting(peer.drill)
   else{

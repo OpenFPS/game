@@ -17,7 +17,8 @@ const slip=Number(process.env.PARITY_SLIP??-1)
 register(new URL('resolve.mjs',import.meta.url))
 // Browser workers fetch their files. Node only does that over HTTP.
 const web=globalThis.fetch
-globalThis.fetch=async(url,...more)=>new URL(url).protocol==='file:'?new Response(readFileSync(new URL(url))):web(url,...more)
+// A fork's own game would play another match than the recorded one, so it stays out.
+globalThis.fetch=async(url,...more)=>new URL(url).protocol==='file:'?new Response(/\/runtime\/public\/mod\.js$/.test(new URL(url).pathname)?'':readFileSync(new URL(url))):web(url,...more)
 process.chdir(new URL('runtime/',root).pathname)
 const {Match,map}=await import(new URL('runtime/match.mjs',root))
 watch(Match,!!file,players>0)
@@ -90,6 +91,7 @@ async function node(kind,live){
  const {port}=probe.address();probe.close();await once(probe,'close')
  const host='127.0.0.1:'+port,origin=live?'https://parity.test':'http://'+host
  for(const k of ['RANGE_DIR','GAME_MODE','ROOM_INVITE'])delete process.env[k]
+ if(!process.env.PARITY_ROOT)process.env.GAME_MODE='off'
  process.env.PORT=port
  if(live){process.env.LIVE_MODE='classic';process.env.LIVE_ORIGIN=origin;process.send=()=>{};process.connected=true}
  await wires();await browser(host,origin)

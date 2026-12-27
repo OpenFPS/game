@@ -48,7 +48,7 @@ export function buildSolo(out,{live='off',standalone=null,sha='0'.repeat(40)}={}
   copy(root+'mods/quickdraw/view.js',dest+'/public/range.js')
   copy(root+'pages/solo/session.js',dest+'/public/session.js')
   const sockets=live==='public'?publicSocketOrigin:live==='local'?'ws://127.0.0.1:8911 ws://127.0.0.1:8912 ws://127.0.0.1:8093':''
-  const policy=`default-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' ${sockets}`
+  const policy=`default-src 'none'; base-uri 'self'; form-action 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://*.github.io ${sockets}`
   const html=read('public/index.html')
   const script=html.match(/<script type=module>([\s\S]*?)<\/script>/)
   if(!script)throw Error('Missing game entry module')
@@ -94,6 +94,6 @@ location.replace('../../'+target+'/'+(q.size?'?'+q:''))
   write(dest+'/public/peers.js',readFileSync(root+'pages/solo/peers.js','utf8').replace('__RELEASE__',sha))
   copy(root+'pages/solo/direct.js',dest+'/public/direct.js')
   copy(src+'/public/network.js',dest+'/public/transport.js')
-  for(const name of ['files.js','config.js','progress.js','world.js','physics-data.js','worker.js','network.js'])copy(root+'pages/solo/'+name,dest+(name==='network.js'?'/public/':'/')+name)
+  for(const name of ['files.js','config.js','progress.js','world.js','physics-data.js','worker.js','mod-check.js','network.js'])copy(root+'pages/solo/'+name,dest+(name==='network.js'?'/public/':'/')+name)
   write(dest+'/public/game.js',read('public/game.js').replace('Local play · Start in LAN mode for other devices.','Solo practice · Choose a team to play with bots.'))
 }

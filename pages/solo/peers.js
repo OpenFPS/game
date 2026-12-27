@@ -4,9 +4,10 @@ import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
 import {modFault} from './mod-info.js'
-export function friends({url,key,direct,drill,handoff=false,room},mode,receive,notice,rejoin=i=>i){
+export function friends({url,key,direct,drill,given,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
-  const version=drill?digest(new TextEncoder().encode(release+JSON.stringify(drill))).then(hash=>hash.slice(0,40)):Promise.resolve(release)
+  const settings=drill?JSON.stringify(drill):given?.digest
+  const version=settings?digest(new TextEncoder().encode(release+settings)).then(hash=>hash.slice(0,40)):Promise.resolve(release)
   const links=new Map()
   let owner=key==='new',epoch=0,lastJoin,waitIce=false,servers=[]
   let ws,ticket,retry=0,reconnecting=false,retryTimer
@@ -208,9 +209,10 @@ export function friends({url,key,direct,drill,handoff=false,room},mode,receive,n
   }
   function startWorker(){
     pending=[]
-    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode),import.meta.url),{type:'module'})
-    worker.onerror=e=>stop(modFault(e.message)?'This site\'s mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
-    worker.onmessage=({data:{to,data,frame,ready,saved}})=>{
+    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode)+(given?'&given':''),import.meta.url),{type:'module'})
+    worker.onerror=e=>stop(modFault(e.message)?'The mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
+    worker.onmessage=({data:{to,data,frame,ready,saved,wants}})=>{
+      if(wants==='mod')return worker.postMessage({mod:given.code})
       if(saved)return send({saved})
       if(ready){
         for(const item of pending)worker.postMessage(item)

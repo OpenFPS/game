@@ -5,6 +5,7 @@
 | You are | What you may supply | Who has to trust it |
 | --- | --- | --- |
 | A player | Commands, chat and cosmetics. The host checks each and decides every hit | Nobody |
+| A game from the list | [One mod file](docs/sdk.md#publish-your-game) from its maker's site, pinned by hash, that runs in the sandbox after the player agrees | Nobody. The player is told so. It runs in the official copy of the game |
 | A fork with a public drill | [range-v1 settings](docs/sdk.md#range-presets): a title, numbers and gun names | Nobody. The shared site runs its own copy of the game |
 | The host of a friends room | The whole match, from their browser | The guests. Hosts can cheat, but cannot run code in a guest's page |
 | The author of a [mod](docs/sdk.md#mods) | One JavaScript file that runs in a sandbox and changes the match through a short list of calls | Players, to play fair. It cannot reach the page, network, files or accounts |

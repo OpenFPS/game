@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs'
 import {networkInterfaces} from 'node:os'
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
 import * as playwright from 'playwright-core'
 import {serve} from './pages/verify.mjs'
 const name=process.env.PAGES_BROWSER||'chromium',site=await serve(readFileSync('dist/current','utf8').trim())
@@ -10,8 +11,14 @@ const b=await playwright[name].launch(name==='chromium'?{args}:name==='firefox'?
 const file=site.release+'engine/public/mod.js'
 const use=code=>site.files.set(file,code===null?null:Buffer.from(code))
 const mod=(hooks,uses=[])=>`export const info={name:'Test mod',version:'1.2.3',uses:${JSON.stringify(uses)}}\nexport const createMode=api=>({${hooks}})`
+const away=new Map(),sum=text=>createHash('sha256').update(text).digest('hex')
 async function open(path='dust2/',viewport={width:640,height:480}){
-  const p=await (await b.newContext({viewport})).newPage()
+  const c=await b.newContext({viewport}),p=await c.newPage()
+  // Another maker's site, as GitHub Pages serves it.
+  await c.route('https://someone.github.io/**',r=>{
+    const body=away.get(new URL(r.request().url()).pathname)
+    return r.fulfill(body===undefined?{status:404}:{body,contentType:'text/javascript',headers:{'Access-Control-Allow-Origin':'*'}})
+  })
   p.setDefaultTimeout(process.env.CI?40000:15000);p.errors=[];p.asked=[]
   p.on('pageerror',e=>p.errors.push(e.message))
   p.on('request',r=>p.asked.push(r.url()))
@@ -72,11 +79,41 @@ async function changed(){
     await clock(p);assert.deepEqual(p.errors,[]);await shot(p,'changed')
   },'Test mod 1.2.3')
 }
-async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0'){
-  const host=await open()
+// A game from somebody else's site, by a link.
+const publish=(code,served=code)=>{const hash=sum(code);away.set('/gun-game/mods/'+hash+'.js',served);return 'dust2/?mod=someone/gun-game&v='+hash}
+async function listed(){
+  const good=mod(`tick(){if(api.match.frame===200)api.health(1,1)},hud:()=>[{text:'Listed game'}]`,['players'])
+  const path=publish(good)
+  for(const viewport of [{width:1280,height:720},{width:390,height:700}]){
+    const p=await open(path,viewport)
+    await p.locator('#playMod').waitFor()
+    assert.match(await p.textContent('#admission'),/Test mod.*someone\/gun-game.*can move, heal and respawn players.*nobody has reviewed it/s)
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#admission').scrollWidth<=innerWidth))
+    assert(new URL(await p.locator('#admission a',{hasText:'Report'}).getAttribute('href')).searchParams.get('body').includes('someone/gun-game'))
+    // Nothing goes ahead behind the question.
+    await p.waitForTimeout(1500);assert.equal(await p.textContent('#load'),'Loading map…')
+    await shot(p,'ask-'+viewport.width)
+    await p.click('#playMod');await p.getByText('Mod: Test mod 1.2.3').waitFor()
+    assert.equal(await p.textContent('#lobby h1'),'Test mod');await shot(p,'lobby-'+viewport.width)
+    await play(p);await p.locator('#modHud').getByText('Listed game').waitFor();await clock(p)
+    assert.deepEqual(p.errors,[]);await p.context().close()
+  }
+  await room(async p=>{await p.locator('#modHud').getByText('Listed game').waitFor();await clock(p);assert.deepEqual(p.errors,[])},'Test mod 1.2.3',path)
+  // Another file than the link says, none at all, one that never ends, and links that make no sense.
+  for(const [bad,why] of [[publish('export const a=1','export const a=2'),/not the one/],['dust2/?mod=someone/gun-game&v='+'0'.repeat(64),/taken down/],
+    [publish('export const info=1;for(;;);'),/more time/],[publish('// nothing'),/exports nothing/]]){
+    const p=await open(bad);await p.getByText('This game cannot be played').waitFor()
+    assert.match(await p.textContent('#admission'),why);assert.equal(await p.locator('#playMod').count(),0);await p.context().close()
+  }
+  const p=await open('dust2/?mod=https://example.com/a&v=1');await p.getByText('Invalid game link').first().waitFor();await p.context().close()
+}
+async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').waitFor();await clock(p)},name='Team deathmatch 1.0.0',path){
+  const host=await open(path)
+  if(path)await host.click('#playMod')
   await host.click('#multiplayer');await host.click('#hostDirect')
   await host.waitForSelector('#copyDirect:not([disabled])')
   const guest=await open(known(await host.inputValue('#directLink')))
+  if(path)await guest.click('#playMod')
   await guest.click('#answerDirect');await guest.waitForSelector('#replyCode')
   await host.fill('#directReply',known(await guest.inputValue('#replyCode')));await host.click('#admitDirect')
   await host.getByText('Connected. 1').waitFor();await host.click('#closeDirect')
@@ -85,11 +122,13 @@ async function room(check=async p=>{await p.locator('#modHud').getByText(' CT').
     // Say why a match ended, if it did.
     await check(p).catch(async e=>{throw Error(e.message+'\n'+(team?'Guest':'Host')+' saw: '+await p.textContent('#load')+' '+p.errors)})
   }
-  assert(!guest.asked.some(u=>/quickjs/.test(u)),'a guest runs the mod too')
+  // A guest of a listed game starts it once, to be asked about it as well.
+  if(!path)assert(!guest.asked.some(u=>/quickjs/.test(u)),'a guest runs the mod too')
   await host.context().close();await guest.context().close()
 }
 try{
-  await stock()
+  // Also on a fork with a game of its own.
+  use('// No mod');await stock();await listed()
   use(readFileSync('sdk/team-deathmatch.mjs'))
   await deathmatch({width:1280,height:720},'desktop')
   await deathmatch({width:740,height:360},'phone')

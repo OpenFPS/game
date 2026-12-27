@@ -14,11 +14,11 @@ export function checkInfo(info){
  return {name:name.trim(),version,description,uses:[...new Set(uses)]}
 }
 // Where players report a mod. It names the exact version, by the hash of its file.
-export function reportLink(mod){
+export function reportLink(mod,maker=''){
  let name
  try{name=checkInfo(mod).name+' '+mod.version}catch{return null}
  if(!/^[0-9a-f]{64}$/.test(mod.hash))return null
- return 'https://github.com/counter-strike-community/game/issues/new?'+new URLSearchParams({title:'Mod report: '+name,body:'Hash: '+mod.hash+'\n\nWhat did it do?\n'})
+ return 'https://github.com/counter-strike-community/game/issues/new?'+new URLSearchParams({title:'Mod report: '+name,body:(maker&&'Game: '+maker+'\n')+'Hash: '+mod.hash+'\n\nWhat did it do?\n'})
 }
 // What to tell players when a match ends with an error.
 export const modFault=message=>/Mode hook|The mod |This mod /.test(message??'')

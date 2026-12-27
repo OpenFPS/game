@@ -25,7 +25,9 @@ if(mod)mod.validate((await import('./public/catalog.js')).shop)
 const Range=mod?.Range
 // A mod from docs/sdk.md: GAME_MODE=sdk/breakables.mjs, or the one in public/mod.js. It runs in a sandbox,
 // and never in public matches.
-const modeCode=!process.env.LIVE_MODE&&!Range?fs.readFileSync(process.env.GAME_MODE||'public/mod.js','utf8'):''
+// GAME_MODE=off plays the stock game, also where public/mod.js holds another.
+const stock=process.env.GAME_MODE==='off'
+const modeCode=!process.env.LIVE_MODE&&!Range&&!stock?fs.readFileSync(process.env.GAME_MODE||'public/mod.js','utf8'):''
 if(process.env.GAME_MODE&&modeCode&&!present(modeCode))throw Error('GAME_MODE must export info and createMode')
 const mode=present(modeCode)?await (await import('./sandbox.mjs')).sandbox(modeCode,{wasm:fs.readFileSync('public/quickjs.wasm')}):null
 if(mode)console.log('Mod '+mode.info.name+' '+mode.info.version+' may '+(mode.info.uses.map(k=>powers[k]).join(', ')||'only watch')+'. '+mode.hash.slice(0,12))

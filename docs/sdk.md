@@ -4,6 +4,7 @@ Choose the smallest extension that handles the idea.
 
 | What you want | Start here | Where it runs |
 | --- | --- | --- |
+| Publish your own game | [Mods](#mods), then [Publish it](#publish-your-game) | In everybody's server browser: solo and friends rooms |
 | Publish a training drill | [Range presets](#range-presets) | Shared directory, solo, friends and eligible dedicated rooms |
 | Change rules, spawns or scoring in a moving game | [Mods](#mods) | Solo and friends rooms on your site, and your own Node host. In a sandbox |
 | Change targets or the shooting lane | [Quickdraw adapter](../mods/quickdraw/README.md) | Your own trusted build |
@@ -59,6 +60,18 @@ GAME_MODE=sdk/my-mod.mjs npm run classic
 ```
 
 For solo games and friends rooms on your site, copy the file over [mod.js](../runtime/public/mod.js) and build. While that file holds only comments, players get the stock game and never download the sandbox. Mods do not run in public matches or in drills.
+
+### Publish your game
+
+1. [Fork this repository](https://github.com/counter-strike-community/game/fork) as a public project. Enable **Actions**, and choose **GitHub Actions** under **Settings → Pages → Source**.
+2. Put your mod in [runtime/public/mod.js](../runtime/public/mod.js) and set `PUBLIC=true` in [community.env](../community.env). Commit to main.
+3. When Actions finishes, play it on your own site.
+
+The name, version and description in the list come from `info`, next to your GitHub name, so several games may share a name. The build starts the mod once and stops if it is broken. It publishes the file under its SHA-256, as `mods/HASH.js`, and a `release.json` that names it.
+
+The server browser links to `dust2/?mod=OWNER/REPOSITORY&v=HASH` on the official site. That page downloads the file from your site, refuses it if the hash differs, and starts it in the sandbox to read what it is. Players see its name, yours, and what it can do, and that nobody has reviewed it. It runs after they choose **Play**, in our copy of the game. In a friends room, guests are asked the same. Listed games do not run in public rooms yet, and do not count towards unlocks.
+
+Every change to the file is a new version with a new hash. Old links then say that the game was updated.
 
 ### The sandbox
 
@@ -331,7 +344,7 @@ The hash of its file identifies a mod, down to the last character. `npm run mod:
 
 ### Publication and asset review
 
-The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Mods from others run only through [the sandbox](../runtime/sandbox.mjs), and not yet on the shared service. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
+The official site takes two things from forks: [mods](#publish-your-game), which run in players' browsers and only in the sandbox, and validated range-v1 settings. The official host of public rooms accepts only the settings. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Mods from others run only through [the sandbox](../runtime/sandbox.mjs), and not yet on the shared host. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
 
 Run `npm run check:assets` before building. CI and the Pages builder check the bundled assets against [the inventory](../pages/assets.lock.json). Binary and data files are pinned by size and SHA-256. Entries marked source allow edits to existing client code and need normal code review. Mod folders accept only the existing config, rules, view, README and engine patch filenames. Loose media, directories and symlinks fail the check.
 
