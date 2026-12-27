@@ -6241,8 +6241,8 @@
     "sha256": "1a89ac6148cd0ca0c08a0a52f578a8aff915fca82289f0327c88125223c5471a"
   },
   "runtime/public/motion.wasm": {
-    "size": 24012,
-    "sha256": "5cb6307975000683560b642fa13a2c414c7aecb2317e0857ec58d8ecb06cf1bd"
+    "size": 26597,
+    "sha256": "4b20413293bf3c778d9c365ad0281cf89236a85eae7a6a96d6f622eb7a51cb8d"
   },
   "runtime/public/movement.js": "source",
   "runtime/public/network.js": "source",

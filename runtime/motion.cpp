@@ -44,6 +44,27 @@ static void terrainHit(float* t,Vec3 o,Vec3 d,float& best){
  Vec3 n=cross(a,b);
  normal=n*((det<0?-1.f:1.f)/size(n));best=f;rungs=false;
 }
+// Snow and sand banks too steep to stand on stop the player like a wall: whichever of the points all over
+// their body goes in through the face first. What they can stand on is left to floorAt.
+static void bankHit(float* t,Vec3 o,Vec3 d,float h,float r,float& best){
+ const Vec3 a={t[3]-t[0],t[4]-t[1],t[5]-t[2]},b={t[6]-t[0],t[7]-t[1],t[8]-t[2]};
+ Vec3 n=cross(a,b);
+ const float l=size(n);
+ if(l<.001f)return;
+ n=n*((n.z<0?-1:1)/l);
+ if(n.z>.65f||dot(d,n)>=0)return;
+ for(int k=0;k<3;k++)for(int j=0;j<9;j++){
+  const Vec3 at={o.x+(j%3-1)*r,o.y+(j/3-1)*r,o.z+h*k*.5f};
+  const float gap=dot({at.x-t[0],at.y-t[1],at.z-t[2]},n);
+  if(gap<-.03125f||gap+dot(d,n)>0)continue;
+  float f=2;const Vec3 keep=normal;const bool was=rungs;
+  terrainHit(t,at-n*fminf(gap,0),d,f);
+  normal=keep;rungs=was;
+  if(f>1)continue;
+  f=fmaxf(0,f+.03125f/dot(d,n));
+  if(f<best){best=f;normal=n;rungs=false;}
+ }
+}
 // Set while a quarter of the player's base is swept, which still counts as a player.
 static bool QUARTER=false;
 static float worldTrace(float x,float y,float z,float dx,float dy,float dz,float h,float r){
@@ -78,17 +99,18 @@ static float worldTrace(float x,float y,float z,float dx,float dy,float dz,float
     terrainHit(data-ref,{x,y,z},{dx,dy,dz},best);
     if(r>0)for(int j=0;j<4;j++)
      terrainHit(data-ref,{x+(j&1?r:-r),y+(j&2?r:-r),z+(dz>0?h:0)},{dx,dy,dz},best);
-   }
+   }else bankHit(data-ref,{x,y,z},{dx,dy,dz},h,r,best);
    continue;
   }
   float* b=data+ref;
   if(!player&&b[1]>0)continue;
   float* p=b+2;b=p+4*(int)b[0];
-  float enter=-1,leave=best;Vec3 hit{};
+  float enter=-1,leave=best,near=-1e9f,into=0;Vec3 hit{},side{};
   for(;p<b;p+=4){
    float gap=x*p[0]+y*p[1]+z*p[2]-p[3]-r*(fabsf(p[0])+fabsf(p[1]))+h*fminf(p[2],0);
    float speed=dx*p[0]+dy*p[1]+dz*p[2];
    if(gap>=0&&gap+speed>=0){leave=-2;break;}
+   if(player&&gap>near&&p[0]*p[0]+p[1]*p[1]+p[2]*p[2]>.5f){near=gap;into=speed;side={p[0],p[1],p[2]};}
    if(gap<0&&gap+speed<0)continue;
    if(speed<0){
     float t=fmaxf(0,(gap-.03125f)/-speed);
@@ -96,8 +118,12 @@ static float worldTrace(float x,float y,float z,float dx,float dy,float dz,float
    }else if(speed>0)leave=fminf(leave,-gap/speed);
   }
   if(leave>enter){
-   // Let the player leave a hull that rolled over them between ticks.
-   if(enter<0&&player&&data[ref+1]<0)continue;
+   // Let the player leave a hull that rolled over them between ticks, by its nearest side.
+   // They never get any deeper, or a hair's breadth would be enough to walk through it.
+   if(enter<0&&player&&data[ref+1]<0){
+    if(into>=0)continue;
+    rungs=false;best=0;normal=side;continue;
+   }
    rungs=data[ref+1]==LADDER;
    if(enter<0){normal={};return 0;}
    best=enter;normal=hit;
@@ -112,7 +138,8 @@ static float hullHeight(float pose){return pose<54?pose:pose>58?STANDING:CROUCHE
 API float trace(float x,float y,float z,float dx,float dy,float dz,float h){
  return worldTrace(x,y,z,dx,dy,dz,hullHeight(h),h?16:0);
 }
-float floorAt(float x,float y,float ceiling){
+// `slope` is the square of how level it has to be: by default as steep as somebody can stand on.
+float floorAt(float x,float y,float ceiling,float slope=.4225f){
  float top=-9999;
  for(int i=(int)data[0];i<end;){
   float* node=data+i;
@@ -125,7 +152,7 @@ float floorAt(float x,float y,float ceiling){
   float a=t[3]-t[0],b=t[4]-t[1],c=t[6]-t[0],d=t[7]-t[1];
   float area=a*d-b*c;
   float nx=b*(t[8]-t[2])-d*(t[5]-t[2]),ny=c*(t[5]-t[2])-a*(t[8]-t[2]);
-  if(area*area<=.4225f*(nx*nx+ny*ny+area*area))continue;
+  if(area*area<=slope*(nx*nx+ny*ny+area*area))continue;
   float u=((x-t[0])*d-(y-t[1])*c)/(a*d-b*c),v=((y-t[1])*a-(x-t[0])*b)/(a*d-b*c);
   if(u>=0&&v>=0&&u+v<=1){
    float f=t[2]+u*(t[5]-t[2])+v*(t[8]-t[2]);
@@ -239,6 +266,15 @@ static float footing(float reach,float h){
  QUARTER=false;
  return best<1?t:1;
 }
+// Go down by this much or until something is in the way, which may be snow or sand. Returns the share.
+static float lower(float by,float h,float rise=.1f){
+ float &z=state[2];
+ float t=sweep(state[0],state[1],z,0,0,-by,h);
+ const float bank=floorAt(state[0],state[1],z+rise)+.04f;
+ if(bank>z-by*t){t=fmaxf(0,(z-bank)/by);normal={0,0,1};bodyHit=false;rungs=false;}
+ z-=by*t;
+ return t;
+}
 static Vec3 walkOn(Vec3 v,float h){
  float &x=state[0],&y=state[1],&z=state[2];
  const float x0=x,y0=y,z0=z;
@@ -249,8 +285,7 @@ static Vec3 walkOn(Vec3 v,float h){
  x=x0;y=y0;z=z0;
  z+=go::STEP*sweep(x,y,z,0,0,go::STEP,h);
  Vec3 over=slide(v,h,TICK);
- float t=sweep(x,y,z,0,0,-go::STEP,h);
- z-=go::STEP*t;
+ float t=lower(go::STEP,h);
  auto far=[&](float a,float b){return (a-x0)*(a-x0)+(b-y0)*(b-y0);};
  if((t<1&&normal.z<=WALKABLE)||far(x1,y1)>far(x,y)){x=x1;y=y1;z=z1;return along;}
  return over;
@@ -264,6 +299,11 @@ static void unwedge(float h){
   const float a=x+(j==1?r:j==2?-r:0),b=y+(j==3?r:j==4?-r:0),c=z+(j?0:r);
   if(sweep(a,b,c,0,0,0,h)==1){x=a;y=b;z=c;return;}
  }
+ // Between two walls that meet at a sharp angle only a few directions lead out.
+ for(float r=.125f;r<=4;r*=2)for(int j=0;j<32;j++){
+  const float a=x+r*cosf(j*.19634954f),b=y+r*sinf(j*.19634954f);
+  if(sweep(a,b,z,0,0,0,h)==1){x=a;y=b;return;}
+ }
 }
 // Speed on each axis never exceeds this. Surf and speed-run modes may raise it.
 static void clampSpeed(Vec3& v){
@@ -273,13 +313,15 @@ static void clampSpeed(Vec3& v){
 // Carry the player through the world for one tick, then look for the ground.
 static void settle(Vec3 v,float h,bool aloft){
  float &z=state[2],&vz=state[5],&ground=state[6];
- const float startZ=z;
+ const float startZ=z,startX=state[0],startY=state[1];
+ // How far the ground may have come up to meet them: as the steepest slope they can stand on allows.
+ auto rise=[&]{return .1f+1.2f*sqrtf((state[0]-startX)*(state[0]-startX)+(state[1]-startY)*(state[1]-startY));};
  if(ground){
   clampSpeed(v);
   v=size(v)<1?Vec3{}:walkOn(v,h);vz=v.z;
   // Stay on the ground down steps and slopes.
-  const float down=go::STEP+.04f,t=sweep(state[0],state[1],z,0,0,-down,h);
-  if(t<1&&normal.z>WALKABLE)z-=down*t;
+  const float before=z;
+  if(lower(go::STEP+.04f,h,rise())==1||normal.z<=WALKABLE)z=before;
   ground=footing(go::STEP,h)<1;
  }else{
   vz-=GRAVITY*TICK/2;
@@ -288,8 +330,13 @@ static void settle(Vec3 v,float h,bool aloft){
  }
  state[3]=v.x;state[4]=v.y;
  // Displacements have no brush below them. Rest on the visible surface.
- const float floor=floorAt(state[0],state[1],startZ+(aloft?.1f:go::STEP));
- if(z<=floor+.1f&&vz<=0&&(floor<=z||sweep(state[0],state[1],z,0,0,floor+.04f-z,h)==1)){z=fmaxf(z,floor+.04f);ground=1;}
+ const float floor=floorAt(state[0],state[1],startZ+(aloft?rise():go::STEP));
+ // A hair of lift needs room as well, or somebody's head creeps into the ceiling.
+ const bool fits=z>=floor+.04f||sweep(state[0],state[1],z,0,0,floor+.08f-z,h)==1;
+ if(z<=floor+.1f&&vz<=0&&(floor<=z||fits)){if(fits)z=fmaxf(z,floor+.04f);ground=1;}
+ // The snow or sand comes up there and leaves no room for them: they stay where they were.
+ // Nor does anybody get in under a bank they were outside of.
+ else if((floor>z+.1f||floorAt(state[0],state[1],startZ+go::STEP,.01f)>z+1)&&startZ>=floorAt(startX,startY,startZ+go::STEP,.01f)-1){state[0]=startX;state[1]=startY;z=startZ;state[3]=state[4]=0;}
  vz=ground?0:fmaxf(vz-GRAVITY*TICK/2,-TOP_SPEED);
 }
 // How far up (radians) the player looks: only climbing depends on it. Set before each tick.
@@ -340,6 +387,11 @@ static bool climb(float f,float r,float yaw,int jump,float share,float h){
  state[3]=v.x;state[4]=v.y;state[5]=v.z;state[12]+=4;
  return true;
 }
+// Can they stand up here, with their feet this much lower? Not through a floor, and not through snow or sand.
+static bool standable(float drop){
+ const float z=state[2];
+ return sweep(state[0],state[1],z-drop,0,0,0,72)!=0&&!(drop>0&&floorAt(state[0],state[1],z+.1f,.01f)>z-drop);
+}
 // state: 7 view pose, 8 jump held, 9 fatigue, 10 ticks into a stance change,
 // 11 which change (1 down, 2 up), 12 crouched hull.
 static float tickSource(float f,float r,float yaw,int jump,int duck,int walk,float speed){
@@ -360,7 +412,7 @@ static float tickSource(float f,float r,float yaw,int jump,int duck,int walk,flo
   else if(++ticks>=DOWN){small=true;change=0;}
  }else if(small){
   const float drop=stood?0:TUCK;
-  if(sweep(state[0],state[1],z-drop,0,0,0,72)==0)change=0;
+  if(!standable(drop))change=0;
   else if(!stood){z-=drop;small=false;change=0;}
   else if(change!=2){change=2;ticks=0;}
   else if(++ticks>=UP){small=false;change=0;}
@@ -426,7 +478,7 @@ static float tickCsgo(float f,float r,float yaw,int jump,int duck,int walk,float
   low=1;small=true;
  }else if(low>0){
   float drop=ground?0:9;
-  if(small&&sweep(state[0],state[1],z-drop,0,0,0,72)==0)low=1;
+  if(small&&!standable(drop))low=1;
   else{
    low=ground?fmaxf(0,low-fmaxf(quick,LEAST)*TICK):0;
    if(small&&low<=.75f){small=false;z-=drop;}
