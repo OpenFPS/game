@@ -19,7 +19,7 @@ export function readLook(text){
  const style=Object.fromEntries(keys.map((key,i)=>[key,lists[key]?lists[key][parts[i]]:ranges[key]?Number(parts[i]):typeof defaults[key]==='boolean'?parts[i]==='1':'#'+parts[i]]))
  return packLook(style)===text?style:null
 }
-// What a player chose, or for a bot one drawn for this match.
+// What a player chose, or for a bot one drawn for this round.
 export const lookOf=a=>a.style?a.style.look:drawn(a.paint??0)
 const colors=['#bfff61','#ff3b3b','#38e1ff','#ffe14a','#ff66d8','#ffffff','#ff9a2e','#5cff9d']
 function drawn(seed){

@@ -22,11 +22,14 @@ test('an AK taken from an enemy keeps their skin, in later rounds too',()=>{
  m.drops=[];m.frame=m.freeze+1
  assert.equal(m.drop(1,'ak47'),'');assert.equal(m.drops[0].finish,skin)
 })
-test('bots draw a paint for every gun and keep it for the match',()=>{
+test('bots draw a paint for every gun, and other ones every round',()=>{
  const m=new Match(5,0,null),all=()=>m.players.map(a=>weapons.map(code=>ownStyle(a,code))),before=all()
  for(const styles of before)styles.forEach((id,i)=>{assert.ok(supportsStyle(weapons[i],id),weapons[i]+' '+id);assert.ok(unpackStyle(id)[0]>0)})
  assert.ok(new Set(before.flat()).size>200,'they differ between bots and guns')
- m.reset();assert.deepEqual(all(),before);m.respawn(3);assert.deepEqual(all(),before)
+ m.respawn(3);assert.deepEqual(all(),before,'the same until the round ends')
+ const rounds=[before]
+ for(let k=0;k<5;k++){m.reset();rounds.push(all())}
+ for(const id of m.players.keys())assert.ok(new Set(rounds.map(r=>r[id].join())).size===6,'bot '+id)
  assert.notDeepEqual(new Match(5,0,null).players.map(a=>ownStyle(a,'ak47')),m.players.map(a=>ownStyle(a,'ak47')),'another match, other skins')
 })
 test('a player without skins has none',()=>{

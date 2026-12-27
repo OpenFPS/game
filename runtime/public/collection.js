@@ -49,7 +49,7 @@ export function equipped(a,code){
  if(a.loadout?.[a.weapon]===code&&a.picked?.[a.weapon]!=null)return a.picked[a.weapon]
  return ownStyle(a,code)
 }
-// What a player chose, or for a bot the paint it drew for this match.
+// What a player chose, or for a bot the paint it drew for this round.
 export const ownStyle=(a,code)=>!code?0:a.style?a.style.skins[code]||0:drawn(a.paint??0,code)
 // Bots carry two-tone guns: one finish on the body, another on one of these groups of parts.
 const splits=[/^(Barrels?|Muzzle|Magazine)$/,/Stock|Handguard|Fore|Pump/,/Stock|Magazine/,/Barrel|Silencer|Suppressor|Muzzle|Handguard/,/[Gg]rip|Stock|Handle/,/^(Magazine|Magazine tube|Guard)$/,/Scope|Magazine|rail/]

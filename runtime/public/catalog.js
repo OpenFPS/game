@@ -37,7 +37,7 @@ export function reloading(code,a,left=a.reload){
 }
 // Damage up close where this game differs from both others on purpose. Everything else is a mix of
 // the two, as measured.
-export const tuned={p228:43}
+export const tuned={p228:40}
 function gun(id,name,group,cost,team,cap,reserve){
  const {fullAuto,damage:measured,range,falloff,armorRatio,pellets,cycle}=profiles[id],damage=tuned[id]??measured
  shop[id]={id,fullAuto,name,group,cost,team,cap,reserve,damage,range,falloff,armorRatio,pellets,delay:Math.round(blend(bullets[id].cycle,cycle,stock.damage)*60),slot:group==='Pistols'?1:0}
