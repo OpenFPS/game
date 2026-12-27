@@ -36,7 +36,7 @@ if(shots)mkdirSync(shots,{recursive:true})
 async function visit(path,[width,height],touch,init){
   const context=await browser.newContext({viewport:{width,height},hasTouch:touch,...(name==='firefox'?{}:{isMobile:touch})})
   const page=await context.newPage()
-  page.setDefaultTimeout(60000)
+  page.setDefaultTimeout(process.env.CI?150000:60000)
   page.on('console',m=>log.push(m.text().replace(/\s+/g,' ').slice(0,300)))
   await page.route('https://**',route=>route.abort())
   if(init)await page.addInitScript(init)
@@ -82,7 +82,8 @@ try{
   console.log(name,'layouts and the missing-graphics message passed at',Object.keys(sizes).length,'sizes')
   // Every menu: nothing cut off, nothing too small to read or tap.
   const left=['phone','small','landscape','tablet','laptop','desktop']
-  await Promise.all([0,1].map(async()=>{
+  // Slow machines draw one game at a time.
+  await Promise.all((process.env.CI?[0]:[0,1]).map(async()=>{
     for(let id;id=left.shift();){
       const touch=!['desktop','laptop'].includes(id)
       const page=await visit('dust2/',sizes[id],touch)
