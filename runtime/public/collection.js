@@ -148,16 +148,16 @@ const components={
  sg550:['Stock & grip','Magazine','Barrel','Scope','Handguard'],
  g3sg1:['Stock & grip','Magazine','Barrel','Scope','Handguard'],
  awp:['Stock','Magazine','Barrel','Scope','Bipod'],
- scout:['Stock','Barrel','Scope'],
+ scout:['Stock','Barrel','Scope','Magazine'],
  m3super90:['Stock','Pump','Barrel','Magazine tube'],
  xm1014:['Stock','Fore-end','Barrel','Magazine tube'],
  famas:['Stock','Barrel','Magazine'],
  p90:['Stock','Sight rail','Muzzle','Magazine'],
- mac10:['Grip','Magazine','Barrel','Strap'],
- mp5:['Grip','Magazine','Stock','Handguard'],
+ mac10:['Grip','Magazine','Barrel','Strap','Stock'],
+ mp5:['Grip','Magazine','Stock','Handguard','Barrel'],
  tmp:['Suppressor','Magazine','Foregrip','Top rail'],
- ump45:['Stock','Front grip','Magazine','Side rails'],
- m249para:['Stock','Fore-end','Barrel','Feed cover']
+ ump45:['Stock','Front grip','Magazine','Side rails','Barrel'],
+ m249para:['Stock','Fore-end','Barrel','Feed cover','Ammo box']
 }
 export const partNames=code=>components[code]
 export const hasSilencer=code=>code==='usp'||code==='m4a1'
