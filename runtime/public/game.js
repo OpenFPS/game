@@ -1,7 +1,7 @@
 import {preferences} from './settings.js'
 import {models as teamModels} from './collection.js'
 import {paint,loadPatterns,releasePaint} from './paint.js'
-import {createScope,ownCrosshair} from './scope.js'
+import {createScope,ownCrosshair,reflex} from './scope.js'
 import {scoreboard} from './scoreboard.js'
 import {studioIndices} from './studio.js'
 import {idlePhase,worldCode} from './timing.js'
@@ -500,6 +500,8 @@ async function loadWeapon(code){
  const parts=map.objective?.[code]||(code==='knife'?map.knifeParts:code.endsWith('_sil')?map.silenced[code.slice(0,-4)]:map.arsenal[code]?.parts)
  if(!parts)throw Error('Missing weapon '+code)
  worldGuns[code]=await loadModel(parts)
+ const lens=reflex(code)
+ if(lens)worldGuns[code].add(lens)
 }
 const volumes=[]
 const sphere=new T.SphereGeometry(2,12,8)
@@ -556,6 +558,7 @@ function groundModel(code,finish){
  const flat=code==='c4'||code==='c4_planted'
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity]
  for(const part of model.children){
+  if(!part.geometry)continue
   const pos=part.geometry.attributes.position.data.array
   for(let i=0;i<pos.length;i+=8)for(let k=0;k<3;k++){
    lo[k]=Math.min(lo[k],pos[i+k]);hi[k]=Math.max(hi[k],pos[i+k])

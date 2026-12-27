@@ -6,7 +6,7 @@ import {knifeTime,drawTime,clipTime,pinTicks} from './timing.js'
 import {silencerTime,reloading,reloadTicks} from './catalog.js'
 import * as T from './three.module.min.js'
 import {library} from './actors.js'
-import {eyepiece} from './scope.js'
+import {eyepiece,redDot,sights,clearGlass} from './scope.js'
 const tip=new T.Vector3()
 const catalog=await manifest('views.json')
 const clamp=T.MathUtils.clamp
@@ -22,7 +22,9 @@ async function build(code,tex){
  const group=new T.Group(),bones=Array.from({length:info.bones},()=>new T.Bone())
  const rig=new T.Skeleton(bones)
  // Bones already contain bind-relative transforms in model space.
- for(const [texture,offset,count,n] of info.parts){
+ const {panes=[],lamps=[]}=sights[code]??{}
+ for(const [part,[texture,offset,count,n]] of info.parts.entries()){
+  if(lamps.includes(part))continue
   const g=new T.BufferGeometry()
   const raw=new T.InterleavedBuffer(new Float32Array(bytes,offset,count*10),10)
   const skin=new T.InterleavedBuffer(new Uint8Array(bytes,offset,count*40),40)
@@ -32,7 +34,7 @@ async function build(code,tex){
   g.setAttribute('skinIndex',new T.InterleavedBufferAttribute(skin,4,32))
   g.setAttribute('skinWeight',new T.InterleavedBufferAttribute(skin,4,36,true))
   g.setIndex(new T.BufferAttribute(studioIndices(n,new Uint32Array(bytes,offset+count*40,n)),1))
-  const mesh=new T.SkinnedMesh(g,new T.MeshStandardMaterial({
+  const mesh=new T.SkinnedMesh(g,panes.includes(part)?clearGlass():new T.MeshStandardMaterial({
    map:tex(texture),color:texture?0xffffff:0x313336,side:T.DoubleSide,roughness:.65,metalness:.08
   }))
   mesh.bindMode=T.DetachedBindMode
@@ -84,7 +86,9 @@ async function build(code,tex){
   level.setFromRotationMatrix(new T.Matrix4().extractRotation(axes.clone().multiply(bones[bone].matrixWorld).multiply(place))).invert()
   group.add(glass)
  }
- return {group,glass,pose,bones,clips:info.clips,reset(){
+ const dot=redDot(code)
+ if(dot)group.add(dot)
+ return {group,glass,dot,pose,bones,clips:info.clips,reset(){
   previous=undefined;previousFraction=0;changed=-1e4
  }}
 }
@@ -185,7 +189,7 @@ export function createHands(scene,tex,cue){
   const inset=code==='elite'?0:spec?.slot===1?.52:.72
   group.matrix.setPosition(sway+.19*bob*Math.sin(angle)-inset,-.48-lower-tilt+vertical+.14*bob*Math.sin(angle*2)+.04*Math.sin(now*.00165),-1)
   group.matrixWorldNeedsUpdate=true
-  if(model.glass)model.glass.matrix.multiplyMatrices(model.bones[model.glass.userData.bone].matrixWorld,model.glass.userData.place)
+  for(const lens of [model.glass,model.dot])lens?.matrix.multiplyMatrices(model.bones[lens.userData.bone].matrixWorld,lens.userData.place)
   const tips=library.view[code]
   if(tips){
    const [bone,point]=tips[a.shots%tips.length]

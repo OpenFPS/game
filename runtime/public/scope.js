@@ -52,6 +52,47 @@ export function eyepiece(code){
  mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;mesh.visible=false
  return mesh
 }
+// Sights without zoom: clear glass with a lit dot in it. `panes` are the parts of the first-person model made of
+// glass, `lamps` the ones that only stood in for the light, and the dot sits in the pane closest to the eye.
+// `world` is where it goes on the model that others see. Another gun with such a sight needs one more line here.
+export const sights={
+ p90:{bone:3,center:[0,-10.24,8.565],radius:.31,panes:[2],lamps:[4],world:{center:[.46,-10.9,8.62],radius:.36}}
+}
+let clear,lit
+export const clearGlass=()=>clear??=new T.MeshStandardMaterial({color:0x9cc4c8,transparent:true,opacity:.2,roughness:.12,metalness:.3,side:T.DoubleSide,depthWrite:false})
+// Its lens in a thin frame, for the model that others see and the armory shows.
+export function reflex(code){
+ const at=sights[code]?.world
+ if(!at)return
+ const lens=new T.Group(),{radius}=at,frame=new T.MeshStandardMaterial({color:0x17191b,roughness:.55,metalness:.45})
+ const ring=new T.Mesh(new T.TorusGeometry(radius,.07,8,28),frame),foot=new T.Mesh(new T.BoxGeometry(radius*1.5,.12,.34),frame),pane=new T.Mesh(new T.CircleGeometry(radius,28),clearGlass()),dot=redDot(code)
+ // Built facing the shooter behind it, who looks along -y.
+ ring.rotation.x=pane.rotation.x=Math.PI/2;foot.rotation.x=Math.PI/2;foot.position.z=-radius-.06
+ dot.matrix.copy(dot.userData.place).setPosition(0,.02,0);dot.frustumCulled=true
+ lens.add(ring,foot,pane,dot);lens.position.set(...at.center)
+ return lens
+}
+// The dot, facing the shooter, to add to the model of this gun.
+export function redDot(code){
+ if(!sights[code])return
+ const {bone,center,radius}=sights[code]
+ lit??=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,side:T.DoubleSide,
+  vertexShader:'varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:`
+  varying vec2 at;
+  void main(){
+   float r=length(at),soft=max(fwidth(r),.02);
+   float core=1.-smoothstep(.15-soft,.15+soft,r),glow=.42*exp(-r*r*16.);
+   // A faint sheen of the coating along the upper rim.
+   float sheen=.10*exp(-70.*pow(r-.86,2.))*smoothstep(.2,1.,dot(at,vec2(-.6,.8)));
+   gl_FragColor=vec4(vec3(1.,.09,.05)*(core+glow)+vec3(.55,.75,1.)*sheen,core);
+   if(r>1.)discard;
+  }`})
+ const mesh=new T.Mesh(new T.PlaneGeometry(2,2),lit)
+ mesh.userData={bone,place:new T.Matrix4().set(-radius,0,0,center[0], 0,0,radius,center[1], 0,radius,0,center[2], 0,0,0,1)}
+ mesh.matrixAutoUpdate=false;mesh.frustumCulled=false;mesh.renderOrder=2
+ return mesh
+}
 export function createScope(renderer,fov,style){
  const uniforms={around:{value:null},seen:{value:0},aspect:{value:1},pixel:{value:.002},kind:{value:1},rifle:{value:0},tint:{value:new T.Color()},weight:{value:1},open:{value:0},lean:{value:new T.Vector2()}}
  const lens=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms,transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
