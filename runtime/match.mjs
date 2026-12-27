@@ -6,6 +6,8 @@ import {reset} from './public/handling.js'
 import {ammunition} from './ammunition.mjs'
 import {eyeFloor} from './public/local-motion.js'
 import {location,landmarks} from './locations.mjs'
+import {map,mapName,nav} from './arena.mjs'
+import {pursue} from './tactics.mjs'
 import {strideLength} from './public/gait.js'
 import {advance,tag,recoverTag} from './public/movement.js'
 import {drop,recover,onDeath,checkPickup,advanceDrops} from './equipment.mjs'
@@ -18,7 +20,7 @@ import {winsToMatch,shop,gunOf,weaponProfile,cycleTicks,armorRatio,drawTicks,rel
 import {loadout,credit,damage,buyTime,purchase} from './economy.mjs'
 import {readFileSync} from 'node:fs'
 const file=name=>readFileSync(new URL(name,import.meta.url))
-export const map=JSON.parse(file('public/map.json'))
+export {map}
 const {exports:w}=new WebAssembly.Instance(new WebAssembly.Module(file('public/motion.wasm')))
 import {launch,step,FUSE,LOOK,SMOKE} from './grenade.mjs'
 import {pinTicks} from './public/timing.js'
@@ -50,12 +52,14 @@ const eye=p=>[p[0],p[1],eyeFloor(w,p)+p[7]-8]
 const foes=(m,a,b)=>a!==b&&(a.team!==b.team||!!m.mode?.free)
 // A mode may turn a player's view. Correct commands that were sent before they saw it.
 const turned=(a,i)=>Number.isFinite(i.turn)&&i.turn!==(a.turn||0)?{...i,yaw:i.yaw+(a.turn||0)-i.turn}:i
-const nav=JSON.parse(file('nav.json'))
+const dust=mapName==='dust2'
 for(const [key,[c,links]] of Object.entries(nav))nav[key]={key,c,links,mid:[(c[0]+c[3])/2,(c[1]+c[4])/2,(c[2]+c[5]+c[6]+c[7])/4]}
 const nodes=Object.values(nav)
 // Reverse search preserves directed links and gives every starting area a
 // shortest path to the same objective. Bound the cache for moving objectives.
 const routes=new Map()
+// Step over the edge two areas share, but never sideways along it: doors in an office are narrow.
+const across=(a,b,j)=>Math.min(a[j+3],b[j+3])-Math.max(a[j],b[j])<1
 for(const n of nodes)n.incoming=[]
 for(const start of nodes)for(const id of start.links){
  const end=nav[id]
@@ -65,8 +69,8 @@ for(const start of nodes)for(const id of start.links){
  const rise=groundAt(b,portal)-groundAt(a,portal)
  // Prefer the ramp over a chain of jumps onto boxes. Compare heights
  // at the shared edge so a long continuous incline has no jump cost.
- const cost=1+(rise>18?rise>72?50:6:rise< -96?3:0)
- end.incoming.push({start,cost,portal:portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*22)})
+ const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)
+ end.incoming.push({start,cost,portal:portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?22:0))})
 }
 function distancesTo(end){
  if(routes.has(end))return routes.get(end)
@@ -96,6 +100,7 @@ function nearest(p){
  }
  return node
 }
+// The bomb sites, routes and jumps below belong to Dust2. Other maps bring theirs in tactics.mjs.
 const sites=[[1160,2470,96],[-1536,2670,0]]
 // Distinct walkable NAV centers overlooking each plant area.
 const guards=[[[863,2613,96],[1150,2663,96],[1163,2400,96],[1060,2370,96],[1010,2670,96],[1210,2720,96]],
@@ -152,6 +157,7 @@ function waypoint(p,goal){
  return distancesTo(end).get(start)??goal
 }
 export function site(p){
+ if(!dust)return
  for(const [name,id] of [['A','*5'],['B','*2']]){
   const box=map.zones[id]
   if([0,1,2].every(j=>p[j]>=box[j]-1&&p[j]<=box[j+3]))return name
@@ -353,7 +359,7 @@ function ai(a,b,s,visible,heard,inputs){
  const reaction=botReaction(s,a.id)
  const peek=a.heardDefuse!=null&&s.frame-a.heardDefuse>=reaction&&s.frame-a.heardDefuse<reaction+300
  const post=peek?null:covering?guards[Number(s.bomb[0]<0)][Math.floor(a.id/2)]:a.post
- let goal=post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:defense)
+ let goal=dust?post||s.bomb||order?.site||(!a.team?s.looseBomb||objective:recent?a.lastSeen:defense):recent?a.lastSeen:pursue(a,s,plan)
  let holding=false
  if(leader){
   const separation=dist(p,leader.p)
@@ -362,7 +368,7 @@ function ai(a,b,s,visible,heard,inputs){
   holding=separation<145&&Math.abs(p[2]-leader.p[2])<45&&
    w.trace(...e,leader.p[0]-e[0],leader.p[1]-e[1],leader.p[2]+45-e[2],0)===1
  }
- if(!a.team&&!order&&goal===objective){
+ if(dust&&!a.team&&!order&&goal===objective){
   const alternate=flank?s.routePlan.flankMid:s.routePlan.viaMid
   const plan=alternateRoutes[Number(objective===sites[1])]
   if(alternate){
@@ -373,17 +379,19 @@ function ai(a,b,s,visible,heard,inputs){
  }
  const free=!!s.mode?.free
  if(free&&!order&&!s.bomb)goal=roam(a,s)
+ if(dust){
  // Skip the crate ledge after a failed jump toward the lower tunnels.
  if(s.frame<a.detourUntil&&p[2]>90&&p[1]<-110)goal=tunnelDrop
  // Approach B via the double doors instead of the elevated window jump.
  if((a.team||free||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[1]>2260&&p[0]<-700)goal=doors[0]
  if((a.team||free||a.leg===3)&&goal[0]<-1350&&goal[1]>2400&&p[0]>-1330&&p[0]<-700)goal=doors[1]
+ }
  if(!visible&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)||visible&&a.target!==b.id)a.spotted=null
  if(visible&&a.spotted==null){a.spotted=s.frame;a.target=b.id}
  const onRamp=goal===doors[1]&&p[0]>-1105&&p[1]>2090&&p[1]<2330
  // The NAV portal sits on the lip. Aim beyond it until we have landed
  // on the lower side, otherwise the bot turns back in midair.
- const dropping=a.leg===0&&!s.bomb&&!s.looseBomb&&p[0]>-505&&p[0]<-240&&p[1]>-735&&p[1]<-485
+ const dropping=dust&&a.leg===0&&!s.bomb&&!s.looseBomb&&p[0]>-505&&p[0]<-240&&p[1]>-735&&p[1]<-485
  if(dropping)a.dest=[-413+15*a.id,-410]
  else if(onRamp)a.dest=rampTarget(a,s.players)
  else if(a.dropping||a.onRamp||!a.dest||a.covering!==covering||(s.frame+a.id*2)%12===0)a.dest=waypoint(p,goal)
@@ -453,7 +461,7 @@ function ai(a,b,s,visible,heard,inputs){
  if(!moving){a.probe=null;a.escape=0}
  else if(!a.probe||s.frame-a.probe.frame>=72){
   if(a.probe&&Math.hypot(p[0]-a.probe.x,p[1]-a.probe.y)<36){
-   if(!a.team&&goal[0]<-1250&&goal[1]>1200&&p[0]<-1300&&p[0]>-1550&&p[1]<-110&&p[1]>-220)
+   if(dust&&!a.team&&goal[0]<-1250&&goal[1]>1200&&p[0]<-1300&&p[0]>-1550&&p[1]<-110&&p[1]>-220)
     a.detourUntil=s.frame+270
    a.side=-(a.side||1)
    a.escape=36
@@ -480,7 +488,7 @@ function ai(a,b,s,visible,heard,inputs){
  a.throwAim=null
  const ready=!a.burstLeft&&(!a.trigger||spec?.fullAuto&&!a.modes[spec.id])
  // Jump the low wall at the T spawn drop before losing run speed.
- const vault=moving&&p[6]&&p[0]>-495&&p[0]<-140&&p[1]>-728&&p[1]<-649&&Math.sin(route)>.45
+ const vault=dust&&moving&&p[6]&&p[0]>-495&&p[0]<-140&&p[1]>-728&&p[1]<-649&&Math.sin(route)>.45
  const way=charge?Math.atan2(delta[1],delta[0]):route
  const settled=range<320||Math.hypot(p[3],p[4])<95
  return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-way):0,r:moving?Math.sin(yaw-way):strafe,reload,use,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
@@ -881,7 +889,7 @@ export class Match{
   for(const a of this.players){
    for(let tick=0;tick<80&&!a.p[6];tick++)move(a.p,idle)
   }
-  this.carrier=2*((this.round-1)%this.size)
+  this.carrier=dust?2*((this.round-1)%this.size):null
   this.looseBomb=null;this.droppedBy=null;this.drops=[];this.itemId=0
   this.losses=this.score[0]+this.score[1]?this.losses:[0,0]
   for(const a of this.players)a.buy=this.mode?.locked?0:buyTime(this,a,map.zones)
@@ -891,7 +899,7 @@ export class Match{
  say(id,text){return !!this.mode?.say?.(this.players[id],text)}
  call(id,index){
   const a=this.players[id]
-  if(!a?.hp||this.result||!Number.isInteger(index)||!calls[index]||this.frame<(a.radioAt||0))return
+  if(!a?.hp||this.result||!Number.isInteger(index)||!calls[index]||!dust&&index<2||this.frame<(a.radioAt||0))return
   a.radioAt=this.frame+90
   if(!this.bomb&&[0,1,2,3,6,9,13].includes(index)){
    this.orders[a.team]={from:id,site:sites[index],until:Math.max(this.frame,this.freeze)+(index<2?2700:720)}

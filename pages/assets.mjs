@@ -28,8 +28,8 @@ export function inventory(root='.',expected){
       files[path]='source'
     }else add(path)
   }
-  for(const name of ['hitboxes','nav','wood'])add('runtime/'+name+'.json')
-  for(const name of ['classic-team4','classic-ak47'])add('docs/screenshots/'+name+'.jpg')
+  for(const name of ['hitboxes','nav','office-nav','wood'])add('runtime/'+name+'.json')
+  for(const name of ['classic-team4','classic-ak47','classic-office'])add('docs/screenshots/'+name+'.jpg')
   if(expected)for(const key of Object.keys(expected))if(!files[key])throw Error('Missing asset '+key)
   return files
 }

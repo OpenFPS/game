@@ -4,13 +4,16 @@ import {weaponProfile,classicDamage} from './public/catalog.js'
 import {bullets} from './public/handling.js'
 import {blend,share} from './public/mix.js'
 import {readFileSync} from 'node:fs'
+import {mapName} from './public/maps.js'
 import {materialOf,weaken,weakenClassic} from './materials.mjs'
 const read=name=>readFileSync(new URL(name,import.meta.url))
 const wood=JSON.parse(read('wood.json'))
 export function cover(collision,bind){
- if(wood.collision!==collision)throw Error('Rebuild wood.json with wood.py for this collision tree')
+ // Dust2's wood is listed beside it. Other maps say in the collision data what each solid is made of.
+ const refs=mapName==='dust2'?wood.refs:[]
+ if(mapName==='dust2'&&wood.collision!==collision)throw Error('Rebuild wood.json with wood.py for this collision tree')
  const bytes=read('public/'+collision)
- return barrier(new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4),new Set(wood.refs),bind)
+ return barrier(new Float32Array(bytes.buffer,bytes.byteOffset,bytes.length/4),new Set(refs),bind)
 }
 // For any collision tree. Solids without a material of their own count as concrete.
 export function barrier(tree,wooden=new Set(),bind){

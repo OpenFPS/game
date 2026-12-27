@@ -22,6 +22,8 @@ To play your own mod on this computer, run `npm ci --prefix runtime` once, then 
 | --- | --- | --- |
 | [Classic Dust2](#classic-runtime) | Included runtime | `npm run classic` |
 
+`GAME_MAP=office` hosts Classic Office instead of Dust2. The maps are listed in [maps.js](../runtime/public/maps.js).
+
 Set `GAME_MIX` from 0 (Counter-Strike: Source) to 1 (CS:GO) to choose [how the guns, hits and grenades behave](sdk.md#between-source-and-csgo).
 
 For a Wi-Fi match, set LAN_IP to the host’s private IPv4 address in .env. Restart the game and share the printed LAN URL with friends on the same trusted network. The game host runs Node and cannot run on GitHub Pages alone.

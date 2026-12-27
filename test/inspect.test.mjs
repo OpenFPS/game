@@ -29,7 +29,7 @@ function copy(t){
   t.after(()=>rmSync(root,{recursive:true,force:true}))
   mkdirSync(join(root,pub),{recursive:true});mkdirSync(join(root,'sdk'))
   for(const n of pack)linkSync(pub+n,join(root,pub+n))
-  for(const n of ['hitboxes','nav','wood'])linkSync('runtime/'+n+'.json',join(root,'runtime/'+n+'.json'))
+  for(const n of ['hitboxes','nav','office-nav','wood'])linkSync('runtime/'+n+'.json',join(root,'runtime/'+n+'.json'))
   const put=(name,b)=>{rmSync(join(root,name),{force:true});writeFileSync(join(root,name),b)}
   return {root,put}
 }

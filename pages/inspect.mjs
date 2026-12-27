@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url'
 import {crc32,inflateSync} from 'node:zlib'
 import {findHidden} from './hidden.mjs'
 import {suspectText} from './suspect.mjs'
+import {maps} from '../runtime/public/maps.js'
 
 const MB=2**20
 const LIMIT={bin:48*MB,wav:16*MB,mp3:16*MB,jpg:8*MB,png:8*MB,ttf:2*MB,otf:2*MB,json:2*MB,wasm:2*MB}
@@ -210,7 +211,7 @@ function manifest(bytes,has){
   strings(data,s=>{
     if(s.length>=64&&/^[A-Za-z0-9+/]+={0,2}$/.test(s))return              // packed masks in panels.json
     need(!/[<>\\\x00-\x1f]|:\/\/|^\/|\.\.|^\s*(javascript|data|blob):/i.test(s),'manifest has a link, path or markup: '+JSON.stringify(s.slice(0,60)))
-    if(HASHED.test(s)){need(has(s),'manifest names a missing file '+s);files.add(s)}
+    if(HASHED.test(s)){need(has(s)||['slices','offsets','propOffsets'].some(k=>Object.hasOwn(data[k]??{},s)),'manifest names a missing file '+s);files.add(s)}
   })
   return {data,files}
 }
@@ -257,7 +258,9 @@ export async function inspect(root='.',base){
   }
   // ---- buffers, by the role their manifest gives them
   const known=new Set()
+  const inside=new Set()
   const role=(name,run)=>{
+    if(inside.has(name))return
     if(typeof name!=='string'||!present.has(name))return report(pub+String(name),'manifest names a missing file')
     if(known.has(name)&&run!==packed)return
     known.add(name)
@@ -283,9 +286,24 @@ export async function inspect(root='.',base){
       return [at,at+n]
     }),b.length))
   }
-  const map=manifests['map.json']?.data
-  if(map)attempt(pub+'map.json',()=>{
+  for(const file of new Set(Object.values(maps).map(m=>m.data))){
+  const map=manifests[file]?.data
+  // Pictures and models that are only in a pack get the checks that loose ones have.
+  for(const [pack,spans] of [['images','slices'],['bundle','offsets'],['propBundle','propOffsets']]){
+    if(!map?.[spans]||!present.has(map[pack])||bad.has(map[pack]))continue
+    for(const [name,[at,n]] of Object.entries(map[spans]))if(!present.has(name)){
+      const part=read(pub+map[pack]).subarray(at,at+n),[found]=await findHidden(new Blob([part]))
+      inside.add(name)
+      attempt(pub+file,()=>{
+        need(HASHED.test(name)&&(pack==='images'?/\.(jpg|png)$/:/\.bin$/).test(name),'the pack holds something else: '+name)
+        need(!found,name+' has something hidden inside')
+        if(pack==='images')PARSE[name.split('.').pop()](part);else mesh(part)
+      })
+    }
+  }
+  if(map)attempt(pub+file,()=>{
     for(const key of ['geo','renderGeo'])if(map[key])role(map[key],world)
+    if(map.far)role(map.far.geo,world)
     for(const key of ['collision','baseCollision'])if(map[key])role(map[key],collision)
     const changed=()=>fail('packed part does not match its name')
     for(const [file,spans] of [['images','slices'],['bundle','offsets'],['propBundle','propOffsets']])
@@ -294,6 +312,7 @@ export async function inspect(root='.',base){
     parts(rest)
     for(const name of Object.keys({...offsets,...propOffsets}))if(name.endsWith('.bin'))role(name,mesh)
   })
+  }
   for(const info of Object.values(manifests['views.json']?.data??{}))attempt(pub+'views.json',()=>role(info.file,b=>
     covered([...skinned(b,info.parts,info.bones),...Object.values(info.clips).map(([at,n])=>motion(b,at,n,info.bones))],b.length)))
   const players=manifests['players.json']?.data
@@ -319,7 +338,7 @@ export async function inspect(root='.',base){
   }
   if(!base)for(const name of names)if(/\.(js|html|css)$/.test(name))attempt(pub+name,()=>code(pub+name))
   // ---- data beside the pack, and code a person has to read
-  for(const name of ['hitboxes','nav','wood'])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
+  for(const name of ['hitboxes','nav','office-nav','wood'])attempt('runtime/'+name+'.json',()=>manifest(read('runtime/'+name+'.json'),f=>present.has(f)))
   if(base)(function walk(dir){
     for(const entry of readdirSync(join(root,dir),{withFileTypes:true})){
       const path=dir?dir+'/'+entry.name:entry.name

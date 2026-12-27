@@ -3,6 +3,10 @@
     "size": 203707,
     "sha256": "47acb045cd025d7968e6b6479e669cdca7dc12e733895a2082b810332566d80e"
   },
+  "docs/screenshots/classic-office.jpg": {
+    "size": 199380,
+    "sha256": "4fe6e0c6f24d96030356d650726a2f90948922fefd030fd22a0a2d4420ac52db"
+  },
   "docs/screenshots/classic-team4.jpg": {
     "size": 371268,
     "sha256": "e39b7ba1a7134b03224dad06eee8160a7721337e1ea13d5bccf32ba0f433ff26"
@@ -767,6 +771,10 @@
     "size": 1159740,
     "sha256": "1cde9bfaeb84f0715b7d25817248003c10561ef22423d915600fa908867b7ba6"
   },
+  "runtime/public/1cea442ebd7bd63dd788.png": {
+    "size": 235138,
+    "sha256": "1cea442ebd7bd63dd7881686809123613104001010e099423a548049ebe0a339"
+  },
   "runtime/public/1d371a22361e211b6104.wav": {
     "size": 73982,
     "sha256": "1d371a22361e211b6104cfe36f80bf40b96ac145a0e8ec6613675fdc591ef710"
@@ -1390,6 +1398,10 @@
   "runtime/public/36eff30de17838a841d1.wav": {
     "size": 24804,
     "sha256": "36eff30de17838a841d17c2d0f39937f363bd46be62ec59aa33efdc486df24c8"
+  },
+  "runtime/public/370dd26bb8d70b9f4d51.bin": {
+    "size": 2330784,
+    "sha256": "370dd26bb8d70b9f4d511c48535a761e9d3fe027b957268784fecb1ab5c62d24"
   },
   "runtime/public/37195fd3e5ff699308fc.bin": {
     "size": 64128,
@@ -2851,6 +2863,10 @@
     "size": 7694516,
     "sha256": "775ecf0a96dceb672f0ff702c5a353e4a3999ec99183591ee8e14ceab521fa07"
   },
+  "runtime/public/778a978fa073aabde9e3.png": {
+    "size": 378140,
+    "sha256": "778a978fa073aabde9e3e06d51fe03f1612189cf8151b838981638759bbb2003"
+  },
   "runtime/public/778bb17321d8b47072b8.bin": {
     "size": 22464,
     "sha256": "778bb17321d8b47072b82d8c9d6ac35ef9f18605d2449368f3a343865a593a17"
@@ -3066,6 +3082,10 @@
   "runtime/public/818909823a44007fc602.bin": {
     "size": 559584,
     "sha256": "818909823a44007fc602d34713499eb267744d01e9b50ab9bf932fefeec8cf93"
+  },
+  "runtime/public/81b2453e9e65a3465514.bin": {
+    "size": 1816992,
+    "sha256": "81b2453e9e65a34655147451815a8bab94c794a4e9c4ab67ce48e6da0c448f18"
   },
   "runtime/public/81f0d0e765b0b3c82ea0.wav": {
     "size": 64168,
@@ -3578,6 +3598,10 @@
   "runtime/public/9829db084a1528658339.jpg": {
     "size": 79948,
     "sha256": "9829db084a152865833921da2e4df320c8814a440dc2aff58ffae3b018d1e354"
+  },
+  "runtime/public/985718bcde5738ba42ef.bin": {
+    "size": 174432,
+    "sha256": "985718bcde5738ba42efbcb8082bd75eed1879df9b287c142575507403c568c0"
   },
   "runtime/public/98674ef21c7ee478edf9.jpg": {
     "size": 384332,
@@ -4178,6 +4202,10 @@
   "runtime/public/b0852a7f4866be00b653.jpg": {
     "size": 53355,
     "sha256": "b0852a7f4866be00b653bb8e62e082f9c0c1e9821eb6be48dc6771e672d0497f"
+  },
+  "runtime/public/b086c7ea4ee3b5667f53.bin": {
+    "size": 773924,
+    "sha256": "b086c7ea4ee3b5667f53f72c4953cff7fee4fdb9f3a408cf7b807b47bd447e8e"
   },
   "runtime/public/b0e10120697256e7958a.bin": {
     "size": 89856,
@@ -5120,6 +5148,10 @@
     "size": 52568,
     "sha256": "d83f0cc8457aaedcae88e0e20aa4eae6be054c58a1eed9eed56211aa57c6ddc7"
   },
+  "runtime/public/d870f74e892d28ce9c77.bin": {
+    "size": 4451368,
+    "sha256": "d870f74e892d28ce9c77069b73d9b48ff86e8272cc17a0d5363d423baf5a80c6"
+  },
   "runtime/public/d87ab3071a5233329fec.bin": {
     "size": 22464,
     "sha256": "d87ab3071a5233329fec941a547885773e6ca67259b9d0384fbf50ed87c491e2"
@@ -5939,6 +5971,10 @@
     "size": 149760,
     "sha256": "f9237b4efe0eff2a0b8bf9aaf465827893055b6af001eee1565e605a02c6b6ea"
   },
+  "runtime/public/f9356e13c2b865edcd60.png": {
+    "size": 62135,
+    "sha256": "f9356e13c2b865edcd60c913d663c1c0cba4ece3d7964f22597b05ae83182082"
+  },
   "runtime/public/f940d87be293e77c5440.bin": {
     "size": 89856,
     "sha256": "f940d87be293e77c54404ba9bac8b37e37ae9397ccc4140673eae8454bc7506f"
@@ -6183,6 +6219,7 @@
     "size": 109430,
     "sha256": "5b44117298fd20e31406bb9fac0485fe30e7d349f34ff9d33311c8901a010fb0"
   },
+  "runtime/public/maps.js": "source",
   "runtime/public/markdown.js": "source",
   "runtime/public/match-audio.json": {
     "size": 14368,
@@ -6202,6 +6239,14 @@
   },
   "runtime/public/movement.js": "source",
   "runtime/public/network.js": "source",
+  "runtime/public/office-radar.json": {
+    "size": 27525,
+    "sha256": "3d54845d65bbb4e187f4228329cfc5ac18a83d8189fc54d081534d050bdd83d2"
+  },
+  "runtime/public/office.json": {
+    "size": 96824,
+    "sha256": "66db9235ce5c768ca06bbccde65135b9f83a27348744ac141bbe8c49b667676a"
+  },
   "runtime/public/outfit-0-0.jpg": {
     "size": 10427,
     "sha256": "e1ff4a1aff49347982fde765282065d822e93cd7e252e600cea4515860f913fc"
@@ -6309,6 +6354,10 @@
     "sha256": "5e222e49b69d524d268f9a21fde0c1f3e80010c1d091110205e27908618e946a"
   },
   "runtime/public/world-clock.js": "source",
+  "runtime/office-nav.json": {
+    "size": 109075,
+    "sha256": "54df245baa0298ca56f095fc87a396cea7869a35b847dcdf8653d87d122d9c2a"
+  },
   "runtime/wood.json": {
     "size": 463,
     "sha256": "16502b3b4af0ed910931def0745fd29a64be1589c2a0f0d9938dae0aeb3d0ccb"

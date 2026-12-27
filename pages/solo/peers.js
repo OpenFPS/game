@@ -4,6 +4,7 @@ import {digest} from '../../policy.js'
 import {open,toText,fromText} from './packing.js'
 import {receiver} from './delta.js'
 import {modFault} from './mod-info.js'
+import {mapName} from './maps.js'
 export function friends({url,key,direct,given,handoff=false,room},mode,receive,notice,rejoin=i=>i){
   const release='__RELEASE__'
   const settings=given?.digest
@@ -209,7 +210,7 @@ export function friends({url,key,direct,given,handoff=false,room},mode,receive,n
   }
   function startWorker(){
     pending=[]
-    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode)+(given?'&given':''),import.meta.url),{type:'module'})
+    worker=new Worker(new URL('../peer-worker.js?mode='+encodeURIComponent(mode)+'&map='+mapName+(given?'&given':''),import.meta.url),{type:'module'})
     worker.onerror=e=>stop(modFault(e.message)?'The mod stopped working and ended the match. Start a new room.':'Host simulation stopped. Start a new room.')
     worker.onmessage=({data:{to,data,frame,ready,saved,wants}})=>{
       if(wants==='mod')return worker.postMessage({mod:given.code})

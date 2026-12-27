@@ -1,3 +1,4 @@
+import {mapInfo} from './maps.js'
 const teams=['Terrorists','Counter-Terrorists']
 const node=(tag,text,cls)=>{
  const el=document.createElement(tag)
@@ -11,7 +12,7 @@ export function scoreboard(board,s,id){
  if(last===signature)return
  last=signature
  const header=node('header')
- header.append(node('strong','DUST II'),node('span',(s.freeForAll?'FREE FOR ALL':'BOMB DEFUSAL')+'   /   ROUND '+s.round))
+ header.append(node('strong',mapInfo.title.toUpperCase()),node('span',(s.freeForAll?'FREE FOR ALL':mapInfo.goal.toUpperCase())+'   /   ROUND '+s.round))
  board.replaceChildren(header)
  // In a free-for-all, everybody is on one list.
  for(const side of s.freeForAll?[null]:[1,0]){

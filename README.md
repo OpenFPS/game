@@ -2,7 +2,7 @@
 
 Play a browser FPS with bots, host a multiplayer room or build custom mods with the community SDK.
 
-[**Play Classic Dust2**](https://openfps.gg/dust2/) · [**Browse games**](https://openfps.gg/) · [**Host multiplayer**](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md) · [**SDK guide**](docs/sdk.md)
+[**Play Classic Dust2**](https://openfps.gg/dust2/) · [**Play Classic Office**](https://openfps.gg/office/) · [**Browse games**](https://openfps.gg/) · [**Host multiplayer**](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md) · [**SDK guide**](docs/sdk.md)
 
 [Build a new mode](docs/sdk.md#building-a-new-mode) · [Team deathmatch example](sdk/team-deathmatch.mjs)
 
@@ -45,6 +45,12 @@ Browse weapons by type and finishes by kind: colors, textures and animated. Matc
 | ![Gold AK-47 component editor and finish palette](docs/screenshots/classic-ak47.jpg) | ![Gloves with a first-person weapon preview](docs/screenshots/classic-gloves.jpg) |
 | **CT model selection** | **In the field** |
 | ![CT character selection](docs/screenshots/classic-model.jpg) | ![Crimson gloves and a yellow gold AK-47 in a Classic test match](docs/screenshots/classic-east3.jpg) |
+
+## Classic Office
+
+The second map: snowy yards, a garage and a floor of offices. It opens at `/office/`, and `GAME_MAP=office npm run classic` hosts it.
+
+![Counter-terrorists crossing the front yard of Office](docs/screenshots/classic-office.jpg)
 
 ## Find a server
 

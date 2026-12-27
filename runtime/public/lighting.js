@@ -90,7 +90,7 @@ varying vec2 base,luxel;
 varying vec3 pos;
 varying float sand;
 uniform sampler2D diffuseMap, lightAtlas, detailNormal, directionalAtlas;
-uniform vec3 tint, sun;
+uniform vec3 tint, sun, field, haze;
 ${bakedLight}
 uniform float relief;
 #ifdef TERRAIN
@@ -100,7 +100,7 @@ uniform sampler2D heightMap;
 ${shadows}
 uniform vec4 pulse;
 float visibility(vec2 coord,float z){
- float top=textureLod(heightMap,coord,0.).g*1275.-320.;
+ float top=textureLod(heightMap,coord,0.).g*1275.+field.z;
  return smoothstep(-13.,-5.,z-top);
 }
 void main(){
@@ -139,16 +139,18 @@ void main(){
  vec3 color=albedo*irradiance*modulation;
  // Walls and ceilings have zero floor contribution. Skip all four sun
  // samples there. The height field has a single mip level.
+ #ifndef FAR
  float floorMask=smoothstep(.35,.88,N.z);
  if(floorMask>0.){
   // Sun-space depth also contains the replacement props missing from the BSP.
-  vec2 projected=(pos.xy-pos.z*sun.xy/sun.z+vec2(3584.,1792.))/6144.;
+  vec2 projected=(pos.xy-pos.z*sun.xy/sun.z+field.xy)/6144.;
   vec2 stepUV=vec2(.45,-.45)/2048.;
   float direct=.25*(visibility(projected+stepUV,pos.z)+visibility(projected-stepUV,pos.z)
    +visibility(projected+stepUV.xx,pos.z)+visibility(projected-stepUV.xx,pos.z));
   color*=mix(vec3(1.),mix(vec3(.55,.63,.72),vec3(1.05,1.03,1.),direct),floorMask*smoothstep(.19,.5,light.r));
   color*=shadowFactor(pos,sun,direct*smoothstep(.08,.35,light.r),floorMask);
  }
+ #endif
  if(pulse.w>0.){
   vec3 d=pulse.xyz-pos;
   float lightFalloff=max(0.,1.-dot(d,d)/27000.);
@@ -156,11 +158,16 @@ void main(){
  }
  // Gentle shoulder preserves texture on sunlit plaster.
  color/=1.+.34*max(0.,max(color.r,max(color.g,color.b))-.52);
- float haze=smoothstep(500.,4900.,length(cameraPosition-pos))*.28;
- gl_FragColor=vec4(mix(color,vec3(.86,.77,.62),haze),1.);
+ float mist=smoothstep(500.,4900.,length(cameraPosition-pos))*.28;
+ #ifdef FAR
+ mist=.34;
+ #endif
+ gl_FragColor=vec4(mix(color,haze,mist),1.);
  #include <colorspace_fragment>
 }`
-export function world(geo,map,tex){
+// How the sun reaches a map: which way it is, and where the picture of what it reaches begins.
+const daylight=map=>({sun:{value:new T.Vector3(...(map.sun??[-.366,-.341,.866]))},field:{value:new T.Vector3(...(map.sunField??[3584,1792,-320]))},haze:{value:new T.Vector3(...(map.haze??[.86,.77,.62]))}})
+export function world(geo,map,tex,far=false){
  const atlas=tex(map.lightmap,true)
  atlas.generateMipmaps=false;atlas.minFilter=T.LinearFilter
  atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping
@@ -178,13 +185,13 @@ export function world(geo,map,tex){
   geo.addGroup(start,count,i);start+=count
   const normal=map.normals[name]
   const rock=name.includes('rockwall_blend')
-  const defines=rock?{TERRAIN:1,ROCK:1}:name.includes('groundsand_blend')?{TERRAIN:1}:{}
+  const defines=rock?{TERRAIN:1,ROCK:1}:name.includes('groundsand_blend')||map.layers?.[name]?{TERRAIN:1}:{}
+  if(far)defines.FAR=1
   if(normal&&directional)defines.BUMP=1
   return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,uniforms:{
-   layer:{value:tex(map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
+   layer:{value:tex(map.layers?.[name]??map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
    detailNormal:{value:normal?tex(normal,true):white},relief:{value:normal?.85:0},
-   tint:{value:new T.Color(file?0xffffff:0xbfa989)},
-   sun:{value:new T.Vector3(-.366,-.341,.866)}
+   tint:{value:new T.Color(file?0xffffff:0xbfa989)},...daylight(map)
   }})
  })
  return new T.Mesh(geo,materials)
@@ -195,7 +202,7 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
  return new T.ShaderMaterial({
   side:T.DoubleSide,
   defines:{...(map.cutout?.includes(file)?{CUTOUT:1}:{}),...(facade?{FACADE:1}:{}),...(receiver?{RECEIVER:1}:{})},
-  uniforms:{...shadowUniforms,pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff}},
+  uniforms:{...shadowUniforms,...daylight(map),pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff}},
   vertexShader:`
   varying vec3 wp,wn;
   #ifdef FACADE
@@ -222,14 +229,15 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
   uniform sampler2D skin,depthField,sandLayer;
   uniform vec4 pulse;
   uniform bool cliff;
+  uniform vec3 sun,field,haze;
   #ifdef RECEIVER
   ${shadows}
   #endif
   ${bakedLight}
   void main(){
-   vec3 n=normalize(wn),sun=vec3(-.366,-.341,.866);
-   vec2 uv=(wp.xy-wp.z*sun.xy/sun.z+vec2(3584.,1792.))/6144.;
-   float z=texture2D(depthField,uv).r*1275.-320.;
+   vec3 n=normalize(wn);
+   vec2 uv=(wp.xy-wp.z*sun.xy/sun.z+field.xy)/6144.;
+   float z=texture2D(depthField,uv).r*1275.+field.z;
    float lit=smoothstep(-18.,-4.,wp.z-z);
    vec4 sampleColor=texture2D(skin,st);
    #ifdef CUTOUT
@@ -260,8 +268,8 @@ export function propMaterial(map,tex,file,cliff,facade,receiver){
     float falloff=max(0.,1.-dot(d,d)/27000.);
     color+=base*vec3(2.7,1.4,.52)*pulse.w*falloff*falloff*max(0.,dot(n,normalize(d)));
    }
-   float haze=smoothstep(500.,4900.,distance(wp,cameraPosition))*.28;
-   gl_FragColor=vec4(mix(color,vec3(.86,.77,.62),haze),1.);
+   float mist=smoothstep(500.,4900.,distance(wp,cameraPosition))*.28;
+   gl_FragColor=vec4(mix(color,haze,mist),1.);
    #include <colorspace_fragment>
   }`
  })

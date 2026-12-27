@@ -3,6 +3,7 @@ import {endpoints,launch} from '../../live.js'
 import {browser,site} from '../../project.js'
 import {asked,fetchMod,link as naming} from '../../listing.js'
 import * as serverless from './direct.js'
+import {mapInfo} from './maps.js'
 const query=new URLSearchParams(location.search)
 export const mode=document.querySelector('meta[name=game]').content
 export let endpoint,peer
@@ -100,7 +101,7 @@ function setup(button){
     </div>
   </form>`
   const find=id=>dialog.querySelector('#'+id)
-  find('roomTitle').textContent=given?.info.name||'Classic Dust2'
+  find('roomTitle').textContent=given?.info.name||mapInfo.name
   const name=find('roomName'),pass=find('passkey')
   const kinds=dialog.querySelectorAll('[data-kind]')
   if(kinds.length===1)dialog.querySelector('.roomTypes').hidden=true

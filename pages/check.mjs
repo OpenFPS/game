@@ -21,8 +21,8 @@ try{
     await p.setViewportSize({width,height:820})
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
-  assert.equal(await p.locator('article').count(),1)
-  assert.equal(await p.locator('a[href="./dust2/"]').count(),1)
+  assert.equal(await p.locator('article').count(),2)
+  for(const map of ['dust2','office'])assert.equal(await p.locator('a[href="./'+map+'/"]').count(),1)
   // The start page allows no scripts, so run the engine checks from a blank page on the same site.
   await p.route(site.base+'blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Checks</title>'}))
   // Nothing may go ahead behind a dialog that asks the player first. Safari did.

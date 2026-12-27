@@ -18,6 +18,8 @@ import {ready,connect} from './webrtc.mjs'
 import {snapshot} from './snapshot.mjs'
 import {sender} from './public/delta.js'
 import {Match,map} from './match.mjs'
+import {mapName} from './public/maps.js'
+import {mapPage} from './map-page.mjs'
 // A mod from docs/sdk.md: GAME_MODE=sdk/breakables.mjs, or the one in public/mod.js. It runs in a sandbox,
 // and never in public matches.
 // GAME_MODE=off plays the stock game, also where public/mod.js holds another.
@@ -56,7 +58,14 @@ async function serve(req,res,host){
  if(req.headers.host!==host||!['GET','HEAD'].includes(req.method)||!/^[a-zA-Z0-9.-]+$/.test(name)||!Object.hasOwn(types,ext)){
   res.writeHead(404);return res.end()
  }
- if(name==='index.html')identify(req,res)
+ if(name==='index.html'){
+  identify(req,res)
+  if(mapName!=='dust2'){
+   const page=Buffer.from(mapPage(await fs.promises.readFile('public/index.html','utf8'),mapName))
+   res.writeHead(200,{'Content-Type':'text/html','Content-Length':page.length,'Cache-Control':'no-cache'})
+   return res.end(req.method==='HEAD'?undefined:page)
+  }
+ }
  const zipped=/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
  let file=name==='hitboxes.json'?name:'public/'+name
  const [source,packed]=await Promise.all([

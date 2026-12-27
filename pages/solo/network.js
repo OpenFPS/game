@@ -2,6 +2,7 @@ import {progress} from '../progress.js'
 import {connect as remote} from './transport.js'
 import {friends} from './peers.js'
 import {modFault} from './mod-info.js'
+import {mapName} from './maps.js'
 import {peer,given,mode,endpoint,takeAdmission,invite,enableHosting} from './session.js'
 export function connect(geo,receive,notice){
   document.getElementById('mode').closest('label').style.display='none'
@@ -25,7 +26,7 @@ export function connect(geo,receive,notice){
   }
   if(endpoint||peer)return online(endpoint,takeAdmission(),peer)
   let started=false
-  const worker=new Worker(new URL('../worker.js'+(given?'?given':''),import.meta.url),{type:'module'})
+  const worker=new Worker(new URL('../worker.js?map='+mapName+(given?'&given':''),import.meta.url),{type:'module'})
   const send=data=>worker.postMessage(data)
   worker.onerror=e=>{console.error(e.message,e.filename,e.lineno);notice(modFault(e.message)?'The mod stopped working and ended the match. Reload to retry.':started?'The match stopped after an error. Reload to retry.':'Solo match failed to load. Reload to retry.',true)}
   worker.onmessage=({data})=>{

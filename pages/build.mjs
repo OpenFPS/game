@@ -24,7 +24,8 @@ const card=(cover,title,detail,text,href)=>`<article>
   </article>`
 const cards=[
   own?card('classic-team4',own.info.name,'Dust2 · Solo with bots or with friends',own.info.description||'A mod of Classic Dust2.','./dust2/'):
-  card('classic-team4','Classic Dust2','Bomb defusal · Solo with bots','Choose a team, customize your loadout and attack or defend two bomb sites.','./dust2/')]
+  card('classic-team4','Classic Dust2','Bomb defusal · Solo with bots','Choose a team, customize your loadout and attack or defend two bomb sites.','./dust2/'),
+  ...own?[]:[card('classic-office','Classic Office','Hostage rescue · Solo with bots','Lead the hostages out through the snow, or keep the rescuers away from them.','./office/')]]
 const page=read('pages/index.html').toString()
   .replace('<!--games-->',()=>cards.join('\n  '))
   .replaceAll('__REPO__',name).replaceAll('__SITE__',names.site)

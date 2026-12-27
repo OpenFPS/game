@@ -5,6 +5,8 @@ import {fileURLToPath} from 'node:url'
 import {gzipSync} from 'node:zlib'
 import {packed} from '../../runtime/public/unpack.js'
 import {pending} from '../releases.mjs'
+import {maps,combine} from '../../runtime/public/maps.js'
+import {mapPage} from '../../runtime/map-page.mjs'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 // Static hosts do not compress these. Pack those that shrink by a tenth or more.
 function pack(from,to){
@@ -30,10 +32,10 @@ export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
     if(file.name.endsWith('.css'))write(to+file.name,read('public/'+file.name).replace(/url\((?!["']?(data:|#))/g,'url(../../../../engine/public/'))
     else (file.name.endsWith('.bin')?pack:copy)(src+'/public/'+file.name,to+file.name)
   }
-  for(const name of ['hitboxes.json','nav.json','wood.json'])copy(src+'/'+name,dest+'/'+name)
+  for(const name of ['hitboxes.json',...Object.values(maps).map(m=>m.nav),'wood.json'])copy(src+'/'+name,dest+'/'+name)
   copy(src+'/hitboxes.json',dest+'/public/hitboxes.json')
   packPhysics(dest)
-  for(const name of ['physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
+  for(const name of ['arena','tactics','physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
     const source=read(name+'.mjs').replace("'node:fs'","'./files.js'")
     if(source.includes('node:'))throw Error('Unsupported runtime import in '+name)
     write(dest+'/'+name+'.js',source.replaceAll(".mjs'",".js'"))
@@ -51,15 +53,18 @@ export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
   if(start===script[1])throw Error('Review the game entry module')
   write(dest+'/public/start.js',start)
   // Every lobby needs these, but the scripts only find out one after the other. Ask for them at once.
-  const {images,bundle,propBundle,collision}=JSON.parse(read('public/map.json')),{file:players}=JSON.parse(read('public/players.json'))
+  const shared=JSON.parse(read('public/map.json')),{file:players}=JSON.parse(read('public/players.json'))
   const ask=href=>`<link rel=preload as=fetch crossorigin href="${href}">`
-  const early=['map','players','parts','motion','radar','windows','radio','match-audio','views','patterns','hitboxes','audio','spatial'].map(name=>ask('../../'+pending+'/engine/public/'+name+'.json')).join('')+
+  const policed=html.replace('<meta charset=utf-8>',`<meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`)
+  for(const [name,{data,radar}] of Object.entries(maps)){
+  const own=data==='map.json'?null:JSON.parse(read('public/'+data)),{images,bundle,propBundle,collision}=combine([shared,own])
+  const early=['map',...own?[data.replace('.json','')]:[],'players','parts','motion',radar.replace('.json',''),'windows','radio','match-audio','views','patterns','hitboxes','audio','spatial'].map(name=>ask('../../'+pending+'/engine/public/'+name+'.json')).join('')+
     [players,collision,propBundle,bundle,images].filter(Boolean).map(ask).join('')
-  const entry=html.replace('<meta charset=utf-8>',`<meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="referrer" content="no-referrer">`)
-    .replace(script[0],'<link rel=modulepreload href="game.js">'+early+'<script type=module src="start.js"></script>')
-  mkdirSync(out+'/dust2',{recursive:true})
-  write(out+'/dust2/index.html',entry.replace(/(href="|src=")([-\w]+\.(?:css|js))"/g,'$1../../'+pending+'/engine/public/$2"')
+  const entry=mapPage(policed,name).replace(script[0],'<link rel=modulepreload href="game.js">'+early+'<script type=module src="start.js"></script>')
+  mkdirSync(out+'/'+name,{recursive:true})
+  write(out+'/'+name+'/index.html',entry.replace(/(href="|src=")([-\w]+\.(?:css|js))"/g,'$1../../'+pending+'/engine/public/$2"')
     .replace('<meta charset=utf-8>','<meta charset=utf-8><base href="../engine/public/"><meta name="game" content="classic">'))
+  }
   // Old links keep their session.
   mkdirSync(out+'/solo/public',{recursive:true})
   write(out+'/solo/public/index.html','<!doctype html><meta charset=utf-8><script src="redirect.js"></script>')

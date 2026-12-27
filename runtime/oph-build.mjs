@@ -9,22 +9,21 @@
 // Build with: node runtime/oph-build.mjs
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {maps,combine} from './public/maps.js'
 
 const read=path=>readFileSync(new URL(path,import.meta.url))
-const map=JSON.parse(read('public/map.json'))
-
-// Collect the mesh files that belong to props that have physics bodies.
-const propNames=new Set(map.props.map(p=>p[0]))
-for(const [id] of map.loose)propNames.add(map.props[id][0])
-const files=new Map() // prop name -> mesh file
-for(const name of propNames){
- const parts=map.scenery[name]
- if(!parts)continue
- files.set(name,parts[0][1])
+const shared=JSON.parse(read('public/map.json'))
+// Every prop of Dust2, and from the other maps only what can be knocked over.
+const props=new Map() // prop name -> [mesh file, map, centred]
+for(const {data} of Object.values(maps)){
+ const own=data!=='map.json',map=own?combine([shared,JSON.parse(read('public/'+data))]):shared
+ const names=new Set(own?[]:map.props.map(p=>p[0]))
+ for(const [id] of map.loose)names.add(map.props[id][0])
+ for(const name of names)if(map.scenery[name]&&!props.has(name))props.set(name,[map.scenery[name][0][1],map,!own])
 }
 
 // Read 8-float-stride vertices for a mesh file (position at offsets 0..2).
-function meshVertices(file){
+function meshVertices(file,map){
  const span=map.propOffsets?.[file]
  if(!span)throw Error('Missing prop mesh '+file)
  const bundle=read('public/'+map.propBundle)
@@ -67,7 +66,8 @@ function convexHull(verts){
 
 // OPH hulls are stored around the body origin: shift the shell so its
 // bounding-box centre sits at (0,0,0), matching where the solver places an
-// impulse body from the map prop position.
+// impulse body from the map prop position. Hulls of other maps keep the origin
+// of their mesh, and the solver finds the centre itself.
 function centred(hull){
  let lo=[Infinity,Infinity,Infinity],hi=lo.map(v=>-v)
  for(const p of hull)for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],p[k]);hi[k]=Math.max(hi[k],p[k])}
@@ -75,10 +75,9 @@ function centred(hull){
  return hull.map(p=>[p[0]-c[0],p[1]-c[1],p[2]-c[2]])
 }
 const out=new Map()
-for(const [name,file] of files){
- const verts=meshVertices(file)
- const hull=centred(convexHull(verts))
- out.set(name,hull)
+for(const [name,[file,map,middle]] of props){
+ const hull=convexHull(meshVertices(file,map))
+ out.set(name,middle?centred(hull):hull)
 }
 // Write one OPH file per unique mesh file, keyed by the same hash naming as
 // the existing asset convention so the renderer/loader can resolve it.
@@ -87,7 +86,7 @@ const dir=process.argv[2]??'runtime/private/oph'
 mkdirSync(dir,{recursive:true})
 const written=new Map()
 for(const [name,hull] of out){
- const file=files.get(name)
+ const [file]=props.get(name)
  let entry=written.get(file)
  if(!entry){
   const buf=Buffer.alloc(8+hull.length*12)

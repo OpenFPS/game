@@ -14,7 +14,7 @@ import {pending} from './releases.mjs'
 import {covers as modCovers} from '../runtime/public/mod-info.js'
 export const root=fileURLToPath(new URL('../',import.meta.url))
 export const primary=Object.keys(shop).filter(id=>shop[id].slot===0&&shop[id].cap)
-export const covers=['classic-team4','classic-ak47']
+export const covers=['classic-team4','classic-ak47','classic-office']
 export function read(path){
   if(!lstatSync(root+path).isFile())throw Error('Expected a regular file at '+path)
   return readFileSync(root+path)

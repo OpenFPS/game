@@ -11,7 +11,7 @@ export function surfaceIndex(map,data){
  let offset=0
  for(const [name,count] of map.ranges){
   const end=offset+count*8
-  const kind=/tile/.test(name)?'tile':/groundsand/.test(name)?'sand':/crate|door|crt/.test(name)?'wood':/rust/.test(name)?'metal':'concrete'
+  const kind=/tile|carpet/.test(name)?'tile':/groundsand|snow/.test(name)?'sand':/^metal/.test(name)?'metal':/crate|door|crt|^wood/.test(name)?'wood':/rust/.test(name)?'metal':'concrete'
   for(;offset<end;offset+=24){
    const i=offset,x=data[i],y=data[i+1],z=data[i+2]
    const a=data[i+8]-x,b=data[i+9]-y,c=data[i+16]-x,d=data[i+17]-y

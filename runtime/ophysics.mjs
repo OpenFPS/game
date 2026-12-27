@@ -73,7 +73,6 @@ let hullCache=null
 // from physics.bin; the Node runtime reads them from runtime/private/oph.
 function loadHulls(){
  if(hullCache)return hullCache
- const map=JSON.parse(read('public/map.json'))
  const index=JSON.parse(read('private/oph/index.json'))
  hullCache=new Map()
  for(const [name,file] of Object.entries(index)){
@@ -241,10 +240,13 @@ export function createPhysics(map,{motion:m=null,tuning:overrides}={}){
   if(name.includes('barrel'))return {centre:[0,0,22.5],points:rim(2,14.8,22.5),k2:T.barrelTurn,solid:{axis:2,r:14.8,h:22.5}}
   if(name.includes('tire'))return {centre:[0,0,0],points:rim(1,16.5,4.9),k2:[72,101,72],solid:{axis:1,r:16.5,h:4.9}}
   const points=[];for(let i=0;hull&&i<hull.length;i+=3)points.push([hull[i],hull[i+1],hull[i+2]])
+  // A model that stands on its origin turns about its middle all the same.
+  const middle=points.length?[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2):[0,0,0],off=!name.includes('bucket')&&Math.hypot(...middle)>.5
+  if(off)for(const p of points)for(let j=0;j<3;j++)p[j]-=middle[j]
   if(!points.length)for(const x of [-r,r])for(const y of [-r,r])for(const z of [-r,r])points.push([x,y,z])
   const h=[0,1,2].map(j=>Math.max(...points.map(v=>Math.abs(v[j]))))
   const round=/can|bottle|bucket/.test(name)?{axis:2,mid:[0,1,2].map(j=>(Math.max(...points.map(v=>v[j]))+Math.min(...points.map(v=>v[j])))/2),r:Math.max(...points.map(v=>v[0]))/2-Math.min(...points.map(v=>v[0]))/2,h:h[2]}:null
-  return {solid:round,centre:name.includes('bucket')?[-.4,0,4.1]:[0,0,0],points,k2:[(h[1]**2+h[2]**2)/3,(h[0]**2+h[2]**2)/3,(h[0]**2+h[1]**2)/3]}
+  return {solid:round,centre:name.includes('bucket')?[-.4,0,4.1]:off?middle:[0,0,0],points,k2:[(h[1]**2+h[2]**2)/3,(h[0]**2+h[2]**2)/3,(h[0]**2+h[1]**2)/3]}
  }
  function prepareProps(match){
   for(const [id,x,y,z,r] of [...map.loose,...heavy]){

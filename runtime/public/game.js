@@ -21,8 +21,10 @@ import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id)
 import {world,feet,contact,heads,muzzles,castStart,castEnd,pulse,propMaterial} from './lighting.js'
 import {manifest,binary,prepare,background} from './payload.js'
+import {mapInfo,combine,mapFiles,mapName} from './maps.js'
+const onDust=mapName==='dust2'
 const hitboxData=manifest('hitboxes.json')
-const [map,paths,windowLight,voices,banks,views,patterns]=await Promise.all(['map.json','radar.json','windows.json','radio.json','match-audio.json','views.json','patterns.json'].map(manifest))
+const [map,paths,windowLight,voices,banks,views,patterns]=await Promise.all([Promise.all(mapFiles.map(manifest)).then(combine),...[mapInfo.radar,'windows.json','radio.json','match-audio.json','views.json','patterns.json'].map(manifest)])
 $('load').textContent='Loading map, models and physics…'
 const core=Promise.all([binary(map.images).then(data=>new Blob([data])),binary(map.bundle),
  map.propBundle&&binary(map.propBundle),binary(map.collision),WebAssembly.instantiateStreaming(fetch(new URL('motion.wasm',import.meta.url)))])
@@ -40,7 +42,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(74,1,4,10000)
 camera.up.set(0,0,1)
 scene.add(camera)
 scene.background=new T.Color(0x9fcce1)
-scene.fog=new T.FogExp2(0xf6dfbc,.00016)
+scene.fog=new T.FogExp2(onDust?0xf6dfbc:new T.Color(...map.haze),.00016)
 // Scale the 3D buffer only. Avoid jumping between 1080p and ultrawide
 // native resolution when the camera crosses a doorway.
 const budgets=handheld?[350000,520000,720000,920000]:[921600,1440000,2073600,2764800,3686400,4953600]
@@ -129,7 +131,18 @@ async function geometry(file,model){
 }
 const geo=await geometry(map.renderGeo||map.geo)
 const architecture=world(geo,map,tex)
+let beyond
 scene.add(architecture)
+if(map.far){
+ // What stands beyond the map, drawn small and close to the eye. It moves a little as you walk, and
+ // what is really there is drawn over it.
+ const distant=world(await geometry(map.far.geo),{...map,ranges:map.far.ranges},tex,true)
+ distant.renderOrder=-30;distant.frustumCulled=false
+ const clear=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({colorWrite:false}))
+ // Depth can only be cleared while it may be written.
+ clear.renderOrder=-29;clear.frustumCulled=false;clear.onAfterRender=()=>renderer.clearDepth()
+ scene.add(distant,clear);beyond=distant
+}
 // Fill depth once for opaque architecture before the expensive lightmap
 // and shadow shaders. Use the identical projection to avoid depth seams.
 if(!handheld){
@@ -145,8 +158,10 @@ $('load').textContent='Preparing players…'
 const sky=new T.Mesh(new T.SphereGeometry(7000,32,16),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,
  vertexShader:'varying float alt; void main(){alt=normalize(position).z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying float alt; void main(){gl_FragColor=vec4(mix(vec3(.99,.89,.73),vec3(.27,.57,.81),pow(clamp(alt+.035,0.,1.),.55)),1.);}'
+ fragmentShader:'uniform vec3 low,high;varying float alt; void main(){gl_FragColor=vec4(mix(low,high,pow(clamp(alt+.035,0.,1.),.55)),1.);}',
+ uniforms:Object.fromEntries(['low','high'].map((k,i)=>[k,{value:new T.Vector3(...(map.skyColors??[[.99,.89,.73],[.27,.57,.81]])[i])}]))
 }))
+if(map.far)sky.renderOrder=-40
 scene.add(sky)
 if(map.sky?.every(Boolean)){
  const faces=[[1,0,0],[-1,0,0],[0,-1,0],[0,1,0],[0,0,1],[0,0,-1]]
@@ -269,7 +284,7 @@ function cullScenery(eye){
  }
 }
 async function addScenery(){
- const batches=new Map()
+ const batches=new Map(),small=new Set(map.loose.map(([i])=>i))
  map.props.forEach(([name,x,y,z,pitch,yaw,roll,,scale],index)=>{
   let decor=map.decor?.[index]
   // The replacement arches and squares have asymmetric local bounds.
@@ -282,8 +297,8 @@ async function addScenery(){
    decor=[map.scenery['models/props/de_dust/du_window_4x8_arch_flat.mdl'],[x,y,z-8],[1,.5,.75]]
   const [parts,position,size,kind,rotation=yaw]=decor||[map.scenery?.[name],[x,y,z],scale]
   if(!parts)return
-  const facade=windowLight[index]
-  const rock=name.includes('rockcliff'),loose=name.includes('/props_junk/')||mobileSolid(name)
+  const facade=map.lights?map.lights[index]:windowLight[index]
+  const rock=name.includes('rockcliff'),loose=small.has(index)||mobileSolid(name)
   const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(...[roll,pitch,rotation].map(T.MathUtils.degToRad),'ZYX'))
   matrix.scale(new T.Vector3(...size)).setPosition(...position)
   for(const [material,file] of parts){
@@ -322,7 +337,7 @@ const crate=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes(
 const shutters=new T.MeshLambertMaterial({color:0x594536})
 const stone=new T.MeshLambertMaterial({color:0xc59f72})
 const dome=new T.MeshLambertMaterial({color:0x789a9d})
-const drumMaterial=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes('stonewall02c'))[2]),color:0xe1cdab})
+const drumMaterial=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].includes('stonewall02c'))?.[2]),color:0xe1cdab})
 const box=new T.BoxGeometry()
 for(const [index,[name,x,y,z,,yaw]] of map.props.entries()){
  if(map.decor?.[index])continue
@@ -361,6 +376,7 @@ for(const [index,[name,x,y,z,,yaw]] of map.props.entries()){
 for(const mat of [stone,shutters,crate]){
  const blocks=[]
  scene.traverse(o=>{if(o.material===mat&&o.geometry===box)blocks.push(o)})
+ if(!blocks.length)continue
  const batch=new T.InstancedMesh(box,mat,blocks.length)
  blocks.forEach((obj,j)=>{
   obj.updateWorldMatrix(true,false)
@@ -378,7 +394,7 @@ function symbol(text,color){
  map.colorSpace=T.SRGBColorSpace
  return map
 }
-for(const [letter,x,y,z] of [['A',1160,2480,96],['B',-1536,2680,0]]){
+for(const [letter,x,y,z] of onDust?[['A',1160,2480,96],['B',-1536,2680,0]]:[]){
  const paint=symbol(letter,'#b43816')
  const tile=new T.Mesh(new T.PlaneGeometry(116,116),new T.MeshBasicMaterial({map:paint,transparent:true,depthWrite:false}))
  tile.position.set(x,y,z+1);scene.add(tile)
@@ -406,9 +422,10 @@ async function loadModel(parts){
  return group
 }
 const models=await Promise.all(map.actors.slice(2).map(loadModel))
+const sunward=map.sun??[-.366,-.341,.866]
 scene.add(new T.AmbientLight(0xfff5ec,1.65))
 const sun=new T.DirectionalLight(0xfff1d4,2.1)
-sun.position.set(-.366,-.341,.866);scene.add(sun)
+sun.position.set(...sunward);scene.add(sun)
 import {connect} from './network.js'
 import {updateDeaths} from './deaths.js'
 import {cycleDelta} from './gait.js'
@@ -421,11 +438,12 @@ const handFill=new T.AmbientLight(0xfff8f0,2.1),handSun=sun.clone()
 const handBounce=new T.DirectionalLight(0xd5e6ff,.9)
 handBounce.position.set(-.72,.64,.28)
 hands.add(handFill,handSun,handBounce)
+const sunRay=map.sun?map.sun.map(v=>v*900):[-330,-307,780]
 const eyeLighting={},lightPoint=new T.Vector3()
 function sunshine(obj,p,now,dt){
  if(!obj.checkAt||now>=obj.checkAt){
   obj.checkAt=now+96
-  obj.targetSun=sim.trace(p.x,p.y,p.z,-330,-307,780,0)===1?1:0
+  obj.targetSun=sim.trace(p.x,p.y,p.z,...sunRay,0)===1?1:0
  }
  obj.sunlight=T.MathUtils.lerp(obj.sunlight??obj.targetSun,obj.targetSun,1-Math.exp(-dt*9))
  return obj.sunlight
@@ -774,7 +792,7 @@ function quickSwitch(me){
 const ui=panels(()=>state?.players[id],action=>net.command({...action,round}),()=>{
  releaseAim();zoom=false
 },()=>{if(state&&!offline)enter()},key=>audio.play(key,.17),loadout)
-document.querySelector('.sample').style.backgroundImage='linear-gradient(110deg,#65422811,#172b4255),url('+map.ranges.find(a=>a[0].includes('stonewall02c'))[2]+')'
+document.querySelector('.sample').style.backgroundImage='linear-gradient(110deg,#65422811,#172b4255)'+(onDust?',url('+map.ranges.find(a=>a[0].includes('stonewall02c'))[2]+')':'')
 const chat=$('chat'),historyLines=$('radioLine')
 let teamOnly=false,hideLogAt=0
 function logLine(text){
@@ -853,7 +871,7 @@ function receive(s){
   }
   if(s.size)$('size').value=s.size
   $('size').disabled=!!s.size
-  $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'CUSTOM':'BOMB DEFUSAL')
+  $('kind').textContent=(s.solo?'SOLO':s.live?'LIVE':s.lan||s.invite?'LAN':'LOCAL')+' ROOM　 /　 '+(s.mod?'CUSTOM':mapInfo.goal.toUpperCase())
   $('roster').textContent=s.size?'In game · '+s.roster.filter(Boolean).join(', '):(s.mod?'':`First to ${winsToMatch} round wins. `)+'Bots fill open seats.'
   if(mod){
    $('lobby').classList.add('modLobby')
@@ -1334,7 +1352,7 @@ function radar(p,heading){
  for(const [x,y,z,u,v] of paths)ctx.fillRect((x-p[0])/12,(p[1]-v)/12,(u-x)/12,(v-y)/12)
  ctx.font='bold 18px Arial';ctx.textAlign='center'
  const objective=!team&&(state.looseBomb||(state.carrier!=null&&state.carrier!==viewer&&state.players[state.carrier].p))
- for(const [x,y,tag] of [[1160,2480,'A'],[-1536,2680,'B'],...(state.bomb?[[...state.bomb.slice(0,2),'✹']]:objective?[[...objective.slice(0,2),'C4']]:[])]){
+ for(const [x,y,tag] of [...(onDust?[[1160,2480,'A'],[-1536,2680,'B']]:[]),...(state.bomb?[[...state.bomb.slice(0,2),'✹']]:objective?[[...objective.slice(0,2),'C4']]:[])]){
   const dx=x-p[0],dy=p[1]-y,k=Math.max(12,Math.hypot(dx,dy)/65)
   ctx.save();ctx.translate(dx/k,dy/k);ctx.rotate(Math.PI/2-heading)
   ctx.fillStyle=tag==='✹'?'#ff6655':tag==='C4'?'#fff26b':'#ffd88a';ctx.fillText(tag,0,6);ctx.restore()
@@ -1426,7 +1444,7 @@ function frame(now){
   // rendering the entire map every tenth of a second.
   if(!lobbyDirty)return requestAnimationFrame(frame)
   lobbyDirty=false
-  look(1320,2150,202,2.05,-.17)
+  look(...mapInfo.view)
  }
  else{
   const s=state,me=s.players[id],watch=me.hp?me:s.players[following]||me
@@ -1601,7 +1619,7 @@ function frame(now){
   }))(s.hud,team,id,s.names)
   if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
- sky.position.copy(camera.position);sky.userData.cube?.position.copy(camera.position)
+ sky.position.copy(camera.position);beyond?.position.copy(camera.position).multiplyScalar(15/16);sky.userData.cube?.position.copy(camera.position)
  // A phone draws the world once, and so does the lowest quality.
  const surroundings=!handheld&&quality.value!=='low'&&(quality.value!=='auto'||tier>0)
  if(!state)scopeCode=''
