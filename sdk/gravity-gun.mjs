@@ -1,5 +1,6 @@
-// Trusted example. Copy createMode into runtime/public/mod.js and keep mount.
+// Try it with: GAME_MODE=sdk/gravity-gun.mjs npm run classic
 // Hold use on a barrel or tyre to carry it. Fire to throw it.
+export const info={name:'Gravity gun',version:'1.0.0',uses:['input','props']}
 export function createMode(api){
   const carried=new Map()
   const drop=id=>{
@@ -8,7 +9,6 @@ export function createMode(api){
     carried.delete(id)
   }
   return {
-    version:1,
     round(){carried.clear()},
     death({to}){drop(to)},
     command(player,input){
@@ -23,7 +23,7 @@ export function createMode(api){
       if(input.fire){
         drop(id)
         api.props.move(prop,{velocity:seen.dir.map(x=>x*900)})
-        return {...input,use:false,fire:false}
+        return {use:false,fire:false}
       }
       api.props.hold(prop,seen.from.map((x,i)=>x+seen.dir[i]*90))
     }

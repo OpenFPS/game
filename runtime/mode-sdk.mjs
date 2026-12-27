@@ -1,11 +1,13 @@
 import {mixture} from './public/mix.js'
 import {calm} from './public/recoil.js'
 import {drawTicks} from './public/catalog.js'
+import {cleanHud} from './public/hud.js'
 import {movementRules} from './public/movement.js'
-// Local, trusted code only. Network clients cannot choose a mode factory.
+// Binds a factory of hooks to a match. Mods do not get here themselves: sandbox.mjs speaks for them.
 export function bindMode(match,factory,{shop,map,respawn,look,explode}){
   const timers=new Map()
   const humans=new Set(),hits=[]
+  let shown
   const check=(v,most)=>{if(v!==undefined&&!(Array.isArray(v)&&v.length===3&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=most)))throw Error('Expected three numbers up to '+most)}
   const props=(...args)=>match.physics?.handle?.(match,...args)??false
   const api={
@@ -66,6 +68,28 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
       if(turn){a.turn=(a.turn||0)+turn;a.yaw+=turn}
       return true
     },
+    // Running speed, as a multiple.
+    speed(id,scale){
+      const a=Number.isInteger(id)&&match.players[id]
+      if(!(scale>=.1&&scale<=3))throw Error('Expected a speed from 0.1 to 3')
+      if(!a)return false
+      a.speedScale=scale
+      return true
+    },
+    // Of a living player. Use damageScale to kill, so that somebody gets the credit.
+    health(id,hp,armor){
+      const a=Number.isInteger(id)&&match.players[id]
+      if(!Number.isInteger(hp)||hp<1||hp>100||armor!==undefined&&(!Number.isInteger(armor)||armor<0||armor>100))throw Error('Expected whole numbers, health from 1 to 100 and armor from 0 to 100')
+      if(!a?.hp)return false
+      a.hp=hp
+      if(armor!==undefined)a.armor=armor
+      return true
+    },
+    // Ticks left in the round.
+    clock(ticks){
+      if(!Number.isInteger(ticks)||ticks<1||ticks>216000)throw Error('Expected 1 to 216000 ticks')
+      if(!match.result)match.time=ticks
+    },
     // Where a living player points, up to `reach` units away.
     look(id,reach=4096){
       if(!(reach>0&&reach<=16000))throw Error('Invalid reach')
@@ -124,7 +148,7 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
       if(typeof hooks[key]!=='boolean')throw Error('Invalid mode flag '+key)
       continue
     }
-    if(!['round','spawn','join','leave','command','death','tick','end','state','timeout','damageScale','hit','say'].includes(key)||typeof hooks[key]!=='function')
+    if(!['round','spawn','join','leave','command','death','tick','end','state','timeout','damageScale','hit','say','hud'].includes(key)||typeof hooks[key]!=='function')
       throw Error('Unknown mode hook '+key)
     // Whoever reads the error should not have to search for its origin.
     hooks[key]=(...args)=>{
@@ -183,6 +207,12 @@ export function bindMode(match,factory,{shop,map,respawn,look,explode}){
       hooks.tick?.()
       for(const a of match.players)if(!(Math.abs(a.p[0])+Math.abs(a.p[1])+Math.abs(a.p[2])<1e6)||!Number.isFinite(a.p[3]+a.p[4]+a.p[5]+a.yaw))
         throw Error('The mode left player '+a.id+' without a valid position, speed or view')
+    },
+    // Both sides get it with every snapshot. Once per tick is enough.
+    hud(){
+      if(!hooks.hud)return
+      if(shown?.frame!==match.frame||shown.round!==match.round)shown={frame:match.frame,round:match.round,list:cleanHud(hooks.hud())}
+      return shown.list
     },
     state(){
       const state=hooks.state?.()

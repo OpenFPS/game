@@ -1,5 +1,6 @@
 // One simulation per host tab. Peers only supply commands for their assigned seat.
 import {loadWorld} from './world.js'
+import {ownMod,told} from './own-mod.js'
 import {Match,map} from './match.js'
 import {snapshot} from './snapshot.js'
 import {intent,consumeInput,validCommand} from './input.js'
@@ -11,7 +12,8 @@ import {shop} from './public/catalog.js'
 import {canPack,pack} from './public/packing.js'
 import {sender} from './public/delta.js'
 
-const world=await loadWorld(import.meta.url,map)
+const quick=new URL(import.meta.url).searchParams.get('mode')==='quickdraw'
+const [world,mod]=await Promise.all([loadWorld(import.meta.url,map),quick?null:ownMod()])
 
 const clients=new Map()
 let rules,match,next,seats=[],saved
@@ -24,7 +26,7 @@ function send(to,message){postMessage({to,data:JSON.stringify(message)})}
 function lobby(){
   checkpoint()
   const roster=seats.map(c=>c?.name??null)
-  for(const [id,c] of clients)send(id,{lobby:true,live:true,profile:c.profile,range:rules?.lobby,size:seats.length/2,roster})
+  for(const [id,c] of clients)send(id,{lobby:true,live:true,profile:c.profile,range:rules?.lobby,mod:told(mod),size:seats.length/2,roster})
 }
 // Guests get it packed. Packing takes a moment, so keep the order.
 let queue=Promise.resolve()
@@ -81,7 +83,7 @@ function join(c,i){
   if(!match){
     const size=saved?saved.seats.length/2:rules?5:[1,2,3,4,5].includes(i.size)?i.size:2
     seats=Array(size*2).fill(null)
-    match=new Match(size,rules?90:180,rules?null:world,rules?new rules.Range():null)
+    match=new Match(size,rules?90:180,rules?null:world,rules?new rules.Range():null,mod?.createMode)
     if(!rules)match.onKill=(slot,code)=>{
       const player=seats[slot]
       if(!player)return

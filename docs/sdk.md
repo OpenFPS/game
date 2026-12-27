@@ -5,7 +5,7 @@ Choose the smallest extension that handles the idea.
 | What you want | Start here | Where it runs |
 | --- | --- | --- |
 | Publish a training drill | [Range presets](#range-presets) | Shared directory, solo, friends and eligible dedicated rooms |
-| Change rules, spawns or scoring in a moving game | [Match hooks](#match-hooks) | Your own trusted build, bots and Node multiplayer |
+| Change rules, spawns or scoring in a moving game | [Mods](#mods) | Solo and friends rooms on your site, and your own Node host. In a sandbox |
 | Change targets or the shooting lane | [Quickdraw adapter](../mods/quickdraw/README.md) | Your own trusted build |
 | Add an engine capability for everyone | [Contribution worktrees](../CONTRIBUTING.md) | Upstream review, tests and release |
 
@@ -28,58 +28,94 @@ Set `PUBLIC=true`, `TYPE=range-v1` and `MOD=quickdraw` in [community.env](../com
 
 The build normalizes the fields and publishes a small release.json with the project, commit, settings and digest. The browser scans public direct forks, checks the deployment against the branch head, validates the settings and recomputes the digest. The digest detects inconsistencies. A creator can recompute it, so the trust boundary is the limited schema and the engine code controlled by this project. Changing a gun ID or map name cannot load a remote file. The worker validates settings again at launch.
 
-## Match hooks
+## Mods
 
-[mod.js](../runtime/public/mod.js) is the entry point for trusted Classic extensions in a checkout. Node and the browser simulation both call `createMode(api)` once per match. Return null for stock Classic. Implement `mount` for visual additions. The module also loads in a worker, so access the DOM only inside mount. Quickdraw uses its own lane adapter.
-
-The following example changes the starting weapon and records eliminations. Replace createMode, leave mount in place, rebuild and enter Classic. The stock objective and clock still apply.
+A mod is one JavaScript file. It says what it is in `info` and returns its hooks from `createMode(api)`, which runs once per match. This one changes the starting weapon, makes everybody a little faster and counts eliminations on the screen:
 
 ```js
+export const info = {name: 'Light feet', version: '1.0.0', uses: ['weapons', 'players']}
+
 export function createMode(api) {
   let eliminations = 0
   return {
-    version: 1,
     round() { eliminations = 0 },
     spawn(player) {
       api.give(player.id, 'scout')
-      player.speedScale = 1.1
+      api.speed(player.id, 1.1)
     },
     death(event) {
       if (event.from !== event.to) eliminations++
     },
-    state() { return { eliminations } }
+    hud: () => [{text: 'Eliminations ' + eliminations, x: 4, y: 40, align: 'left'}]
   }
 }
 ```
 
-For a readout, replace mount with the following function.
+Check it, then play it on your own computer:
 
-```js
-export function mount({hud}) {
-  const label = document.createElement('output')
-  label.style.cssText = 'position:absolute;left:2%;top:32%;color:#f4c374'
-  hud.append(label)
-  return snapshot => {
-    label.textContent = 'Eliminations ' + (snapshot.mod?.eliminations ?? 0)
-  }
-}
+```sh
+npm run mod:check -- sdk/my-mod.mjs
+GAME_MODE=sdk/my-mod.mjs npm run classic
 ```
+
+For solo games and friends rooms on your site, copy the file over [mod.js](../runtime/public/mod.js) and build. While that file holds only comments, players get the stock game and never download the sandbox. Mods do not run in public matches or in drills.
+
+### The sandbox
+
+A mod runs in a small JavaScript engine of its own, inside WebAssembly, in solo, in friends rooms and on Node alike. It has no files, network, page, clock or accounts, and gets no object of the game: `api.match`, `api.map`, `api.shop` and the players it is handed are read-only copies. To change something, it calls `api`. It cannot import other files. `Date` and `Proxy` do not exist. `Math.random()` gives each match its own series.
+
+`info.uses` lists what the mod may do. Anything else is refused with an error that names the missing word. Players read the list in the lobby before they join.
+
+| Word | Allows |
+| --- | --- |
+| weapons | `give` |
+| players | `respawn`, `place`, `speed`, `health` |
+| damage | the `damageScale` hook |
+| input | the `command` hook |
+| chat | the `say` hook |
+| props | `props.move`, `hold`, `freeze`, `hide`, `show`, `tie` |
+| explosions | `explode` |
+| score | `finish`, `clock` |
+| rules | settings such as `movement`, `game`, `mix`, `customObjective`, `lockedLoadout`, `freeForAll` |
+
+`name` has up to 32 characters, `version` three numbers, and the optional `description` up to 240 characters.
+
+| Limit | Size |
+| --- | --- |
+| The file | 256 KB |
+| Memory | 8 MB |
+| Work | About 1.5 ms per tick on a desktop computer. Unused time is saved, up to about 20 ms |
+| One message in or out | 64 KB |
+
+Work is counted in steps, not in time, so a mod costs the same on a fast and a slow computer. Calls into the game cost some as well. A mod that goes over a limit ends its match, and the players are told. `npm run mod:check` plays half a minute with bots and prints what the mod uses.
+
+### Hooks
 
 | Hook | When it runs |
 | --- | --- |
 | round() | After the roster, gear and spawn locations reset. Timers from the previous round have been cleared |
 | spawn(player) | Once per player after round setup and on explicit respawn |
 | join(player), leave(player) | When a human takes or vacates a seat. At initial spawn seats are still bots |
-| command(player, input) | After input selection, including bot commands. Return the fields to change. The rest stay as they were |
+| command(player, input) | After input selection, including bot commands. Return the fields to change. The rest stay as they were. Only what a player could press gets through |
 | death(event) | During simulation. Fields include from, to, weapon, head, through and frame |
 | tick() | Once per active simulation frame, including freeze time. Use match.frame > match.freeze for active play |
 | hit(event) | A movable prop was shot, stabbed or caught in a blast. Fields: prop, from, weapon, amount, at. Once per pellet, at the end of the tick |
 | say(player, text) | A player typed in chat. Return true to keep it out of the chat, for commands |
 | end(team, reason) | After a round win. Team 0 is T and 1 is CT |
 | state() | Each snapshot. Return compact public JSON, at most 4096 serialized characters. Keep secrets and server-only state out |
-| mount({scene, camera, renderer, THREE, hud}) | Once in the Classic renderer. Return a draw(snapshot, localSeat) callback. Reuse objects between frames |
+| hud() | Once per tick. Return what to show on the screen, see below |
 
-The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). Each player has an id, team, hp and a movement array p. Positions occupy indices 0–2 and velocity occupies 3–5. Z points up. Horizontal speed scaling is shared by simulation and prediction and clamped to 0.1–3. Input changes made only on the server may cause prediction corrections.
+`hud()` returns up to 16 items. The game draws them, as plain text and bars:
+
+| Field | Meaning |
+| --- | --- |
+| text, bar | Up to 80 characters, and a bar filled from 0 to 1. One of them or both |
+| x, y | Place on the screen in percent, from 2 to 98 and 4 to 96 |
+| at | A point `[x,y,z]` in the map instead. Hidden while it is out of view |
+| size, align, color | `'small'` or `'large'`, `'left'` or `'right'`, and `'#rrggbb'` |
+| team | 0 or 1 to show it to one side only |
+
+The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). `match` has frame, freeze (the frame play starts), time (ticks left), round, score, size, result, bomb and players. Each player has an id, team, human, hp, armor, loadout, weapon, ammo, reserve, cash, kills, deaths, yaw, pitch, grounded and a movement array p. Positions occupy indices 0–2 and velocity occupies 3–5. Z points up. Input changes made only on the server may cause prediction corrections.
 
 - Return `movement` to change how players move. Simulation and prediction both use it, so it causes no corrections:
 
@@ -98,6 +134,9 @@ The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). Eac
 - Return `game: 'csgo'` to play by CS:GO's rules instead of Source's: run speeds, friction, air control, jump stamina and bunny hop cap, [measured from the game](../test/reference/README.md). `movement` settings still apply on top. The default is `'source'`. It also sets the `slowdown`, `falls` and `grenades` shares of the [mix](#between-source-and-csgo) to 1 unless you set them.
 - Return `mix` to choose [how much of each game](#between-source-and-csgo) the guns, hits and grenades take after.
 - `api.give(id, code)` equips a catalog primary or pistol on a living player. It returns false for invalid gear.
+- `api.speed(id, scale)` sets how fast a player runs, from 0.1 to 3 times. Browsers predict it too.
+- `api.health(id, hp, armor)` sets the health of a living player, from 1 to 100, and optionally armor. To kill, use `damageScale`, so that somebody gets the credit.
+- `api.clock(ticks)` sets what is left of the round.
 - `api.after(ticks, callback)` returns a cancellation function. Delays are positive integer ticks. Up to 256 timers may be pending in a match. Timers stop at round end.
 - `api.respawn(id)` recreates a dead player on their current team. Resolve the player by ID again after respawn. Schedule respawns from death with `api.after(180, () => api.respawn(event.to))` so the original shot finishes first.
 - `api.place(id, {at, velocity, turn})` moves a living player to the feet position `at`, sets their velocity, and turns their view `turn` radians to the left. Leave out what should stay. The view turns on the player's screen too, and lag compensation does not follow them back through the jump. Pick a clear spot: the hull is 32 wide and 72 tall. A portal, a jump pad and a checkpoint:
@@ -116,9 +155,9 @@ The API exposes version, tickRate (60 Hz), match, map, shop and isHuman(id). Eac
   ```
 
 - `freeForAll: true` lets everybody hurt everybody. Bots fight their teammates as well, and team markers and radar contacts are hidden. Pair it with `customObjective` and count kills in `death`.
-- `customObjective: true` disables the bomb carrier, site interaction and automatic elimination wins. Use `api.finish(team, reason)` to score a round. The standard clock awards CT the round on timeout unless overridden. Override match.time during round setup as needed. Bot navigation still follows the stock map.
+- `customObjective: true` disables the bomb carrier, site interaction and automatic elimination wins. Use `api.finish(team, reason)` to score a round. The standard clock awards CT the round on timeout unless overridden. Call `api.clock` in `round` for another length. Bot navigation still follows the stock map.
 
-The SDK is a trusted extension API, not a sandbox for submissions. New public mode types need an upstream implementation, validation limits, tests and an explicit schema version. Surfing works on any collision steeper than about 45 degrees. Loading a new map, and entirely new bot behaviors, still require engine work.
+New public mode types need an upstream implementation, validation limits, tests and an explicit schema version. Surfing works on any collision steeper than about 45 degrees. Loading a new map, and entirely new bot behaviors, still require engine work.
 
 ## Between Source and CS:GO
 
@@ -189,7 +228,7 @@ The damage setting decides most of this and recoil little, so recoil needs no co
 GAME_MODE=sdk/breakables.mjs npm run classic
 ```
 
-Players' browsers load the same file for its `mount`. With `LAN_IP` set, friends on your network can join. For solo games and friends' rooms on a site, copy the mode into [mod.js](../runtime/public/mod.js) and build.
+With `LAN_IP` set, friends on your network can join.
 
 Not there yet: more props than the map has, welds, hinges, motors, vehicles, doors, ladders and water.
 
@@ -211,7 +250,7 @@ A solid is any closed convex list of planes. [The tests](../test/collision.test.
 
 ## Building a new mode
 
-Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy its createMode function into runtime/public/mod.js, keep mount and rebuild. The host tracks points, issues equipment, protects new spawns for one second, respawns players after three seconds and ends the round at 20 eliminations or three minutes. CT wins ties. Use snapshot.mod.points for a custom scoreboard. This example uses the Classic slot and stock bots. It does not register another public game.
+Start from [team deathmatch](../sdk/team-deathmatch.mjs). The host tracks points, issues equipment, protects new spawns for one second, respawns players after three seconds and ends the round at 20 eliminations or three minutes. CT wins ties. Its `hud` shows the score. This example uses the Classic slot and stock bots. It does not register another public game.
 
 | Mode | Reusable pieces | Additional work before publishing |
 | --- | --- | --- |
@@ -220,11 +259,11 @@ Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy it
 | Zombie | damageScale, movement speed, respawn | Infection roles, targeting and role-aware prediction |
 | Hide and seek | command, zone, timeout | Hiding phase, seek AI and per-viewer visibility filtering |
 | Surf, bunny hop | movement, zone, crossed, place, timer, damageScale | A map with ramps |
-| Portals | place, crossed, look, command, mount | Drawing the view through a portal. Move props through with `props.move` |
+| Portals | place, crossed, look, command, hud | Drawing the view through a portal. Move props through with `props.move` |
 | Prop hunt, gravity gun | look, props, damageScale, command | Drawing players as props. Only the map's own movable props exist. `hide` and `show` them as needed |
 | Hostage rescue | zone, customObjective, state | Reviewed map, collision, escort entities and navigation |
 
-### Rules for trusted hosts
+### Rules for hosts
 
 - Return `lockedLoadout: true` to prevent buying and exchanging guns, including automatic pickup and gun drops on death. Existing weapons and knives remain available. Use spawn and command to enforce the intended selection.
 - Return a multiplier from `damageScale({from,to,weapon,region,amount,through})`. A finite value from 0 to 10 scales damage before armor. The default is 1. Zero prevents damage. The host calls this per hit, including individual pellets, HE and falls. Fall events use the same seat for from and to.
@@ -233,11 +272,15 @@ Try [team deathmatch](../sdk/team-deathmatch.mjs) in a trusted checkout. Copy it
 
 ### When a mode fails
 
-An error in a hook ends the match and tells the players so. The host stays up, and the next player to join starts a fresh match. The console names the hook, for example `Mode hook tick() failed: ...`. An error in `say` or `join` disconnects only the player who caused it. The engine also stops a match in which the mode left a player at an impossible position. An endless loop still blocks the whole host. Try a mode with `GAME_MODE=sdk/my-mode.mjs npm run classic` before you share it, and see [what runs where](../SECURITY.md).
+An error in a hook ends the match and tells the players so. The host stays up, and the next player to join starts a fresh match. The console names the hook, for example `Mode hook tick() failed: ...`. An error in `say` or `join` disconnects only the player who caused it. The engine also stops a match in which the mode left a player at an impossible position. An endless loop runs into the limit on work and ends the match like any other error.
+
+### Reports and the off switch
+
+The hash of its file identifies a mod, down to the last character. `npm run mod:check` prints it. The lobby line of a mod has a **Report** link that opens an issue here with the name, version and hash filled in. Maintainers can add a hash to [blocked-mods.mjs](../runtime/blocked-mods.mjs) with a reason. The sandbox then refuses that file on every site and host that updates to the new version. Forks that do not update, or that change the engine, are not reached.
 
 ### Publication and asset review
 
-The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Keep trusted mode code under review and isolate experimental hosts. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
+The official host only accepts validated range-v1 settings from forks. A fork can change its own workflow, so a passing badge cannot authorize scripts, maps, links or media on the shared service. Never grant a submission access to host credentials or import its JavaScript. Mods from others run only through [the sandbox](../runtime/sandbox.mjs), and not yet on the shared service. In stock Classic matches a side does not receive enemies it cannot see or hear, or their money. Custom modes and drills send everything, so there every snapshot is public to room participants. Do not use client-side hiding to protect hidden roles.
 
 Run `npm run check:assets` before building. CI and the Pages builder check the bundled assets against [the inventory](../pages/assets.lock.json). Binary and data files are pinned by size and SHA-256. Entries marked source allow edits to existing client code and need normal code review. Mod folders accept only the existing config, rules, view, README and engine patch filenames. Loose media, directories and symlinks fail the check.
 

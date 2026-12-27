@@ -1,6 +1,8 @@
 import {unpackLoadout} from './profile-data.mjs'
 import {sessions} from './sessions.mjs'
 import {visitor,share} from './visitor.mjs'
+import {present,told} from './own-mod.mjs'
+import {powers} from './public/mod-info.js'
 import {identify,profileFor,choose,grant} from './profiles.mjs'
 import {randomBytes} from 'node:crypto'
 import {intent,consumeInput,validCommand} from './input.mjs'
@@ -20,11 +22,12 @@ const modeDir=process.env.RANGE_DIR
 const mod=modeDir?await import(pathToFileURL(modeDir+'/rules.mjs')):null
 if(mod)mod.validate((await import('./public/catalog.js')).shop)
 const Range=mod?.Range
-// A mode from docs/sdk.md: GAME_MODE=sdk/breakables.mjs. Browsers get the same file, for its mount.
-const modeFile=!process.env.LIVE_MODE&&!Range&&process.env.GAME_MODE
-const mode=modeFile?await import(pathToFileURL(modeFile)):null
-if(mode&&typeof mode.createMode!=='function')throw Error('GAME_MODE must export createMode')
-const modeCode=mode&&fs.readFileSync(modeFile,'utf8')+(mode.mount?'':'\nexport function mount(){return null}\n')
+// A mod from docs/sdk.md: GAME_MODE=sdk/breakables.mjs, or the one in public/mod.js. It runs in a sandbox,
+// and never in public matches.
+const modeCode=!process.env.LIVE_MODE&&!Range?fs.readFileSync(process.env.GAME_MODE||'public/mod.js','utf8'):''
+if(process.env.GAME_MODE&&modeCode&&!present(modeCode))throw Error('GAME_MODE must export info and createMode')
+const mode=present(modeCode)?await (await import('./sandbox.mjs')).sandbox(modeCode,{wasm:fs.readFileSync('public/quickjs.wasm')}):null
+if(mode)console.log('Mod '+mode.info.name+' '+mode.info.version+' may '+(mode.info.uses.map(k=>powers[k]).join(', ')||'only watch')+'. '+mode.hash.slice(0,12))
 const port=Number(process.env.PORT||8896)
 const privateIP=/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/
 const interfaces=Object.values(os.networkInterfaces()).flat().filter(a=>a.family==='IPv4'&&privateIP.test(a.address))
@@ -57,10 +60,6 @@ async function serve(req,res,host){
  }
  if(name==='index.html')identify(req,res)
  const zipped=/(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')
- if(modeCode&&name==='mod.js'){
-  res.writeHead(200,{'Content-Type':types.js,'Cache-Control':'no-cache'})
-  return res.end(req.method==='HEAD'?undefined:modeCode)
- }
  let file=name==='hitboxes.json'?name:Range&&name==='range.js'?modeDir+'/view.js':'public/'+name
  const [source,packed]=await Promise.all([
   fs.promises.stat(file).catch(missing),
@@ -201,7 +200,7 @@ function occupancy(){
 function lobby(){
  occupancy()
  for(const s of clients)if(s.auth&&s.readyState===1&&!seats.includes(s))
-  send(s,{lobby:true,session,live:!!live,fast:!!relay||undefined,range:mod?.lobby,privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
+  send(s,{lobby:true,session,live:!!live,fast:!!relay||undefined,range:mod?.lobby,mod:told(mode),privateRoom:!!code,canManage:lan&&!s.lan&&!process.env.ROOM_INVITE,profile:s.profile.data,size:seats.length/2,roster:seats.map(s=>s?.name||null),lan:s.lan,invite:lan&&!s.lan?'http://'+ip+':'+port+'/'+(code?'#'+code:''):undefined})
 }
 // Freeze only personal weapon finishes. Picked-up guns keep their own finish.
 function startLoadout(a,s){

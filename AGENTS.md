@@ -8,7 +8,8 @@ Read the creator’s goal and inspect the current checkout before editing. Find 
 | --- | --- | --- |
 | Make a target drill | `mods/quickdraw/config.json`, `rules.mjs`, `view.js` | Edit in place for the built-in Pages slot and Node room |
 | Add a separate LAN mode | `npm run mod:create -- precision-club 8910` | Creates `mods/precision-club/` and `listings/precision-club.env`. Run `npm run mod -- precision-club` |
-| Change Classic objectives, respawns, bot tactics | `runtime/public/mod.js`, `runtime/match.mjs`, `runtime/equipment.mjs`, `runtime/economy.mjs` | Both the worker and Node use the same rules |
+| Change Classic rules, scoring, respawns, weapons or movement | One file like `sdk/team-deathmatch.mjs`. Test it with `npm run mod:check -- file` and `GAME_MODE=file npm run classic`, then copy it over `runtime/public/mod.js` | Runs in a sandbox in solo, friends rooms and on Node. See [Mods](docs/sdk.md#mods) |
+| Change the engine or bot tactics | `runtime/match.mjs`, `runtime/equipment.mjs`, `runtime/economy.mjs` | Both the worker and Node use the same rules |
 | Add a new 3D slot on Pages | `pages/solo/build.mjs`, `pages/solo/network.js`, `pages/solo/worker.js`, `pages/build.mjs` | Add a fixed, trusted mode ID and imports at build time. Include the view, config and rules and test the link |
 | Publish a range preset | `community.env`, `pages/preset.js`, `mods/quickdraw/config.json` | Use TYPE=range-v1 and PUBLIC=true. See [SDK docs](docs/sdk.md) |
 | Change the start page | `pages/index.html`, `pages/start.css`, `pages/build.mjs` | Lists this copy’s own games. It runs no scripts |
@@ -69,6 +70,7 @@ Use catalog primary IDs. Keep time between 10 and 600 seconds, goal between 1 an
 ## Release checks
 
 1. Run `npm test`, `npm run build` and `npm run test:pages`. The Pages check boots the simulations under a project prefix. Manually verify the rendered scenes, menus and controls in Chromium too.
+   Run `npm run test:mod` after changes to mods. It plays them in solo and with a friend, with `PAGES_BROWSER` set to chromium, firefox or webkit.
    Then run `npm run test:devices`, with `DEVICE_BROWSER` set to chromium, firefox or webkit. It checks layout at six screen sizes and plays a Classic round while sounds are still loading.
 2. Run `npm run test:quickdraw` for the bundled range. Check the actual edited variant separately. Confirm a miss, a hit, a timeout, a round win, a reset and rejoining. Compare a close and distant shot and look for obstructed targets.
 3. For network changes, use a fresh test room. Check two clients, seat limits, disconnects, joining in progress and the WebSocket fallback.
@@ -81,4 +83,4 @@ Everything ships under MIT ([LICENSING.md](LICENSING.md)): community written cod
 
 ## Trust boundaries
 
-Treat public listing metadata as untrusted data. Never import rules from a listing or use arbitrary launch redirects. Only validate and run SDK presets with the reviewed runtime. Keep CSP, schema validation, origin restrictions and commit checks intact. Only reviewed local modules belong in the trusted engine bundle. [SECURITY.md](SECURITY.md) says what runs where. A new player command needs a case in `test/hostile.test.mjs`. A GitHub star or a rating is not a security review.
+Treat public listing metadata as untrusted data. Never import rules from a listing or use arbitrary launch redirects. Only validate and run SDK presets with the reviewed runtime. Keep CSP, schema validation, origin restrictions and commit checks intact. Only reviewed local modules belong in the trusted engine bundle. Mods run through `runtime/sandbox.mjs` and nowhere else: never import one, and never hand it an object of the game. A new call in `runtime/guest.mjs` needs its permission and price in `sandbox.mjs`, a check of its arguments and a case in `test/sandbox.test.mjs`. `quickjs.js` and `quickjs.wasm` are built by `sdk/quickjs/build.mjs`. [SECURITY.md](SECURITY.md) says what runs where. A new player command needs a case in `test/hostile.test.mjs`. A GitHub star or a rating is not a security review.

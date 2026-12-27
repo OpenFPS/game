@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {sandbox} from '../runtime/sandbox.mjs'
 import {Match} from '../runtime/match.mjs'
 import {snapshot} from '../runtime/snapshot.mjs'
+const example=name=>sandbox(readFileSync(new URL('../sdk/'+name+'.mjs',import.meta.url),'utf8'),{wasm:readFileSync(new URL('../runtime/public/quickjs.wasm',import.meta.url))})
 const input=()=>Array.from({length:2},()=>({yaw:0,pitch:0,f:0,r:0,weapon:0}))
 test('trusted mode gets a fresh lifecycle with movement, timers, loadout and state',()=>{
   const events=[]
@@ -94,9 +97,10 @@ test('protected players ignore actual blast damage and a lethal blast can decide
 })
 
 test('team deathmatch example isolates rooms and respawns on the host clock',async()=>{
-  const {createMode}=await import('../sdk/team-deathmatch.mjs')
-  const game=new Match(1,0,null,null,createMode)
-  const other=new Match(1,0,null,null,createMode)
+  const mod=await example('team-deathmatch')
+  const game=new Match(1,0,null,null,mod.createMode)
+  await mod.next()
+  const other=new Match(1,0,null,null,mod.createMode)
   const a=game.players[1]
   assert.equal(a.loadout[0],'mp5')
   assert.equal(game.mode.scale(0,1,'mp5','head',25),0)

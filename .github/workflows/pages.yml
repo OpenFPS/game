@@ -63,6 +63,9 @@ jobs:
       - run: xvfb-run -a npm run test:update
         env:
           PAGES_BROWSER: ${{ matrix.browser }}
+      - run: xvfb-run -a npm run test:mod
+        env:
+          PAGES_BROWSER: ${{ matrix.browser }}
       - run: xvfb-run -a npm run test:direct
         env:
           PAGES_BROWSER: ${{ matrix.browser }}

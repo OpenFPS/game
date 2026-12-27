@@ -3,6 +3,7 @@ import {preset as validate} from '../../preset.js'
 import {shop} from './catalog.js'
 import {connect as remote} from './transport.js'
 import {friends} from './peers.js'
+import {modFault} from './mod-info.js'
 import {peer,mode,endpoint,takeAdmission,invite,enableHosting} from './session.js'
 export function connect(geo,receive,notice){
   document.getElementById('mode').closest('label').style.display='none'
@@ -32,7 +33,7 @@ export function connect(geo,receive,notice){
   let started=false
   const worker=new Worker(new URL('../worker.js?mode='+encodeURIComponent(mode),import.meta.url),{type:'module'})
   const send=data=>worker.postMessage(data)
-  worker.onerror=e=>{console.error(e.message,e.filename,e.lineno);notice(started?'The match stopped after an error. Reload to retry.':'Solo match failed to load. Reload to retry.',true)}
+  worker.onerror=e=>{console.error(e.message,e.filename,e.lineno);notice(modFault(e.message)?'This site\'s mod stopped working and ended the match. Reload to retry.':started?'The match stopped after an error. Reload to retry.':'Solo match failed to load. Reload to retry.',true)}
   worker.onmessage=({data})=>{
     const message=typeof data==='string'?JSON.parse(data):data
     if(message.ready)return send({mode,profile:store.data,preset})

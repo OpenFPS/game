@@ -1,4 +1,3 @@
-import {createMode} from './public/mod.js'
 import {bindMode} from './mode-sdk.mjs'
 import {heDamage,heArmorRatio,flashTime,bombDamage} from './blast.mjs'
 import {blend,share,stock} from './public/mix.js'
@@ -726,7 +725,7 @@ function look(m,id,reach){
  return {from,dir,at:point(far),distance:far,normal,prop,player}
 }
 export class Match{
- constructor(size=1,freeze=0,physics=null,range=null,factory=createMode){
+ constructor(size=1,freeze=0,physics=null,range=null,factory=()=>null){
   this.range=range
   Object.defineProperty(this,'physics',{get:()=>physics?.failed?null:physics})
   this.size=size;this.freeze=freeze;this.score=[0,0];this.round=0
