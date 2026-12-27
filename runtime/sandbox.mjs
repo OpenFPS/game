@@ -9,7 +9,9 @@ import {guest} from './guest.mjs'
 import {blocked} from './blocked-mods.mjs'
 import {cleanHud} from './public/hud.js'
 import {powers,checkInfo} from './public/mod-info.js'
-export const limits={code:262144,memory:8<<20,stack:256<<10,message:65536,load:60e6,bank:20e6,tick:1.5e6}
+export const limits={code:262144,memory:8<<20,stack:256<<10,message:65536,load:60e6,bank:20e6,seat:4e5}
+// What a mod gets each tick grows with the seats of the match: many hooks are called once for every player.
+export const allowance=seats=>limits.seat*Math.max(4,seats)
 const hookNeeds={command:'input',damageScale:'damage',say:'chat'}
 // Need, price in fuel, and how to answer.
 const requests={
@@ -163,7 +165,7 @@ export async function sandbox(code,{wasm,seed=()=>Math.floor(Math.random()*2**31
    const has=k=>hooks.includes(k),made={...settings,version:1}
    let frame=-1
    const run=(name,...args)=>{
-    if(api.match.frame!==frame){frame=api.match.frame;c.refill(limits.tick)}
+    if(api.match.frame!==frame){frame=api.match.frame;c.refill(allowance(api.match.players.length))}
     return c.run(name,args)
    }
    made.round=()=>{context.ropes=[];c.refill(limits.bank);run('round')}

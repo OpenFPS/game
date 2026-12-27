@@ -140,6 +140,17 @@ test('the fuel gauge stops code between any two steps',async()=>{
  assert.throws(()=>instance.exports.f(),WebAssembly.RuntimeError);assert.equal(instance.exports.fuel.value,0)
  assert.throws(()=>meter(new Uint8Array(9)))
 })
+test('a mod that thinks for every player lasts as long at 5 vs 5 as at 2 vs 2',async()=>{
+ const busy=`export const info={name:'Test',version:'1.0.0',uses:['weapons','time','rules','input']}
+ export const createMode=api=>({version:1,weapons:{all:{bulletSpeed:600,damage:0,rate:600}},spawn(p){api.give(p.id,'ak47')},
+  tick(){if(api.match.frame===api.match.freeze+20)api.timeScale(.2)},command:()=>api.match.frame>api.match.freeze?{fire:true,weapon:0}:{},
+  hud:()=>[{text:api.bullets.list().length+' at '+api.match.timeScale}]})`
+ for(const size of [2,5]){
+  const mod=await sandbox(busy,{wasm,seed:()=>7}),m=new Match(size,0,safeWorld(map),mod.createMode)
+  for(let k=0;k<1500;k++){m.step(m.players.map(()=>null));if(k%3===0)m.mode.hud()}
+  assert(mod.left>limits.bank/2,size+' vs '+size+' leaves '+mod.left)
+ }
+})
 test('the examples play',async()=>{
  for(const name of ['team-deathmatch','gravity-gun','breakables']){
   const mod=await sandbox(readFileSync('sdk/'+name+'.mjs','utf8'),{wasm,seed:()=>7}),m=new Match(3,0,safeWorld(map),mod.createMode)
