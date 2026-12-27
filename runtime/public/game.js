@@ -627,7 +627,7 @@ const tasks=[
  addScenery,
  ...first.map(code=>()=>firstPerson.preload(code)),
  ...Array.from(weapons,code=>()=>loadWeapon(code)),
- ...['penetrate.png','cs-logo.png','tr-logo.png','ct-logo.png',
+ ...['penetrate.png','logo.png','tr-logo.png','ct-logo.png',
   ...teamModels.flatMap((names,t)=>names.map((_,i)=>'outfit-'+t+'-'+i+'.jpg'))].map(name=>async()=>{
   const image=new Image()
   image.src=name

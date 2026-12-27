@@ -5,9 +5,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dust II">
-<link rel="apple-touch-icon" href="cs-logo.png">
+<link rel="apple-touch-icon" href="icon.png">
 <title>Dust II • Bomb defusal</title>
-<link rel="icon" href="cs-logo.png">
+<link rel="icon" href="icon.png">
 <link rel="stylesheet" href="fonts.css">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10191f;font:600 15px Arial;color:#fff;overflow:hidden}canvas{display:block}canvas[hidden]{display:none}
@@ -82,7 +82,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 </style><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="classic.css">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="badge"><feComponentTransfer><feFuncA type="linear" slope="4"/></feComponentTransfer></filter></defs></svg>
 <div id=lobby><main>
-<small id=kind>LOCAL ROOM　 /　 BOMB DEFUSAL</small><h1><img src=cs-logo.png alt="">DUST II</h1>
+<small id=kind>LOCAL ROOM　 /　 BOMB DEFUSAL</small><h1><img src=logo.png alt="">DUST II</h1>
 <p id=modShort hidden></p>
 <p id=roster>First to 10 round wins. Bots fill open seats.</p>
 <label>CALLSIGN<input id=name maxlength=16 placeholder="Player name" autocomplete=off></label>
@@ -219,7 +219,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <button id=editKeys data-open=keys>Keyboard &amp; mouse</button>
 <div id=displayPrefs>
 <label>Render quality<select id=quality><option value=auto>Automatic</option><option value=low>Low</option><option value=medium>Medium</option><option value=high>High</option><option value=ultra>Ultra</option></select></label>
-<label class=mouseSetting>Mouse sensitivity (same as Counter-Strike)<input type=number inputmode=decimal min=0.1 max=20 step=0.01 value=3.5 id=mouseSpeed></label>
+<label class=mouseSetting>Mouse sensitivity (0.022° per count)<input type=number inputmode=decimal min=0.1 max=20 step=0.01 value=3.5 id=mouseSpeed></label>
 <button class=mouseSetting id=mouseMatch title="Turn exactly as far as the cursor would move">Match my cursor speed</button>
 <label class=mouseSetting><input id=rawMouse type=checkbox>Raw mouse input (ignore system pointer speed and acceleration)</label>
 <label class=touchSetting>Touch speed<input type=range min=25 max=300 step=5 value=100 id=touchSpeed></label>

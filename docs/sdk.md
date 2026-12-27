@@ -42,7 +42,7 @@ For solo games and friends rooms on your site, copy the file over [mod.js](../ru
 
 ### Publish your game
 
-1. [Fork this repository](https://github.com/counter-strike-community/game/fork) as a public project. Enable **Actions**, and choose **GitHub Actions** under **Settings → Pages → Source**.
+1. [Fork this repository](https://github.com/OpenFPS/game/fork) as a public project. Enable **Actions**, and choose **GitHub Actions** under **Settings → Pages → Source**.
 2. Put your mod in [runtime/public/mod.js](../runtime/public/mod.js) and set `PUBLIC=true` in [community.env](../community.env). Commit to main.
 3. When Actions finishes, play it on your own site.
 
@@ -356,11 +356,11 @@ The [Inspect submitted assets](../.github/workflows/assets.yml) workflow runs th
 
 The public pilot uses encrypted WebSockets to a Node host. Local WebRTC connects each player directly to the host with reliable control and separate unreliable motion. Run `npm run test:rtc` after installing runtime dependencies to test ten seats, disconnects and fallback. The host owns time, scores, gear and hit decisions.
 
-In [friends-only rooms](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting), one browser runs the trusted build in a worker. Each guest negotiates direct motion transport with WebSocket fallback. Keep these results separate from verified rankings. Extend the host worker and its command validation when adding mode-specific interactions. Test both transports and isolate all state by room.
+In [friends-only rooms](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting), one browser runs the trusted build in a worker. Each guest negotiates direct motion transport with WebSocket fallback. Keep these results separate from verified rankings. Extend the host worker and its command validation when adding mode-specific interactions. Test both transports and isolate all state by room.
 
 ## Test a change
 
-Run `npm test`, then `npm run build && npm run test:pages`. Use [the local pilot](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md) for side-by-side solo and multiplayer testing. Exercise spawn, death, round reset, team switching across matches, disconnects and a second tab. Compare live controls with prediction in solo. Include a failing regression test with shared engine fixes.
+Run `npm test`, then `npm run build && npm run test:pages`. Use [the local pilot](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md) for side-by-side solo and multiplayer testing. Exercise spawn, death, round reset, team switching across matches, disconnects and a second tab. Compare live controls with prediction in solo. Include a failing regression test with shared engine fixes.
 
 ## Launch paths
 

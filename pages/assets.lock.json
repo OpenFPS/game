@@ -4895,10 +4895,6 @@
     "size": 181746,
     "sha256": "267ab4fc0e50ea4e055729f5acece8fe58dcc7e700cffaf7673ded98ecc1c9e1"
   },
-  "runtime/public/cs-logo.png": {
-    "size": 4713,
-    "sha256": "7e2cba031b70dd3b32f707c889b17f289d39dcc6b035521965fd26dc6b69c32b"
-  },
   "runtime/public/csd.ttf": {
     "size": 43596,
     "sha256": "79e36fc70809377c171c44dc4f87e873baa6670a8de0c328ed2d544f5c429758"
@@ -6165,6 +6161,10 @@
   "runtime/public/grip.js": "source",
   "runtime/public/handling.js": "source",
   "runtime/public/hud.js": "source",
+  "runtime/public/icon.png": {
+    "size": 9498,
+    "sha256": "598bb08891f540e4a10520fd7c13ca52dca924fe847a0a62baf747ead208177a"
+  },
   "runtime/public/impacts.js": "source",
   "runtime/public/index.html": "source",
   "runtime/public/inflate.js": "source",
@@ -6174,6 +6174,10 @@
   "runtime/public/lighting.js": "source",
   "runtime/public/living.js": "source",
   "runtime/public/local-motion.js": "source",
+  "runtime/public/logo.png": {
+    "size": 9292,
+    "sha256": "250ee7fccb43ccee793cad5d1293b8e4dc40017919b4091b024c673f519e2030"
+  },
   "runtime/public/look.js": "source",
   "runtime/public/map.json": {
     "size": 109430,

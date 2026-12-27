@@ -8,8 +8,7 @@ export function progress(prefix,mode,variant=''){
   const legacy='cc:solo:v1:'+prefix+'solo/public/index.html'+suffix
   let data=blank(),last=0,joined=false
   try{
-    data=restore(JSON.parse(localStorage.getItem(key)??localStorage.getItem(legacy)??
-      localStorage.getItem(legacy.replace('/counter-strike-community-web/','/Counter-Strike-community-web/'))))
+    data=restore(JSON.parse(localStorage.getItem(key)??localStorage.getItem(legacy)))
   }catch{}
   function save(){
     try{localStorage.setItem(key,JSON.stringify(data))}catch{}

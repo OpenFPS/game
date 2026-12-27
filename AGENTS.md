@@ -1,4 +1,4 @@
-# Building a mod in Counter-Strike Community
+# Building a mod in OpenFPS
 
 Read the creator’s goal and inspect the current checkout before editing. Find out whether the audience plays solo on Pages, joins a live room, or both. Preserve unrelated changes and existing player saves. Start with the smallest playable version of the idea and verify a whole round.
 
@@ -10,7 +10,7 @@ Read the creator’s goal and inspect the current checkout before editing. Find 
 | Change the engine or bot tactics | `runtime/match.mjs`, `runtime/equipment.mjs`, `runtime/economy.mjs` | Both the worker and Node use the same rules |
 | Publish the game to the server browser | `runtime/public/mod.js`, `community.env` | Use TYPE=mod-v1 and PUBLIC=true on a public fork. See [Publish your game](docs/sdk.md#publish-your-game) |
 | Change the start page | `pages/index.html`, `pages/start.css`, `pages/build.mjs` | Lists this copy’s own games. It runs no scripts |
-| Change discovery, live rooms or moderation | [The server browser repository](https://github.com/counter-strike-community/server-browser) | Not part of a fork. It pins one commit of this repository |
+| Change discovery, live rooms or moderation | [The server browser repository](https://github.com/OpenFPS/server-browser) | Not part of a fork. It pins one commit of this repository |
 
 ## First run
 
@@ -31,7 +31,7 @@ For multiplayer, run `npm ci --prefix runtime` once. Start `npm run classic` on 
 
 ## Live matches
 
-The public rooms, signaling and relay run from [the server browser repository](https://github.com/counter-strike-community/server-browser), which builds its site from a pinned commit of this one. `pages/live.js`, `pages/policy.js`, `pages/listing.js` and `pages/project.js` are shared with it, so changes there need a matching check in that repository. A fork’s public manifest must never determine a connection destination.
+The public rooms, signaling and relay run from [the server browser repository](https://github.com/OpenFPS/server-browser), which builds its site from a pinned commit of this one. `pages/live.js`, `pages/policy.js`, `pages/listing.js` and `pages/project.js` are shared with it, so changes there need a matching check in that repository. A fork’s public manifest must never determine a connection destination.
 
 ### Friends rooms and continuity
 

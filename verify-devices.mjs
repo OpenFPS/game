@@ -71,7 +71,7 @@ try{
       for(const key of ['tiny','short','outside'])assert.deepEqual(seen[key],[],at+' '+key)
       assert(new Set(seen.tabs).size<=1,at+' lobby tabs differ in height '+seen.tabs)
       if(seen.cards.length)assert.equal(seen.cards[0],seen.cards[1],at+' team cards are misaligned')
-      if(!path)assert.match(seen.brand,/\.community/,at)
+      if(!path)assert.match(seen.brand,/OPENFPS/,at)
       else{
         assert.match(await page.textContent('#load'),/3D graphics/)
         assert.equal(await page.textContent('#retry'),'Try again')

@@ -1,6 +1,6 @@
 # Development and hosting
 
-[Player guide](../README.md) · [SDK](sdk.md) · [Two-worktree setup](../CONTRIBUTING.md) · [Live pilot](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md)
+[Player guide](../README.md) · [SDK](sdk.md) · [Two-worktree setup](../CONTRIBUTING.md) · [Live pilot](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md)
 
 ## Preview a static build
 
@@ -16,7 +16,7 @@ To play your own mod on this computer, run `npm ci --prefix runtime` once, then 
 
 ## Host your own server
 
-[Create your fork](https://github.com/counter-strike-community/game/fork), clone it and open its folder. Run `npm ci --prefix runtime` once. Choose the match you want to host and start it in a second terminal.
+[Create your fork](https://github.com/OpenFPS/game/fork), clone it and open its folder. Run `npm ci --prefix runtime` once. Choose the match you want to host and start it in a second terminal.
 
 | Mode | Prerequisites | Start |
 | --- | --- | --- |
@@ -71,4 +71,4 @@ The Node simulation owns all ten seats. WebRTC and WebSocket clients connect to 
 
 ## The server browser
 
-The directory, creator hub, favorites and live match service are in [the server browser repository](https://github.com/counter-strike-community/server-browser). It uses this repository as a pinned submodule. You do not need it to build, play or publish a mod.
+The directory, creator hub, favorites and live match service are in [the server browser repository](https://github.com/OpenFPS/server-browser). It uses this repository as a pinned submodule. You do not need it to build, play or publish a mod.

@@ -1,12 +1,12 @@
-# Counter-Strike Community
+# OpenFPS
 
 Play a browser FPS with bots, host a multiplayer room or build custom mods with the community SDK.
 
-[**Play Classic Dust2**](https://counter-strike.community/dust2/) · [**Browse games**](https://counter-strike.community/) · [**Host multiplayer**](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md) · [**SDK guide**](docs/sdk.md)
+[**Play Classic Dust2**](https://openfps.gg/dust2/) · [**Browse games**](https://openfps.gg/) · [**Host multiplayer**](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md) · [**SDK guide**](docs/sdk.md)
 
 [Build a new mode](docs/sdk.md#building-a-new-mode) · [Team deathmatch example](sdk/team-deathmatch.mjs)
 
-**Play with friends** — Select **Play** on a game, choose **Multiplayer → Friends · P2P** in its lobby and copy the invite. A friend can opt in to take over if you leave. [How hosting works](https://github.com/counter-strike-community/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting)
+**Play with friends** — Select **Play** on a game, choose **Multiplayer → Friends · P2P** in its lobby and copy the invite. A friend can opt in to take over if you leave. [How hosting works](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting)
 
 ## Play with a friend without any server
 
@@ -16,7 +16,7 @@ Your browsers then talk to each other only, so this works on every fork's own pa
 
 ## Publish on GitHub Pages
 
-1. [**Fork this repo**](https://github.com/counter-strike-community/game/fork) as a public project. Keep the default GitHub Pages address.
+1. [**Fork this repo**](https://github.com/OpenFPS/game/fork) as a public project. Keep the default GitHub Pages address.
 2. Enable **Actions** in your fork. In **Settings → Pages → Source**, choose **GitHub Actions**.
 3. Put your game in [mod.js](runtime/public/mod.js): any rules, weapons, speeds and scoring you like, starting from Dust2. [The guide](docs/sdk.md#mods) lists what it can do, and [the examples](sdk) are good starts.
 4. Set `PUBLIC=true` in [community.env](community.env) and commit to **main**.
@@ -48,6 +48,6 @@ Browse weapons by type and finishes by kind: colors, textures and animated. Matc
 
 ## Find a server
 
-Choose **Play** for solo practice or **Find games** for public rooms. The [server browser](https://counter-strike.community/) shows API availability and connected players. Use the Multiplayer tab to join a public match. To host, open a game with **Play**, then select **Multiplayer** in its lobby. Choose **Public** or **Private** and name the room. For a private game, share the lobby invite and password separately.
+Choose **Play** for solo practice or **Find games** for public rooms. The [server browser](https://openfps.gg/) shows API availability and connected players. Use the Multiplayer tab to join a public match. To host, open a game with **Play**, then select **Multiplayer** in its lobby. Choose **Public** or **Private** and name the room. For a private game, share the lobby invite and password separately.
 
 Search by name, map or mode. Star a game to save it on this device. With a controller use the D-pad, A to select, B to return and LB or RB to switch tabs.
