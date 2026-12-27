@@ -1,6 +1,7 @@
 import {preferences} from './settings.js'
 import {models as teamModels} from './collection.js'
 import {paint,loadPatterns,releasePaint} from './paint.js'
+import {createScope} from './scope.js'
 import {scoreboard} from './scoreboard.js'
 import {studioIndices} from './studio.js'
 import {idlePhase,worldCode} from './timing.js'
@@ -70,7 +71,8 @@ function matchCursor(){
  $('mouseSpeed').value=clamp(angle/countAngle,.5,20).toFixed(2)
 }
 $('mouseMatch').onclick=()=>{preferences.setItem('dust.mouseSpeed','');matchCursor()}
-let scopeFov=0
+let scopeFov=0,scopeCode=''
+const scope=createScope(renderer,viewFov)
 // Only your settings and the scope change how fast the view turns.
 function lookSpeed(up){
  // Counter-Strike slows a scoped mouse by the ratio of the horizontal fields of view.
@@ -219,9 +221,9 @@ function shadowCasters(){
 // Pose the entire roster for shadows, flash lighting and ragdoll transitions.
 // Cull only the final draw. The bound includes the full weapon and ally marker.
 const actorBounds=new T.Sphere(new T.Vector3(),112)
-function cullScenery(){
+function cullScenery(eye){
  camera.updateMatrixWorld()
- frustum.setFromProjectionMatrix(clipMatrix.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse))
+ frustum.setFromProjectionMatrix(clipMatrix.copy(eye.projectionMatrix).multiply(eye.matrixWorldInverse))
  if(state)for(const actor of avatars){
   const {body,fellAt}=actor
   if(!body.visible||fellAt!=null)continue
@@ -644,7 +646,7 @@ background([...later.map(code=>()=>firstPerson.preload(code)),...banks.map(audio
 // Bots carry painted guns. Build that paint's shaders in the background now, not when the first one comes into view.
 const samples=new T.Group()
 for(const code of ['ak47','glock18','knife']){const gun=worldGuns[code].clone();paint(gun,1);samples.add(gun)}
-renderer.compileAsync(samples,camera,scene).catch(error=>console.warn(error.message))
+Promise.all([renderer.compileAsync(samples,camera,scene),scope.ready()]).catch(error=>console.warn(error.message))
 $('load').textContent='Connecting to lobby…'
 import {armory} from './armory.js'
 const loadout=armory(worldGuns,tex,change=>{
@@ -1497,7 +1499,8 @@ function frame(now){
   const pistol=watch.weapon,code=watch.loadout[pistol],spec=gunOf(watch,code)
   const held=watch.throwDelay>24?watch.thrownKind:watch.selected?watch.selected:watch.c4||watch.progress&&!watch.team?'c4':watch.knife||!code?'knife':code
   scopeFov=held!==code||watch.bolt||watch.reload||watch!==me||!zoom?0:scopes[code]?.[Number(zoom)-1]||0
-  const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:viewFov,sniping=!!scopeFov&&spec.group==='Snipers'
+  const fov=scopeFov?2*Math.atan(Math.tan(scopeFov*Math.PI/360)*.75)*180/Math.PI:viewFov
+  scopeCode=scopeFov?code:''
   if(camera.fov!==fov){
    // Scopes take about .05 s to zoom.
    camera.fov=Math.abs(camera.fov-fov)<.2?fov:fov+(camera.fov-fov)*Math.exp(-dt/.017)
@@ -1507,7 +1510,7 @@ function frame(now){
   effects(motion.to,mix,motion.from)
   const fromCycle=motion.from.players[watch.id].cycle,toCycle=motion.to.players[watch.id].cycle
   const cycle=watch===me?me.cycle:(fromCycle+cycleDelta(fromCycle,toCycle)*mix+1)%1
-  const tip=firstPerson.update(watch,held,spec,then,step,!!watch.hp&&!sniping,clamp((then-arrived)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle,dt)
+  const tip=firstPerson.update(watch,held,spec,then,step,!!watch.hp&&!scopeFov,clamp((then-arrived)*.06,0,3),watch===me,p,s.frame,watch===me?yaw:viewYaw,watch===me?pitch:viewPitch,cycle,dt)
   combat.render(watch,held,tip,muzzleLight,then,step,yaw,$('hitDirection'),camera,view,s,motion.live)
   if(tip&&muzzleLight.intensity>0&&pulse.w<1){
    camera.updateMatrixWorld()
@@ -1547,7 +1550,6 @@ function frame(now){
    b.alt.hidden=!me.hp||!!watch.c4||!armed&&!watch.knife&&!['m4a1','usp','famas','glock18','aug','sg552'].includes(code)&&spec?.group!=='Snipers'
   }
   label($('gear'),!me.hp?mode:(mode&&held===code?mode+'    ':'')+(me.kit?'KIT    ':'')+(me.grenades[grenade]?(pad.active?pad.hint('Digit4')+'  ':touch.active?'':hint('KeyH')+'  ')+grenade.toUpperCase()+' ×'+me.grenades[grenade]+'    ':'')+(me.buy?(pad.active?pad.hint('KeyB')+'  BUY ':touch.active?'BUY ':hint('KeyB')+'  BUY ')+me.buy+'s     ':'')+'$'+me.cash)
-  $('scope').hidden=!sniping
   $('objectivebar').hidden=!watch.progress
   $('objectivebar').value=watch.progress/(team?(watch.kit?300:600):180)
   renderer.domElement.style.filter=night&&watch.nv?'grayscale(1) contrast(.68) brightness(.96) sepia(1) hue-rotate(65deg) saturate(2)':'none'
@@ -1560,7 +1562,7 @@ function frame(now){
   if(s.physics&&$('net').dataset.physics!==s.physics)$('net').dataset.physics=s.physics
   label($('net'),net.info()+(s.physics==='sweep'?'   ·   Reduced physics':'')+(mute?'   ·   Muted':''))
   $('shellHit').hidden=now>=shellUntil||watch!==me
-  ui.draw(watch,watch===me&&now<hit,fov,sniping||held===code&&spec?.group==='Snipers')
+  ui.draw(watch,watch===me&&now<hit,fov,!!scopeFov||held===code&&spec?.group==='Snipers')
   $('damage').style.opacity=clamp((hurt-now)/280,0,1)
   $('board').hidden=!key('Tab')
   if(key('Tab'))scoreboard($('board'),s,id)
@@ -1572,7 +1574,11 @@ function frame(now){
   if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
  sky.position.copy(camera.position);sky.userData.cube?.position.copy(camera.position)
- cullScenery()
+ // A phone draws the world once, and so does the lowest quality.
+ const surroundings=!handheld&&quality.value!=='low'&&(quality.value!=='auto'||tier>0)
+ if(!state)scopeCode=''
+ cullScenery(scope.begin(scopeCode,camera,surroundings,now,yaw,pitch))
+ scope.behind(scene,surroundings)
  renderer.clear();renderer.render(scene,camera)
  if(state){
   // Frame arms independently of the world projection and scope.
@@ -1581,6 +1587,7 @@ function frame(now){
    view.aspect=camera.aspect;view.fov=handFov;view.updateProjectionMatrix()
   }
   renderer.clearDepth();renderer.render(hands,view)
+  scope.front()
  }
  if(recordFrame&&state){
   const {calls,triangles}=renderer.info.render

@@ -11,9 +11,22 @@ export const livingInk=`
 
  uniform sampler2D cloudMap;
 
- vec3 finishInk(vec3 p,int effect){
-  float x=p.y+.32*p.x;
-  float y=p.z+.68*p.x;
+ // Turns a place on the surface and scales it.
+ vec2 spin(vec2 p,vec2 turn){return vec2(turn.x*p.x-turn.y*p.y,turn.y*p.x+turn.x*p.y);}
+ float speck(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*.1031);
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+ }
+ // Smooth noise from 0 to 1.
+ float mist(vec2 p){
+  vec2 i=floor(p),f=p-i;
+  f*=f*(3.-2.*f);
+  return mix(mix(speck(i),speck(i+vec2(1.,0.)),f.x),mix(speck(i+vec2(0.,1.)),speck(i+1.),f.x),f.y);
+ }
+
+ vec3 finishInk(vec2 at,int effect){
+  float x=at.x,y=at.y;
   if(effect==1){
    // Aurora: drifting ribbons with a narrow mint crest.
    float a=.83*y+.86*sin(.61*x+phase*4.)+.42*sin(1.26*x-phase*3.+.5*y);
@@ -74,6 +87,47 @@ export const livingInk=`
    vec3 gas=mix(vec3(.025,.002,.069),vec3(.52,.023,.26),arc);
    float flare=pow(clamp(dust*.64+arc*.59,0.,1.),4.);
    return gas+flare*vec3(1.28,.58,.16)+vec3(.68,.78,1.)*smoothstep(.84,1.,flare);
+  }
+  if(effect==9){
+   // Storm: forked lightning that flickers over slow clouds.
+   float cloud=mist(vec2(x*.4+sin(phase)*.6,y*.6+cos(phase)*.6));
+   vec3 sky=mix(vec3(.006,.012,.045),vec3(.035,.075,.2),cloud);
+   for(int i=0;i<2;i++){
+    float k=float(i),lane=y/2.7+k*.5;
+    float path=.2*sin(1.3*x+phase*2.+k*2.)+.1*sin(3.7*x-phase*3.+k)+.05*sin(9.7*x+phase*5.)+.03*sin(21.*x-phase*7.);
+    float d=abs(fract(lane+path)-.5)*2.7;
+    float flash=.25+.75*pow(.5+.5*sin(phase*(11.+6.*k)+x*.35+k*3.),5.);
+    sky+=flash*(vec3(.09,.2,.62)*exp(-3.2*d)+vec3(.72,.85,1.)*(1.-smoothstep(.03,.075+fwidth(lane)*2.7,d)));
+   }
+   return sky;
+  }
+  if(effect==10){
+   // Hologram: silver foil whose facets take turns to catch the light.
+   vec2 g=vec2(x+.577*y,1.155*y)*.95,c=floor(g),f=g-c;
+   float side=step(1.,f.x+f.y),facet=speck(c+side*31.);
+   vec3 hue=.5+.5*cos(vec3(0.,2.1,4.2)+.55*x+.8*y+facet*2.6-phase*3.);
+   float glint=pow(.5+.5*sin(phase*6.+facet*6.283+x*.4),9.);
+   vec2 e=min(f,1.-f);
+   float rim=1.-smoothstep(.01,.03+fwidth(g.x),min(min(e.x,e.y),abs(f.x+f.y-1.)*.7));
+   return mix(vec3(.46,.49,.56),hue,.55)*(.55+.35*facet)+glint*vec3(.5,.52,.58)+.16*rim*hue;
+  }
+  if(effect==11){
+   // Toxic: bubbles that rise through a thick, glowing liquid.
+   vec3 goo=mix(vec3(.004,.03,.012),vec3(.03,.21,.02),mist(vec2(x*.7,y*.5-sin(phase*2.))));
+   for(int i=0;i<2;i++){
+    float k=float(i),n=5.+4.*k;
+    vec2 g=vec2(x,y)*(.5+.42*k)+k*3.7;
+    float column=floor(g.x);
+    // Whole cells for each loop of the clock, so nothing jumps when it starts over.
+    float up=g.y-phase*.15915494*n+speck(vec2(column,k))*n;
+    vec2 cell=vec2(column,mod(floor(up),n));
+    float r=.12+.27*speck(cell+k*19.);
+    vec2 c=vec2(g.x-column-.5+.16*sin(phase*3.+cell.y*2.),fract(up)-.5);
+    float d=length(c),w=fwidth(g.x)+.02;
+    float body=1.-smoothstep(r-w,r+w,d),ring=body*smoothstep(r*.55,r,d);
+    goo+=body*vec3(.05,.24,.015)+ring*vec3(.36,.88,.07)+body*(1.-smoothstep(.02,.06,length(c+vec2(r*.35,-r*.4))))*.5;
+   }
+   return goo;
   }
   // Eclipse: a moving gold caustic over marbled charcoal.
   float vein=sin(.76*x+.84*y+1.12*sin(y*1.3+phase*2.)+.64*sin(x*1.37-phase*3.));

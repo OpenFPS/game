@@ -6213,8 +6213,8 @@
     "sha256": "1c7c14e2b7d3a8e92d7c732b73be9402bba754501199b796779cd13bbfd90f81"
   },
   "runtime/public/parts.json": {
-    "size": 654868,
-    "sha256": "0d6dff93b5f1efad945cb473e3d09dbb6da3aa0e07e6df781f06d89b6bf1001f"
+    "size": 667602,
+    "sha256": "c4d22f9841cf1d46ae9460b948c9cb1363b188a14524ae05593de484a56b7467"
   },
   "runtime/public/patterns.json": {
     "size": 140,
@@ -6300,5 +6300,6 @@
   "runtime/public/quickjs.wasm": {
     "size": 541625,
     "sha256": "69a7202ff14b12f954b152846ee61c876e298681b025210bcc49169169a6808a"
-  }
+  },
+  "runtime/public/scope.js": "source"
 }

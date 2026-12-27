@@ -77,10 +77,6 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 #message{font-size:16px;color:white;padding:8px 15px;top:74%}
 #board{font:600 16px/1.8 monospace;color:#fff1cd}
 #feed{color:#fff1cd}
-#scope{position:absolute;inset:0;background:radial-gradient(circle closest-side,#0000 70%,#0002 88%,#000d 97%,#000 98%)}
-#scope:before,#scope:after{position:absolute;content:'';top:50%;left:50%;transform:translate(-50%,-50%);background:#090909}
-#scope:before{width:100%;height:1.5px}
-#scope:after{width:1.5px;height:100%}
 #objectivebar{position:absolute;left:50%;bottom:19%;width:200px;transform:translateX(-50%);accent-color:var(--ink)}
 @media(max-width:720px){#net{font-size:10px;top:1%;right:1%}#net[data-quality=solo]{display:none}#gear{font-size:12px}#status,#ammo{font-size:14px}}
 </style><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="classic.css">
@@ -106,7 +102,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <div class=tools><button id=lobbyFull disabled>Fullscreen</button><button id=lobbyPad disabled data-open=pad>Controller</button></div>
 <footer id=helpKeys></footer>
 <div class=row><button id=customize disabled>Aim &amp; display</button><button id=controls disabled>Controls</button><button id=mix disabled>Audio</button></div></main></div>
-<div id=hud hidden><div id=scope hidden></div><progress id=objectivebar hidden></progress><div id=damage></div><div id=hitDirection></div><canvas id=radar width=164 height=164></canvas><canvas id=aim width=160 height=160></canvas><div id=shellHit hidden></div><nav id=radioMenu hidden aria-label="Team radio"></nav><div id=radioLine role=log hidden></div><input id=chat hidden maxlength=160 autocomplete=off aria-label="Chat"><div id=task></div><div id=gear></div><div id=score></div><div id=objective></div><div id=message></div><div id=status></div><div id=ammoRow><i id=weaponGlyph aria-hidden=true></i><div id=ammo></div></div><div id=net></div><div id=feed></div><div id=death role=status></div><div id=recap role=status></div><div id=board aria-label="Scoreboard" hidden></div><div id=flash></div></div><dialog id=panel>
+<div id=hud hidden><progress id=objectivebar hidden></progress><div id=damage></div><div id=hitDirection></div><canvas id=radar width=164 height=164></canvas><canvas id=aim width=160 height=160></canvas><div id=shellHit hidden></div><nav id=radioMenu hidden aria-label="Team radio"></nav><div id=radioLine role=log hidden></div><input id=chat hidden maxlength=160 autocomplete=off aria-label="Chat"><div id=task></div><div id=gear></div><div id=score></div><div id=objective></div><div id=message></div><div id=status></div><div id=ammoRow><i id=weaponGlyph aria-hidden=true></i><div id=ammo></div></div><div id=net></div><div id=feed></div><div id=death role=status></div><div id=recap role=status></div><div id=board aria-label="Scoreboard" hidden></div><div id=flash></div></div><dialog id=panel>
 <header><h2 id=caption></h2><button id=dismiss>Close　×</button></header>
 <p id=fullscreenHint hidden></p>
 <section id=store hidden>
@@ -135,6 +131,7 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <div class=showcase>
 <div id=weaponChoice>
 <div class=weaponCaption><strong id=weaponTitle aria-live=polite></strong><button id=previewSilencer type=button aria-pressed=false hidden>Show silencer</button><span id=weaponNumber></span></div>
+<div id=weaponTypes role=group aria-label="Weapon types"></div>
 <div class=weaponBrowser>
 <button id=prevWeapon aria-label="Previous weapon">‹</button>
 <div id=weaponRail role=group aria-label="Weapons"></div>
@@ -170,7 +167,10 @@ input,select{margin-top:7px;color-scheme:dark}button,select{cursor:pointer}butto
 <button type=button id=barrelTab aria-controls=partSwatches><span id=barrelName></span><strong id=barrelValue></strong></button>
 <button type=button id=silencerTab aria-controls=partSwatches><span id=silencerName></span><strong id=silencerValue></strong></button>
 <button type=button id=handguardTab aria-controls=partSwatches><span id=handguardName></span><strong id=handguardValue></strong></button>
+<div id=finishKinds role=group aria-label="Kinds of finish"></div>
 <div id=partSwatches class=swatches role=group></div>
+<label class=placing>Size<input type=range id=finishSize min=0 step=1><output></output></label>
+<label class=placing>Rotate<input type=range id=finishTurn min=0 step=1><output></output></label>
 <button id=matchMetal type=button>Match finish</button><button id=resetParts type=button>Reset parts</button>
 </div>
 </details>

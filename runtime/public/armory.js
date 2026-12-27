@@ -2,14 +2,18 @@ import {preferences} from './settings.js'
 import * as T from './three.module.min.js'
 import {icons} from './panels.js'
 import {shop} from './catalog.js'
-import {weapons,models,finishes,gloveKills,gloveNeed,partNames,hasSilencer,finishOrder,requiredKills,packStyle,unpackStyle,bodyNeed,partNeed,milestones,needed} from './collection.js'
+import {weapons,models,finishes,gloveKills,gloveNeed,partNames,hasSilencer,finishOrder,requiredKills,packParts,unpackParts,sizes,turns,kindOf,kinds,textured,bodyNeed,partNeed,milestones,needed} from './collection.js'
 import {advanceFinish} from './living.js'
 import {paint} from './paint.js'
 import {makeActors} from './actors.js'
 import {inspectPose} from './inspection-grip.js'
 
 const $=id=>document.getElementById(id)
-const gripWeapons=weapons.filter(c=>shop[c]?.cap)
+// Weapons by type, in the order of the tabs.
+const typeOf=code=>shop[code]?.group||'Knife'
+const types=['Pistols','SMGs','Rifles','Snipers','Shotguns','Heavy','Knife']
+const rack=types.flatMap(type=>weapons.filter(code=>typeOf(code)===type))
+const gripWeapons=rack.filter(c=>shop[c]?.cap)
 function viewer(guns,tex){
  const canvas=$('inspect')
  const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -178,8 +182,8 @@ export function armory(guns,tex,send){
   rail.scrollLeft+=tile.getBoundingClientRect().left-rail.getBoundingClientRect().left+(tile.offsetWidth-rail.clientWidth)/2
  }
  function browse(index,focus=false){
-  const n=(index+weapons.length)%weapons.length
-  weapon.value=weapons[n]
+  const n=(index+rack.length)%rack.length
+  weapon.value=rack[n]
   weapon.onchange()
   if(focus)tiles[n].focus({preventScroll:true})
  }
@@ -198,7 +202,14 @@ export function armory(guns,tex,send){
   rail.scrollLeft+=e.deltaY*(e.deltaMode?24:1)
  },{passive:false})
  addEventListener('resize',centerWeapon)
- for(const [i,key] of weapons.entries()){
+ const typeTabs=types.map(type=>{
+  const b=document.createElement('button')
+  b.type='button';b.textContent=type
+  b.onclick=()=>{if(typeOf(code)!==type)browse(rack.findIndex(key=>typeOf(key)===type))}
+  $('weaponTypes').append(b)
+  return b
+ })
+ for(const [i,key] of rack.entries()){
   const title=shop[key]?.name||'Knife'
   weapon.add(new Option(title,key))
   const b=document.createElement('button'),icon=document.createElement('i')
@@ -208,7 +219,7 @@ export function armory(guns,tex,send){
   b.append(icon,title)
   b.onclick=()=>browse(i)
   b.onkeydown=e=>{
-   const next={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:weapons.length-1}[e.key]
+   const next={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:rack.length-1}[e.key]
    if(next==null)return
    e.preventDefault();browse(next,true)
   }
@@ -218,7 +229,8 @@ export function armory(guns,tex,send){
  const keys=['base','primary','trim','barrel','silencer','handguard']
  const tabs=keys.map(key=>$(key+'Tab'))
  const row=$('partSwatches')
- let selected=0,colors=keys.map(()=>0)
+ const none={id:0,size:0,turn:0}
+ let selected=0,colors=keys.map(()=>none),kind=0
  const suppressor=$('previewSilencer')
  let silenced=false
  suppressor.onclick=()=>{silenced=!silenced;draw()}
@@ -233,32 +245,47 @@ export function armory(guns,tex,send){
  partOptions.ontoggle=()=>{revealPick();preview?.render()}
  tabs.forEach((tab,i)=>tab.onclick=()=>{
   selected=i
+  kind=kindOf(finishes[colors[i].id])
   if(keys[i]==='silencer'&&hasSilencer(code))silenced=true
   draw()
  })
- for(const [pos,i] of finishOrder.entries()){
+ const kindTabs=kinds.map((name,i)=>{
+  const b=document.createElement('button')
+  b.type='button';b.textContent=name
+  b.onclick=()=>{kind=i;draw()}
+  $('finishKinds').append(b)
+  return b
+ })
+ for(const i of finishOrder){
   const tile=document.createElement('button'),finish=finishes[i]
   tile.type='button';tile.dataset.color=i
   tile.style.setProperty('--tone',finish.paint)
   tile.dataset.kind=finish.effect?'motion':finish.print?'print':finish.metal?'gold':'solid'
-  tile.onclick=()=>{colors[selected]=i;draw()}
+  // The size and rotation stay when trying other textures.
+  tile.onclick=()=>{colors[selected]={...colors[selected],id:i};draw()}
   tile.onkeydown=e=>{
    const cols=getComputedStyle(row).gridTemplateColumns.split(' ').length
    const dir={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[e.key]
    if(!dir)return
    e.preventDefault()
-   const next=row.children[(pos+dir+finishOrder.length)%finishOrder.length]
+   const shown=[...row.children].filter(b=>!b.hidden)
+   const next=shown[(shown.indexOf(tile)+dir+shown.length)%shown.length]
    next.click();next.focus({preventScroll:true})
   }
   row.append(tile)
  }
+ // The slider runs from small to large. Style 0 is the original size, in the middle.
+ const size=$('finishSize'),turn=$('finishTurn'),smallest=sizes.indexOf(Math.min(...sizes))
+ size.max=sizes.length-1;turn.max=turns-1
+ size.oninput=()=>{colors[selected]={...colors[selected],size:(+size.value+smallest)%sizes.length};draw()}
+ turn.oninput=()=>{colors[selected]={...colors[selected],turn:+turn.value};draw()}
  $('matchMetal').onclick=()=>{
   const source=colors[selected]
-  colors=tabs.map(tab=>tab.hidden?0:source)
+  colors=tabs.map(tab=>tab.hidden?none:source)
   draw()
  }
- $('resetParts').onclick=()=>{colors.fill(0);draw()}
- const selection=()=>team<0?packStyle(...colors):pick
+ $('resetParts').onclick=()=>{colors.fill(none);kind=0;draw()}
+ const selection=()=>team<0?packParts(colors):pick
  const motion=$('skinMotion')
  const saved=preferences.getItem('dust.skinMotion')
  motion.checked=saved===null?!matchMedia('(prefers-reduced-motion: reduce)').matches:saved==='on'
@@ -271,7 +298,7 @@ export function armory(guns,tex,send){
  function tick(now){
   advanceFinish(now,motion.checked)
   if(!preview||!motion.checked||now-lastPreview<33)return
-  if(team<0&&!colors.some(i=>finishes[i].effect))return
+  if(team<0&&!colors.some(p=>finishes[p.id].effect))return
   if(!$('panel').open||$('armory').hidden)return
   if(team>=0){
    idleFrame+=Math.min(60,now-lastPreview)*.06
@@ -286,8 +313,8 @@ export function armory(guns,tex,send){
   if(team>=0)return data.models[team]
   const style=data.skins[code]||0
   if(code!=='usp')return style
-  const [slide,frame,grip,barrel,silencer]=unpackStyle(style)
-  return packStyle(slide,frame||grip,0,barrel,silencer)
+  const [slide,frame,grip,barrel,silencer]=unpackParts(style)
+  return packParts([slide,frame.id?frame:grip,none,barrel,silencer])
  }
  function draw(){
   const hands=team===2
@@ -296,10 +323,11 @@ export function armory(guns,tex,send){
   const queued=inMatch&&!isModel()&&(hands?current():data.skins[code]||0)!==(hands?activeGlove:active[code]||0)
   const status=queued?'Queued':'Equipped'
   const required=hands?gloveNeed(data,pick):team<0?requiredKills(style,prior):0
-  const locked=required>count,partLock=team<0&&required>bodyNeed(colors[0],prior)&&locked
+  const locked=required>count,partLock=team<0&&required>bodyNeed(colors[0].id,prior)&&locked
   const next=milestones.find(m=>(hands?gloveNeed(data,m.id):needed(m,prior))>count)
-  $('skinName').textContent=isModel()?models[team][pick]:finishes[hands?pick:colors[selected]].name
-  $('weaponNumber').textContent=(shop[code]?.group||'Melee')+'   '+(weapon.selectedIndex+1)+' / '+weapons.length
+  $('skinName').textContent=isModel()?models[team][pick]:finishes[hands?pick:colors[selected].id].name
+  const group=rack.filter(key=>typeOf(key)===typeOf(code))
+  $('weaponNumber').textContent=typeOf(code)+'   '+(group.indexOf(code)+1)+' / '+group.length
   const goal=locked?required:next?.kills
   const label=locked?(partLock?'Parts preview':'Finish preview'):next?.name
   $('skinProgress').textContent=isModel()?'All four models available':goal?
@@ -311,28 +339,37 @@ export function armory(guns,tex,send){
    const i=+b.dataset.id
    b.setAttribute('aria-pressed',String(pick===i))
    const need=hands?gloveNeed(data,i):0
-   b.lastChild.textContent=(current()&31)===i?status:need>count?need+(need===1?' kill':' kills'):'Available'
+   b.lastChild.textContent=current()===i?status:need>count?need+(need===1?' kill':' kills'):'Available'
   }
   if(team<0){
-   const id=colors[selected]
+   const {id}=colors[selected]
    row.setAttribute('aria-labelledby',keys[selected]+'Name')
    tabs.forEach((tab,i)=>{
     tab.setAttribute('aria-pressed',String(selected===i))
     if(tab.hidden)return
-    const color=colors[i],need=partNeed(color,prior)
+    const color=colors[i].id,need=partNeed(color,prior)
     $(keys[i]+'Value').textContent=finishes[color].name+(need>count?' · '+need:'')
    })
    for(const tile of row.children){
     const color=+tile.dataset.color,goal=partNeed(color,prior)
-    tile.tabIndex=color===id?0:-1
+    tile.hidden=kindOf(finishes[color])!==kind
+    tile.tabIndex=color===id||kindOf(finishes[id])!==kind?0:-1
     tile.setAttribute('aria-pressed',String(color===id))
     tile.dataset.locked=String(goal>count)
     tile.title=finishes[color].name+(finishes[color].effect?' · Animated':'')+(goal>count?' · '+goal+' kills':'')
     tile.setAttribute('aria-label',tile.title)
    }
    $('matchMetal').title='Apply '+finishes[id].name+' to every part'
-   $('matchMetal').disabled=colors.every((c,i)=>tabs[i].hidden||c===id)
-   $('resetParts').disabled=!colors.some(Boolean)
+   $('matchMetal').disabled=packParts(colors)===packParts(colors.map((c,i)=>tabs[i].hidden?none:colors[selected]))
+   $('resetParts').disabled=!colors.some(p=>p.id)
+   kindTabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===kind)))
+   // Plain colors look the same at any size.
+   const part=colors[selected],place=textured(id)
+   for(const [slider,value,label] of [[size,(part.size-smallest+sizes.length)%sizes.length,sizes[part.size]+'×'],[turn,part.turn,part.turn*360/turns+'°']]){
+    slider.disabled=!place;slider.value=place?value:slider===size?sizes.length-smallest:0
+    slider.nextElementSibling.textContent=place?label:'–'
+    slider.setAttribute('aria-valuetext',label)
+   }
   }
   apply.disabled=locked||style===current()
   apply.textContent=locked?(partLock?'Parts locked':'Locked')+' · '+(required-count)+' more '+(required-count===1?'kill':'kills'):style===current()?status:inMatch&&!isModel()?'Next round':'Equip'
@@ -355,13 +392,15 @@ export function armory(guns,tex,send){
   if(!data)return
   if(team<0){
    $('weaponTitle').textContent=shop[code]?.name||'Knife'
+   typeTabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(types[i]===typeOf(code))))
    tiles.forEach((tile,i)=>{
+    tile.hidden=typeOf(rack[i])!==typeOf(code)
     tile.tabIndex=i===weapon.selectedIndex?0:-1
     tile.setAttribute('aria-pressed',String(i===weapon.selectedIndex))
    })
   }
-  pick=current()&31
-  const ids=unpackStyle(current())
+  pick=team<0?0:current()
+  const ids=unpackParts(current())
   const base=code==='knife'?'Blade':shop[code]?.slot===1?'Slide':code==='m4a1'?'Receiver & grip':'Base'
   const labels=[base,...partNames(code)]
   $('partsEditor').dataset.count=labels.filter(Boolean).length
@@ -369,10 +408,11 @@ export function armory(guns,tex,send){
   colors=tabs.map((tab,i)=>{
    tab.hidden=!labels[i]
    $(keys[i]+'Name').textContent=labels[i]||''
-   return labels[i]?ids[i]||0:0
+   return labels[i]?ids[i]:none
   })
+  kind=kindOf(finishes[colors[0].id])
   suppressor.hidden=team>=0||!hasSilencer(code)
-  silenced=!suppressor.hidden&&!!ids[4]
+  silenced=!suppressor.hidden&&!!ids[4].id
   grid.hidden=team<0
   partOptions.hidden=team>=0
   $('armory').querySelector('.profileNote').hidden=isModel()
@@ -381,7 +421,7 @@ export function armory(guns,tex,send){
   for(const b of $('styleTabs').children)b.setAttribute('aria-pressed',String(+b.dataset.side===team))
   grid.replaceChildren()
   const names=!isModel()?finishes.map(f=>f.name):models[team]
-  const order=team<0?[]:!isModel()?finishOrder:names.map((_,i)=>i)
+  const order=team<0?[]:!isModel()?finishOrder.toSorted((a,b)=>kindOf(finishes[a])-kindOf(finishes[b])):names.map((_,i)=>i)
   order.forEach(i=>{
    const title=names[i]
    const button=document.createElement('button'),status=document.createElement('span')

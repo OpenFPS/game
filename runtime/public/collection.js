@@ -5,9 +5,9 @@ export const models=[['Elite Crew','Phoenix','Arctic Avengers','Guerrilla Warfar
 export const finishes=[
  {name:'Factory',kills:0,paint:'#747c80'},
  {name:'Matte Black',kills:10,paint:'#181a1d',matte:true},
- {name:'Tidal',kills:50,paint:'#3bc6d4',print:2},
+ {name:'Tidal',kills:150,paint:'#3bc6d4',print:2},
  {name:'Ember',kills:100,paint:'#e63b2c',print:3},
- {name:'Royal circuit',kills:150,paint:'#bf82ed',print:4},
+ {name:'Royal circuit',kills:50,paint:'#bf82ed',print:4},
  {name:'Aurum',kills:300,paint:'#f3c14c',print:5},
  {name:'Aurora',kills:400,paint:'#55ffd1',effect:1},
  {name:'Solar flare',kills:500,paint:'#ff7438',effect:2},
@@ -31,8 +31,20 @@ export const finishes=[
  {name:'Magma',kills:350,paint:'#ff541c',print:10},
  {name:'Deep current',kills:450,paint:'#458fff',effect:5},
  {name:'Afterglow',kills:550,paint:'#b682ff',effect:6},
- {name:'Ion grid',kills:650,paint:'#c3ff43',effect:7}
+ {name:'Ion grid',kills:650,paint:'#c3ff43',effect:7},
+ {name:'Olive drab',kills:15,paint:'#6b7541'},
+ {name:'Tangerine',kills:40,paint:'#f0791f'},
+ {name:'Rose',kills:90,paint:'#e8829f'},
+ {name:'Digital camo',kills:110,paint:'#8d9a76',print:11},
+ {name:'Tiger stripe',kills:165,paint:'#e98a22',print:12},
+ {name:'Topographic',kills:275,paint:'#4fc9bd',print:13},
+ {name:'Storm',kills:425,paint:'#8fb4ff',effect:9},
+ {name:'Hologram',kills:525,paint:'#dccbff',effect:10},
+ {name:'Toxic',kills:850,paint:'#9dff3a',effect:11}
 ]
+// Colours, textures, then the ones that move.
+export const kindOf=f=>f.effect?2:f.print||f.weave||f.grain?1:0
+export const kinds=['Colors','Textures','Animated']
 export function equipped(a,code){
  if(a.loadout?.[a.weapon]===code&&a.picked?.[a.weapon]!=null)return a.picked[a.weapon]
  return ownStyle(a,code)
@@ -50,19 +62,42 @@ function drawn(seed,code){
 export const finishOrder=finishes.map((_,i)=>i).sort((a,b)=>finishes[a].kills-finishes[b].kills)
 export const swatches=finishes.map(f=>[f.name,parseInt(f.paint.slice(1),16)])
 export const partKills=finishes.map(f=>f.kills)
-// Preserve the original low 15 bits in profiles and dropped weapons.
-export const packStyle=(base,primary,trim,barrel=0,silencer=0,handguard=0)=>
- base|(primary<<5)|(trim<<10)|(barrel<<15)|(silencer<<20)|(handguard<<25)
-export function unpackStyle(id){
- const parts=[id&31,(id>>5)&31,(id>>10)&31]
- if(id>=32768)parts.push((id>>15)&31,(id>>20)&31,(id>>25)&31)
- return parts
+// A style is one finish for each part of a gun, and for a texture its size and rotation.
+// Without those two it is a number, as always: 5 bits for each part. Anything else is 14 bits
+// for each part in base 64, at most 14 characters, so 25 of them fit in the join message.
+export const sizes=[1,1.4,2,2.8,.25,.35,.5,.7],turns=24
+const digits='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_',slots=6
+export const textured=id=>!!finishes[id]&&kindOf(finishes[id])>0
+export function packParts(parts){
+ const all=Array.from({length:slots},(_,i)=>{
+  const {id=0,size=0,turn=0}=parts[i]||{}
+  return textured(id)?{id,size,turn}:{id,size:0,turn:0}
+ })
+ if(all.every(p=>p.id<32&&!p.size&&!p.turn))return all.reduce((n,p,i)=>n|p.id<<5*i,0)
+ let n=0n,text=''
+ for(const p of all.reverse())n=n<<14n|BigInt(p.id|p.size<<6|p.turn<<9)
+ for(;n;n>>=6n)text=digits[Number(n&63n)]+text
+ return text
 }
-export function supportsStyle(code,id){
- return validStyle(id)&&id<2**(5*(1+partNames(code).length))
+export const packStyle=(...ids)=>packParts(ids.map(id=>({id})))
+export function unpackParts(style){
+ if(typeof style!=='string')return Array.from({length:slots},(_,i)=>({id:style>>5*i&31,size:0,turn:0}))
+ let n=0n
+ for(const c of style)n=n<<6n|BigInt(digits.indexOf(c))
+ return Array.from({length:slots},(_,i)=>{const p=Number(n>>BigInt(14*i)&16383n);return {id:p&63,size:p>>6&7,turn:p>>9}})
 }
-export function validStyle(id){
- return Number.isInteger(id)&&id>=0&&id<2**30&&unpackStyle(id).every(i=>i<finishes.length)
+export function unpackStyle(style){
+ const ids=unpackParts(style).map(p=>p.id)
+ return ids.slice(3).some(Boolean)?ids:ids.slice(0,3)
+}
+export function supportsStyle(code,style){
+ return validStyle(style)&&unpackParts(style).every((p,i)=>!p.id||i<=partNames(code).length)
+}
+export function validStyle(style){
+ if(typeof style==='string'?!/^[\w-]{1,14}$/.test(style):!(Number.isInteger(style)&&style>=0&&style<2**30))return false
+ const parts=unpackParts(style)
+ // Only one way to write each style, so two that look the same compare as the same.
+ return parts.every(p=>p.id<finishes.length&&p.turn<turns)&&packParts(parts)===style
 }
 // Ladder 40 used three nibbles with independent palettes. Retired gold
 // converts to white gold on every surface. Never reinterpret it as effect 8.
@@ -85,7 +120,7 @@ export function requiredKills(id,prior){
 }
 export function earnedStyle(id,count,prior){
  if(!validStyle(id))return 0
- return packStyle(...unpackStyle(id).map(i=>bodyNeed(i,prior)<=count?i:0))
+ return packParts(unpackParts(id).map(p=>bodyNeed(p.id,prior)<=count?p:{}))
 }
 export const milestones=finishOrder.slice(1).map(id=>({id,...finishes[id]}))
 export const needed=(m,prior)=>bodyNeed(m.id,prior)
