@@ -14,7 +14,7 @@ import {worldCode} from './public/timing.js'
 import {joints} from './hitpose.mjs'
 import {shotOffset,recoverAccuracy,intersectRig,hitDamage,recoil,cool,raiseScope,unsettle} from './ballistics.mjs'
 import {tune} from './public/arms.js'
-import {winsToMatch,shop,gunOf,weaponProfile,cycleTicks,armorRatio,drawTicks,reloadTicks,refillAt,tube,scopes,silencerTime,calls} from './public/catalog.js'
+import {winsToMatch,shop,gunOf,weaponProfile,cycleTicks,armorRatio,drawTicks,reloadTicks,refillAt,tube,scopes,silencerTime,calls,price,unavailable} from './public/catalog.js'
 import {loadout,credit,damage,buyTime,purchase} from './economy.mjs'
 import {readFileSync} from 'node:fs'
 const file=name=>readFileSync(new URL(name,import.meta.url))
@@ -243,6 +243,28 @@ function planHE(a,b,s,e,range){
 }
 // Opposite seats have the same reaction budget. Vary the offset each
 // match so the same seat does not always win the opening reaction.
+// How much a bot likes each gun: mostly rifles, with some of everything else.
+const liked={ak47:6,m4a1:6,galil:3,famas:3,sg552:2.5,aug:2.5,awp:2,scout:1.5,g3sg1:.4,sg550:.4,
+ mp5:2,mac10:2,tmp:2,ump45:2,p90:2,m3super90:1.5,xm1014:1.2,m249para:.4}
+// What a bot buys at the start of a round: a gun it can afford together with armor. Every round
+// and every bot differs, and a team never brings more than one AWP.
+function botGuns(m,a){
+ let seed=(a.paint|0)^Math.imul(m.round,0x9e3779b1)^Math.imul(a.id+1,0x85ebca6b)
+ const random=()=>{seed=seed+0x6d2b79f5|0;let t=Math.imul(seed^seed>>>15,1|seed);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}
+ const pick=(codes,weight)=>{
+  let at=random()*codes.reduce((sum,k)=>sum+weight(k),0)
+  return codes.find(k=>(at-=weight(k))<0)??codes.at(-1)
+ }
+ const open=code=>!unavailable(a,gunOf(a,code)),rich=a.cash>=4000
+ const guns=Object.keys(liked).filter(k=>open(k)&&price(a,gunOf(a,k))+650<=a.cash
+  &&(k!=='awp'||!m.players.some(b=>b.team===a.team&&b.loadout[0]==='awp')))
+ const rifle=a.team?'famas':'galil'
+ // Sometimes save up for a rifle instead of settling for less.
+ if(guns.length&&(guns.includes(rifle)||random()<.65))
+  return [pick(guns,k=>liked[k]*(rich&&['SMGs','Shotguns'].includes(shop[k].group)?.35:1))]
+ const pistols=['p228','deagle','elite','fiveseven'].filter(open)
+ return pistols.length&&random()<.45?[pick(pistols,()=>1)]:[]
+}
 export function botReaction(s,id){
  const offset=Math.imul(s.spreadSeed,0x9e3779b1)>>>16
  return 16+(offset+Math.floor(id/2)*7+s.round*13)%18
@@ -1031,7 +1053,7 @@ export class Match{
   while(this.impacts.length&&this.impacts[0][1]<this.frame-10)this.impacts.shift()
   for(const a of this.players){
    if(!this.result&&!inputs[a.id]&&this.frame===Math.max(1,this.freeze)){
-    if(!a.loadout[0])this.buy(a.id,a.team?'m4a1':'ak47')
+    if(!a.loadout[0])for(const code of botGuns(this,a))this.buy(a.id,code)
     // Prioritize one team kit. Extra kits come after armor so the entire
     // CT side does not start pistol rounds with $600 and no vest.
     const needsKit=a.team&&!this.players.some(b=>b.team===a.team&&b.kit)
