@@ -51,12 +51,18 @@ export function equipped(a,code){
 }
 // What a player chose, or for a bot the paint it drew for this match.
 export const ownStyle=(a,code)=>!code?0:a.style?a.style.skins[code]||0:drawn(a.paint??0,code)
+// Bots carry two-tone guns: one finish on the body, another on one of these groups of parts.
+const splits=[/^(Barrels?|Muzzle|Magazine)$/,/Stock|Handguard|Fore|Pump/,/Stock|Magazine/,/Barrel|Silencer|Suppressor|Muzzle|Handguard/,/[Gg]rip|Stock|Handle/,/^(Magazine|Magazine tube|Guard)$/,/Scope|Magazine|rail/]
+const tone=f=>[1,3,5].map(i=>parseInt(f.paint.slice(i,i+2),16))
+const alike=(a,b)=>Math.hypot(...tone(a).map((v,i)=>v-tone(b)[i]))<110
 function drawn(seed,code){
  let h=seed
  for(const c of code)h=Math.imul(h^c.charCodeAt(),0x01000193)
- const next=n=>{h=Math.imul(h^h>>>15,0x2c1b3c6d)+0x9e3779b9|0;return((h^h>>>13)>>>0)%n}
- const any=()=>1+next(finishes.length-1),part=()=>next(2)?any():0
- return packStyle(any(),part(),part())
+ const pick=list=>{h=Math.imul(h^h>>>15,0x2c1b3c6d)+0x9e3779b9|0;return list[((h^h>>>13)>>>0)%list.length]}
+ const all=finishes.map((_,id)=>id).slice(1),names=['',...partNames(code)]
+ const body=pick(all),other=pick(all.filter(id=>!alike(finishes[id],finishes[body])))
+ const group=pick(splits.filter(re=>names.some(n=>n&&re.test(n))))
+ return packStyle(...names.map(n=>!n||!group.test(n)?body:other))
 }
 
 export const finishOrder=finishes.map((_,i)=>i).sort((a,b)=>finishes[a].kills-finishes[b].kills)

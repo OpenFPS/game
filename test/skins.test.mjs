@@ -67,3 +67,15 @@ test('a part that is not earned falls back alone and the others keep their placi
  const p={id:33,size:2,turn:5},style=packParts([p,{id:37,size:1,turn:1},p]),[a,b,c]=unpackParts(earnedStyle(style,200))
  assert.deepEqual([a,b.id,c],[p,0,p])
 })
+test('a bot gun wears exactly two finishes, split by whole parts, in many ways',()=>{
+ const m=new Match(5,0,null)
+ for(const code of weapons){
+  const splits=new Set()
+  for(let paint=0;paint<400;paint++){
+   const ids=unpackParts(ownStyle({...m.players[1],style:undefined,paint},code)).slice(0,partNames(code).length+1).map(p=>p.id).filter((_,i)=>!i||partNames(code)[i-1])
+   assert.equal(new Set(ids).size,2,code);assert.ok(!ids.includes(0))
+   splits.add(ids.map(id=>+(id!==ids[0])).join(''))
+  }
+  assert.ok(splits.size>1,code)
+ }
+})

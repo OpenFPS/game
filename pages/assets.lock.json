@@ -6267,7 +6267,7 @@
   "runtime/public/viewmodel.js": "source",
   "runtime/public/views.json": {
     "size": 15703,
-    "sha256": "222ab4245d2e9f830f89ef948a2c6797bc76a4ea6e32ae51b0a04cd56d09aafd"
+    "sha256": "ff2d03c23bb2106bd39ab8576a190106a9a810653692f41214295fbb7c40d39b"
   },
   "runtime/public/weapon-data.js": "source",
   "runtime/public/windows.json": {
