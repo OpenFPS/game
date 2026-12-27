@@ -1,6 +1,7 @@
 import {chromium,firefox,webkit} from 'playwright-core'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {present} from '../runtime/own-mod.mjs'
 import {serve,checkGames} from './verify.mjs'
 const root=readFileSync('dist/current','utf8').trim(),site=await serve(root)
 const directory=JSON.parse(site.files.get('directory.json'))
@@ -21,8 +22,10 @@ try{
     await p.setViewportSize({width,height:820})
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
-  assert.equal(await p.locator('article').count(),2)
-  for(const map of ['dust2','office'])assert.equal(await p.locator('a[href="./'+map+'/"]').count(),1)
+  // A copy with its own mod shows just that game.
+  const maps=present(readFileSync('runtime/public/mod.js','utf8'))?['dust2']:['dust2','office']
+  assert.equal(await p.locator('article').count(),maps.length)
+  for(const map of maps)assert.equal(await p.locator('a[href="./'+map+'/"]').count(),1)
   // The start page allows no scripts, so run the engine checks from a blank page on the same site.
   await p.route(site.base+'blank',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Checks</title>'}))
   // Nothing may go ahead behind a dialog that asks the player first. Safari did.
