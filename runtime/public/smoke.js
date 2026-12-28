@@ -3,167 +3,175 @@ import * as T from './three.module.min.js'
 const clamp=T.MathUtils.clamp,step=T.MathUtils.smoothstep
 // Bullets, bots and hit marks treat smoke as a ball of this size (runtime/match.mjs).
 const REACH=152
-// Billows, drawn once: how thick they are, and which way their surface leans across and up.
-function billows(size=128){
- const canvas=document.createElement('canvas')
- canvas.width=canvas.height=size
- const ctx=canvas.getContext('2d'),image=ctx.createImageData(size,size),high=new Float32Array(size*size)
- const cell=(x,y,n)=>{const v=Math.sin((x%n)*127.1+(y%n)*311.7+n)*43758.5453;return v-Math.floor(v)}
- const noise=(x,y,n)=>{
-  const i=Math.floor(x),j=Math.floor(y),u=step(x-i,0,1),v=step(y-j,0,1)
-  return (cell(i,j,n)*(1-u)+cell(i+1,j,n)*u)*(1-v)+(cell(i,j+1,n)*(1-u)+cell(i+1,j+1,n)*u)*v
+// Cells across a cloud. It spreads from cell to cell, so it fills a room, goes through a door and stays behind a wall.
+export const CELLS=16
+const middle=CELLS/2,neighbours=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
+// How full each cell is, in a texture that blends between them. Half means the edge of the smoke, so that it ends where
+// the wall is and not at the next cell. fill(n) looks at n more cells and says whether any are left.
+export function spread(trace,[x,y,z],radius){
+ const size=2*radius/(CELLS-2),full=new Uint8Array(CELLS**3),reached=new Uint8Array(CELLS**3),queue=[[middle,middle,middle]]
+ const at=(i,j,k)=>(k*CELLS+j)*CELLS+i
+ const start=at(middle,middle,middle)
+ full[start]=255;reached[start]=1
+ let head=0
+ function fill(n){
+  for(;n-->0&&head<queue.length;head++){
+   const [i,j,k]=queue[head],here=at(i,j,k),from=[x+(i-middle)*size,y+(j-middle)*size,z+(k-middle)*size]
+   for(const [a,b,c] of neighbours){
+    const next=[i+a,j+b,k+c]
+    if(next.some(v=>v<1||v>=CELLS-1)||Math.hypot(...next.map(v=>v-middle))*size>radius+size)continue
+    const there=at(...next)
+    if(reached[there])continue
+    const free=trace(...from,a*size,b*size,c*size,0)
+    if(free>=1){reached[there]=1;full[there]=255;queue.push(next)}
+    else if(free>.5)full[there]=Math.max(full[there],255*(free-.5)/free)
+    else full[here]=Math.min(full[here],127.5/(1-free))
+   }
+  }
+  return head<queue.length
  }
- // Folding the noise over leaves round heads with creases between them.
- for(let y=0;y<size;y++)for(let x=0;x<size;x++)for(const [k,much] of [[3,.56],[6,.27],[12,.12],[24,.05]])
-  high[y*size+x]+=much*(1-Math.abs(2*noise(x/size*k,y/size*k,k)-1))
- const at=(x,y)=>high[(y+size)%size*size+(x+size)%size]
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-  const i=4*(y*size+x)
-  image.data[i]=255*at(x,y)
-  image.data[i+1]=128+700*(at(x-1,y)-at(x+1,y))
-  image.data[i+2]=128+700*(at(x,y-1)-at(x,y+1))
-  image.data[i+3]=255
+ // Between 0 and 1, at any place.
+ function thick(px,py,pz){
+  const [i,j,k]=[px-x,py-y,pz-z].map(v=>Math.round(v/size)+middle)
+  return [i,j,k].some(v=>v<0||v>=CELLS)?0:full[at(i,j,k)]/255
  }
- ctx.putImageData(image,0,0)
- const texture=new T.CanvasTexture(canvas)
- texture.wrapS=texture.wrapT=T.RepeatWrapping
- texture.flipY=false
+ return {size,full,fill,thick}
+}
+// Billows that repeat in every direction: round heads of three sizes, each around a point of its own.
+function billows(size=32){
+ const data=new Uint8Array(size**3)
+ const layers=[[3,.58],[6,.28],[12,.14]].map(([n,much])=>[n,much,Float32Array.from({length:3*n**3},(_,i)=>{const s=Math.sin(i*127.1+n*311.7)*43758.5453;return s-Math.floor(s)})])
+ let i=0
+ for(let z=0;z<size;z++)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  let high=0
+  for(const [n,much,points] of layers){
+   const px=x*n/size,py=y*n/size,pz=z*n/size,a=Math.floor(px),b=Math.floor(py),c=Math.floor(pz)
+   let near=1
+   for(let k=c-1;k<c+2;k++)for(let j=b-1;j<b+2;j++)for(let h=a-1;h<a+2;h++){
+    const t=3*(((k+n)%n*n+(j+n)%n)*n+(h+n)%n)
+    near=Math.min(near,(h+points[t]-px)**2+(j+points[t+1]-py)**2+(k+points[t+2]-pz)**2)
+   }
+   high+=much*(1-near)
+  }
+  data[i++]=255*high
+ }
+ return volume(data,size,T.RepeatWrapping)
+}
+function volume(data,size,wrap=T.ClampToEdgeWrapping){
+ const texture=new T.Data3DTexture(data,size,size,size)
+ texture.format=T.RedFormat
+ texture.minFilter=texture.magFilter=T.LinearFilter
+ texture.wrapS=texture.wrapT=texture.wrapR=wrap
+ texture.unpackAlignment=1;texture.needsUpdate=true
  return texture
 }
-// One puff is a ball of smoke. Each pixel asks how much of the ball lies along its line of sight, up to the floor, walls
-// and ceiling around it (`low`, `top`), so it thins out against them. A flat card would be cut off in a hard line.
+// A cloud is drawn as thin sheets that face the eye, the farthest first. Whatever stands in it hides the sheets behind it
+// and is covered by those in front.
 const vertexShader=`
-uniform vec3 middle;uniform float radius,turn;
-varying vec3 at;varying vec2 across;
+uniform vec3 centre;uniform float radius,sheet;
+attribute float order;
+varying vec3 at;
 void main(){
- vec3 c=(viewMatrix*vec4(middle,1.)).xyz;
- float far=max(length(c),.01),near=max(far-radius*.6,4.);
- // Facing the eye, and large enough for the outline of the ball at this distance; all around when the eye is in it.
- vec3 way=normalize(mix(vec3(0.,0.,-1.),c/far,smoothstep(.7,1.2,far/radius)));
- vec3 side=normalize(cross(way,vec3(0.,1.,.001))),up=cross(side,way);
- float wide=far>radius*1.05?1./sqrt(1.-radius*radius/(far*far)):4.;
- vec3 v=near*(way+(side*position.x+up*position.y)*2.*wide*radius/max(far,radius));
+ vec3 c=(viewMatrix*vec4(centre,1.)).xyz;
+ float along=radius-(order+.5)*sheet,wide=sqrt(max(0.,radius*radius-along*along));
+ vec3 v=vec3(c.xy+position.xy*2.*wide,c.z-along);
+ if(v.z>-2.)v=vec3(0.);
  at=cameraPosition+(vec4(v,0.)*viewMatrix).xyz;
- across=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*position.xy*2.*wide;
- gl_Position=projectionMatrix*vec4(v,1.);
+ gl_Position=v.z<0.?projectionMatrix*vec4(v,1.):vec4(2.,2.,2.,1.);
 }`
 const fragmentShader=`
-uniform vec3 middle,low,top,shade,lit;uniform float radius,turn,opacity,seed,glow;uniform sampler2D map;
-varying vec3 at;varying vec2 across;
+precision highp sampler3D;
+uniform vec3 centre,shade,lit;uniform float radius,sheet,cell,opacity,age,grown,glow,dense;uniform sampler3D cells,billow;
+varying vec3 at;
 void main(){
- vec3 ray=at-cameraPosition;float start=length(ray);ray/=start;
- vec3 off=cameraPosition-middle;
- float b=dot(off,ray),q=b*b-dot(off,off)+radius*radius;
- if(q<=0.)discard;
- float reach=sqrt(q),from=max(-b-reach,start),to=reach-b;
- vec3 one=(low-cameraPosition)/ray,two=(top-cameraPosition)/ray,enter=min(one,two),leave=max(one,two);
- from=max(from,max(enter.x,max(enter.y,enter.z)));
- to=min(to,min(leave.x,min(leave.y,leave.z)));
- if(to<=from)discard;
- vec3 rough=texture2D(map,across*.42+seed).rgb;
- float body=reach/radius,thick=smoothstep(0.,.8,body-.7*(1.-rough.r));
- float alpha=opacity*(1.-exp(-2.4*thick*(to-from)/radius));
+ vec3 ray=normalize(at-cameraPosition);
+ // Shifting each pixel along its line of sight hides the steps between the sheets.
+ float shift=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ vec3 p=at+ray*sheet*(shift-.5),q=(p-centre)/radius;
+ float body=clamp(texture(cells,(p-centre)/(cell*${CELLS}.)+${(middle+.5)/CELLS}).r*4.-2.,0.,1.);
+ float far=length(q)/grown;
+ if(body<=0.||far>=1.)discard;
+ // Turned, so that nothing in the pattern lines up with the walls.
+ vec3 w=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*p/(radius*1.1)+vec3(.012,.008,-.02)*age*.02;
+ float high=texture(billow,w).r;
+ float thick=body*smoothstep(0.,.3,1.-far-.5*(1.-high));
+ float alpha=1.-exp(-dense*opacity*thick*sheet);
  if(alpha<.004)discard;
- vec2 lean=mat2(cos(turn),-sin(turn),sin(turn),cos(turn))*(rough.gb*2.-1.);
- vec3 n=(vec4(lean,0.,0.)*viewMatrix).xyz*.3+(off+ray*(-b-reach))/radius;
- float light=clamp(.5+.4*dot(n,vec3(.38,.3,.87))+.45*(rough.r-.62),0.,1.);
- gl_FragColor=vec4(mix(shade,lit,mix(light,smoothstep(.42,.86,rough.r+.25*body-.12),glow)),alpha);
+ const vec3 sun=vec3(.38,.3,.87);
+ float light=.55+.33*dot(q,sun)+1.5*(high-texture(billow,w+mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*sun*.07).r);
+ light=mix(light,smoothstep(.62,1.05,high+.35*(1.-far)-.1),glow);
+ gl_FragColor=vec4(mix(shade,lit,clamp(light,0.,1.)),alpha);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`
-const wide=new T.Vector3(1,1,1).multiplyScalar(1e5)
 export function clouds(scene,sim,handheld){
- const map=billows(),card=new T.PlaneGeometry(1,1),puffs=[],settled=new Map(),dark=new T.Color(),light=new T.Color()
- const amount=handheld?16:28
+ const sheets=handheld?20:32,billow=billows(),shown=new Map(),spare=[],colors=[new T.Color(),new T.Color()]
+ const card=new T.InstancedBufferGeometry()
+ card.setIndex([0,1,2,2,1,3]);card.instanceCount=sheets
+ card.setAttribute('position',new T.Float32BufferAttribute([-.5,-.5,0,.5,-.5,0,-.5,.5,0,.5,.5,0],3))
+ card.setAttribute('order',new T.InstancedBufferAttribute(Float32Array.from({length:sheets},(_,i)=>i),1))
  // Inside smoke there is nothing to see but smoke. The gun is drawn later, on top.
  const veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
   uniforms:{much:{value:0}},vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
   fragmentShader:'uniform float much;void main(){gl_FragColor=vec4(.64,.635,.61,much);}'}))
  veil.frustumCulled=false;veil.renderOrder=10;veil.visible=false
  scene.add(veil)
- let used=0
- function ball(seed){
- const uniforms=Object.fromEntries(Object.entries({map,middle:new T.Vector3(),low:new T.Vector3(),top:new T.Vector3(),
-  shade:new T.Color(),lit:new T.Color(),radius:0,turn:0,opacity:0,glow:0,seed}).map(([k,value])=>[k,{value}]))
- return new T.Mesh(card,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false}))
+ function make(){
+  const uniforms=Object.fromEntries(Object.entries({billow,cells:volume(new Uint8Array(CELLS**3),CELLS),centre:new T.Vector3(),
+   shade:new T.Color(),lit:new T.Color(),radius:1,sheet:1,cell:1,opacity:0,age:0,grown:1,glow:0,dense:0}).map(([k,value])=>[k,{value}]))
+  const mesh=new T.Mesh(card,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:false}))
+  mesh.frustumCulled=false
+  return mesh
  }
- function puff(x,y,z,radius,opacity,turn,room,glow=0){
-  if(!puffs[used]){
-   const mesh=ball(used*.37%1)
-   mesh.frustumCulled=false
-   puffs.push(mesh);scene.add(mesh)
+ function cloud(o,radius,lift){
+  const key=o.kind+o.start+'/'+o.p
+  let c=shown.get(key)
+  if(!c){
+   const mesh=spare.pop()??make(),u=mesh.material.uniforms,[x,y,z]=o.p
+   // It starts a little above the ground, or as far as there is room.
+   const p=[x,y,z+lift*clamp(sim.trace(x,y,z,0,0,lift,0)-.1,0,1)]
+   c={mesh,u,p,room:spread(sim.trace.bind(sim),p,radius),filling:true}
+   mesh.position.set(...p);u.centre.value.set(...p)
+   u.radius.value=radius;u.sheet.value=2*radius/sheets;u.cell.value=c.room.size
+   u.cells.value.image.data=c.room.full
+   scene.add(mesh);shown.set(key,c)
   }
-  const mesh=puffs[used++],{uniforms:u}=mesh.material
-  mesh.visible=true
-  mesh.position.set(x,y,z);u.middle.value.set(x,y,z)
-  u.radius.value=radius;u.opacity.value=opacity;u.turn.value=turn;u.glow.value=glow
-  if(room){u.low.value.fromArray(room);u.top.value.fromArray(room,3)}
-  else{u.low.value.copy(wide).negate();u.top.value.copy(wide)}
-  return u
- }
- // The space around a point, as far as `far` each way: west, south, floor, east, north, ceiling.
- function around(x,y,z,far){
-  return [[-far,0,0],[0,-far,0],[0,0,-far],[far,0,0],[0,far,0],[0,0,far]].map((way,k)=>{
-   const free=sim.trace(x,y,z,...way,0)
-   return free>0&&free<1?[x,y,z][k%3]+way[k%3]*free:Math.sign(k-2.5)*1e5
-  })
- }
- // Where the parts of a cloud come to rest: spread over a dome, but never behind a wall.
- function places(key,[x,y,z]){
-  let list=settled.get(key)
-  if(!list){
-   list=Array.from({length:amount},(_,k)=>{
-    const high=(k+.5)/amount,flat=Math.sqrt(1-high*high),turn=k*2.39996,far=REACH*(k%4?.68:.3)
-    const way=[Math.cos(turn)*flat*far,Math.sin(turn)*flat*far,high*far]
-    const free=clamp(sim.trace(x,y,z+18,...way,0)-.08,0,1)
-    const [dx,dy,dz]=way.map(v=>v*free)
-    return [dx,dy,dz,high,around(x+dx,y+dy,z+18+dz,REACH)]
-   })
-   settled.set(key,list)
-  }
-  return list
- }
- function smoke(o,age,eye){
-  const key=o.start+'/'+o.p,fade=Math.min(1,o.life/90),grown=1-(1-clamp(age/36,0,1))**3
-  const [x,y,z]=o.p,inside=grown*fade*(1-step(Math.hypot(eye.x-x,eye.y-y,eye.z-z),REACH*.66,REACH*1.02))
-  veil.material.uniforms.much.value=Math.max(veil.material.uniforms.much.value,inside)
-  const list=places(key,o.p)
-  if(inside>.985)return key
-  for(const [k,[dx,dy,dz,high,room]] of list.entries()){
-   const sway=6*Math.sin(age*.011+k*1.7)
-   const u=puff(x+dx*grown+sway,y+dy*grown-sway,z+18+dz*grown,REACH*(.2+(k%3?.4:.48)*grown),fade,k*2.4+(k%2?1:-1)*age*.0016,room)
-   u.shade.value.set(0x74726e);u.lit.value.set(0xdedbd2).multiplyScalar(.82+.18*high)
-  }
-  return key
+  if(c.filling){c.filling=c.room.fill(160);c.u.cells.value.needsUpdate=true}
+  c.seen=true
+  return c
  }
  // `flash` lights up the surroundings of a blast.
  function draw(s,eye,flash){
-  used=0;veil.material.uniforms.much.value=0
-  const present=new Set()
+  let blind=0
   for(const o of s.effects){
    const age=s.frame-o.start
-   if(o.kind==='smoke'){present.add(smoke(o,age,eye));continue}
-   // Fire bursts out, then turns to smoke. The bomb's is much larger.
-   const size=o.size||1,big=size>1,fade=Math.min(1,o.life/(big?45:14)),radius=big?460*(1-Math.exp(-age/9)):110*(1-Math.exp(-(age+2)/4))
-   if(age<9*size)flash(o.p,fade*1.65)
-   const cool=step(age,big?4:2,big?30:16),key=o.kind+o.start+'/'+o.p
-   present.add(key)
-   if(!settled.has(key))settled.set(key,around(o.p[0],o.p[1],o.p[2]+4,big?460:130))
-   const room=settled.get(key)
-   for(let k=0;k<(big?18:9);k++){
-    const angle=k*2.4+age*.001,r=k<3?0:radius*.6
-    const u=puff(o.p[0]+Math.cos(angle)*r,o.p[1]+Math.sin(angle)*r,o.p[2]+radius*.46*(.6+Math.sin(k*1.63)),radius*(k<3?.86:.6),fade,angle,room,1-cool)
-    if(o.kind==='he'){
-     u.lit.value.lerpColors(light.set(k<3?0xffeaa8:0xffbe58),dark.set(0x6b645d),cool)
-     u.shade.value.lerpColors(light.set(k<3?0xf08a2c:0xb8400f),dark.set(0x2e2a27),cool)
-    }else{u.lit.value.set(0xffffff);u.shade.value.set(0xffffff)}
+   if(o.kind==='smoke'){
+    const {mesh,u,p,room}=cloud(o,REACH*1.35,18),fade=Math.min(1,o.life/90),grown=1-(1-clamp(age/36,0,1))**3
+    u.age.value=age;u.grown.value=.25+.75*grown;u.opacity.value=fade*fade;u.dense.value=.075;u.glow.value=0
+    u.shade.value.set(0x7c7a76);u.lit.value.set(0xd8d5cc)
+    // Only for an eye that is in the smoke, not for one behind a wall beside it.
+    const inside=grown*fade*room.thick(eye.x,eye.y,eye.z)*(1-step(Math.hypot(eye.x-p[0],eye.y-p[1],eye.z-p[2]),REACH*.66,REACH*1.02))
+    blind=Math.max(blind,inside);mesh.visible=inside<.985
+    continue
    }
+   // Fire bursts out, then turns to smoke. The bomb's is much larger.
+   const size=o.size||1,big=size>1,fade=Math.min(1,o.life/(big?45:14)),reach=big?640:130
+   const {u}=cloud(o,reach,big?60:20),cool=step(age,big?4:2,big?30:16)
+   if(age<9*size)flash(o.p,fade*1.65)
+   u.age.value=age*(big?3:6);u.grown.value=big?1-Math.exp(-(age+1)/9):1-Math.exp(-(age+2)/4);u.opacity.value=fade;u.dense.value=big?.02:.075
+   u.glow.value=1-cool
+   if(o.kind==='he'){
+    u.lit.value.lerpColors(colors[0].set(0xffe08c),colors[1].set(0x6b645d),cool)
+    u.shade.value.lerpColors(colors[0].set(0xd2500f),colors[1].set(0x2e2a27),cool)
+   }else{u.lit.value.set(0xffffff);u.shade.value.set(0xffffff)}
   }
-  veil.visible=veil.material.uniforms.much.value>.004
-  for(let k=used;k<puffs.length;k++)puffs[k].visible=false
-  for(const key of settled.keys())if(!present.has(key))settled.delete(key)
+  veil.material.uniforms.much.value=blind;veil.visible=blind>.004
+  for(const [key,c] of shown){
+   if(c.seen){c.seen=false;continue}
+   shown.delete(key);scene.remove(c.mesh);c.mesh.visible=true;spare.push(c.mesh)
+  }
  }
  // One to make the shader ready with, so that the first grenade does not wait for it.
- draw.sample=ball(0)
+ draw.sample=make()
  return draw
 }
