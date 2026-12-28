@@ -168,3 +168,6 @@ export function gloveNeed(data,id){
  if(!Number.isInteger(id)||id<0||id>=finishes.length)return Infinity
  return weapons.some(code=>bodyNeed(id,data.legacyKills?.[code])===0)?0:finishes[id].kills
 }
+// Typed in chat behind a slash, this opens every finish on every weapon, and the gloves with them. Skins change nothing
+// but looks, and each browser vouches for its own, so there is nobody to cheat.
+export const skinCode='itrubsthelotionontheskin'

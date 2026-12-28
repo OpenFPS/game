@@ -1,9 +1,16 @@
-import {weapons,models,milestones,needed,requiredKills,supportsStyle,earnedStyle,migrateStyle,gloveKills,gloveNeed} from './public/collection.js'
+import {weapons,models,milestones,needed,requiredKills,supportsStyle,earnedStyle,migrateStyle,gloveKills,gloveNeed,skinCode} from './public/collection.js'
 export function blank(){
  return {ladder:44,glove:0,legacyKills:{},kills:{},skins:{},models:[0,0]}
 }
 export function choose(profile,change){
- const {team,model,code,skin,glove}=change||{}
+ const {team,model,code,skin,glove,unlock}=change||{}
+ if(unlock!=null){
+  if(unlock!==skinCode)return false
+  // It counts as the kills that takes.
+  const most=Math.max(...milestones.map(m=>m.kills))
+  for(const code of weapons)profile.kills[code]=Math.max(profile.kills[code]||0,most)
+  return true
+ }
  if(glove!=null){
   if(gloveNeed(profile,glove)>gloveKills(profile))return false
   profile.glove=glove

@@ -1,5 +1,5 @@
 import {preferences} from './settings.js'
-import {models as teamModels} from './collection.js'
+import {models as teamModels,skinCode} from './collection.js'
 import {paint,loadPatterns,releasePaint} from './paint.js'
 import {createScope,ownCrosshair,reflex} from './scope.js'
 import {scoreboard} from './scoreboard.js'
@@ -1186,7 +1186,10 @@ onkeydown=e=>{
  if(!chat.hidden){
   if(e.code==='Escape'||e.key==='Enter'&&!e.isComposing){
    e.preventDefault()
-   if(e.key==='Enter'&&chat.value.trim())net.command({chat:chat.value,teamOnly,round})
+   const said=e.key==='Enter'?chat.value.trim():''
+   // A code is between this player and the game. Everything else is chat.
+   if(said.toLowerCase()==='/'+skinCode){net.customize({unlock:skinCode});logLine('Every skin is unlocked. Pick yours under Loadout.')}
+   else if(said)net.command({chat:chat.value,teamOnly,round})
    chat.value='';chat.hidden=true;enter()
   }
   return

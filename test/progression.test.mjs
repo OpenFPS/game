@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {blank,choose,grant,restore,packLoadout,unpackLoadout} from '../runtime/profile-data.mjs'
-import {weapons} from '../runtime/public/collection.js'
+import {weapons,finishes,skinCode} from '../runtime/public/collection.js'
 import {validCommand} from '../runtime/input.mjs'
 import {touchTarget} from '../runtime/public/target.js'
 
@@ -45,4 +45,13 @@ test('touch aim requires a clear ray into an animated enemy box',()=>{
  assert(test())
  enemy.hp=0
  assert(!test())
+})
+test('the skin code opens every finish, for the right word only, and lasts',()=>{
+ const data=blank();data.kills.ak47=1500
+ for(const unlock of ['',skinCode+'x',true,{},['a']]){assert(!choose(data,{unlock}));assert.equal(data.kills.awp,undefined)}
+ assert(choose(data,{unlock:skinCode}));assert.equal(data.kills.ak47,1500)
+ for(const saved of [data,restore(JSON.parse(JSON.stringify(data))),unpackLoadout(packLoadout(data))]){
+  for(const code of weapons)for(const skin of finishes.keys())assert(choose(saved,{code,skin}),code+' '+skin)
+  for(const glove of finishes.keys())assert(choose(saved,{glove}))
+ }
 })
