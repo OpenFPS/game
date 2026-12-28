@@ -183,7 +183,8 @@ export function friends({url,key,direct,given,handoff=false,room},mode,receive,n
       pc.onconnectionstatechange=()=>{
         if(link.pc===pc&&['failed','disconnected'].includes(pc.connectionState))fallback(link)
       }
-      link.timer=setTimeout(()=>fallback(link),9000)
+      // A slow device answers only once its map is loaded. Until then the relay carries the match.
+      link.timer=setTimeout(()=>fallback(link),30000)
       if(!owner||link.offer)negotiate(link,link.offer)
     }catch{fallback(link)}
   }
