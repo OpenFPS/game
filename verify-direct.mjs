@@ -12,7 +12,7 @@ const b=await playwright[name].launch(name==='chromium'?{args}:name==='firefox'?
 const small={width:400,height:300}
 async function page(path){
   const p=await (await b.newContext({viewport:small})).newPage()
-  p.setDefaultTimeout(40000)
+  p.setDefaultTimeout(process.env.CI?120000:40000)
   // WebKit logs this, without throwing, for what is sent just after the other side has gone.
   const late=e=>name==='webkit'&&e.message==='Error sending string through RTCDataChannel.'
   p.on('pageerror',e=>late(e)||errors.push(e.message))
