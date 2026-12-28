@@ -43,7 +43,7 @@ SPOTS={-568:(-568,2616,12,-1.1234,167.048,-4.8725),-1068:(-1068,2760,224,-1.1234
 # They lean into each other: a sixth wider than measured, as the corners are broken off.
 def wider(lo,hi):lo,hi=np.array(lo,float),np.array(hi,float);w=(hi-lo)*[.17,.17,0]/2;return lo-w,hi+w
 stones={n:[shapes.boulder(*wider(lo,hi),17*j+len(n),.74) for j,(lo,hi) in enumerate(l)] for n,l in ROCKS.items()}
-for n,l in stones.items():m.mesh('models/props_wasteland/'+n+'.mdl',[(picture('rockwall_blend'),shapes.cover(np.concatenate([shapes.craggy(q,j) for j,q in enumerate(l)]),280,0,52))])
+for n,l in stones.items():m.mesh('models/props_wasteland/'+n+'.mdl',[(picture('rockwall_blend'),shapes.cover(shapes.visible(l,[shapes.craggy(q,j,48.) for j,q in enumerate(l)]),280,0,52))])
 def around(solid,p):
  b=np.array(solid.box());return (b[:3]-1<=p).all() and (b[3:]+1>=p).all()
 if not before.get('solids'):

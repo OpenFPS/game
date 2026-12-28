@@ -59,3 +59,12 @@ def craggy(points,seed,step=26.,rough=3.4):
  flat=t.reshape(-1,3);key,inv=np.unique(np.round(flat*8).astype(int),axis=0,return_inverse=True);inv=inv.reshape(-1);p=np.zeros((len(key),3));p[inv]=flat
  r=np.random.default_rng(seed);w=r.normal(0,1,(5,3))/34;ph=r.uniform(0,6.28,5);d=sum(np.sin(p@w[i]*2.1+ph[i]) for i in range(5))/5;d=np.clip(d+r.normal(0,.35,len(p)),-1.5,1)
  out=p-points.mean(0);p=p-out/np.maximum(np.linalg.norm(out,axis=1),1e-9)[:,None]*(rough*(1-d))[:,None];return p[inv].reshape(-1,3,3)
+def visible(stones,skins,deep=10.):
+ """The skins of stones that lean into each other, without the triangles that lie well inside a neighbour."""
+ sides=[np.unique(np.round(ConvexHull(np.asarray(q,float)).equations,5),axis=0) for q in stones];out=[]
+ for i,t in enumerate(skins):
+  buried=np.zeros(len(t),bool)
+  for j,e in enumerate(sides):
+   if i!=j:buried|=(t@e[:,:3].T+e[:,3]<-deep).all((1,2))
+  out.append(t[~buried])
+ return np.concatenate(out)
