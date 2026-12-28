@@ -62,21 +62,23 @@ function split(s){
  const now=at(s.round)
  return splits[s.round>1&&now===at(s.round-1)?(now+1)%splits.length:now]
 }
-// A place to hold, for a while: { at:[x,y,z], watch:[headings], area, until }.
-export function hold(a,s){
+// A place to hold, for a while, in the area `only` if there is one: { at:[x,y,z], watch:[headings], area, until }.
+export function hold(a,s,only){
  const old=a.stand
- if(old?.round===s.round&&s.frame<old.until)return old
+ if(old?.round===s.round&&s.frame<old.until&&(!only||old.area===only))return old
  const seat=Math.floor(a.id/2),names=split(s),start=names[seat%names.length],turn=old?.round===s.round?old.turn+1:0
  let area=turn?old.area:start
- if(turn&&seat>1&&chance(s,a.id,turn,1)<.55){const ways=plan.next[area];area=ways[Math.floor(chance(s,a.id,turn,2)*ways.length)]}
- // Not where a teammate is, nor where this one has just been, in this round or the ones before.
- const taken=s.players.filter(b=>b!==a&&b.hp&&b.team===a.team&&b.stand?.round===s.round).map(b=>b.stand.at),past=a.stood??=[]
+ if(only)area=only
+ else if(turn&&seat>1&&chance(s,a.id,turn,1)<.55){const ways=plan.next[area];area=ways[Math.floor(chance(s,a.id,turn,2)*ways.length)]}
+ // Not where a teammate is, nor where this one has just been, in this round or the ones before. And always a walk
+ // away: nobody guards the spot they came to life on, or takes root in one.
+ const taken=s.players.filter(b=>b!==a&&b.hp&&b.team===a.team&&b.stand?.round===s.round).map(b=>b.stand.at),past=a.stood??=[],here=a.p.slice(0,3)
  const spots=posts[area],from=Math.floor(chance(s,a.id,turn,3)*spots.length)
  let best=spots[from],most=-1
  for(let k=0;k<spots.length;k++){
-  const p=spots[(from+k)%spots.length],good=2*!taken.some(q=>flat(p.at,q)<150)+!past.includes(p)
+  const p=spots[(from+k)%spots.length],good=4*(flat(p.at,here)>(turn?140:260))+2*!taken.some(q=>flat(p.at,q)<150)+!past.includes(p)
   if(good>most){best=p;most=good}
-  if(good===3)break
+  if(good===7)break
  }
  past.push(best);if(past.length>10)past.shift()
  return a.stand={...best,area,turn,round:s.round,until:s.frame+900+Math.floor(chance(s,a.id,turn,4)*1200)}

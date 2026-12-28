@@ -336,8 +336,9 @@ function threat(p){
   n=nav[door.way.split('>')[1]]
  }
 }
-// Wherever in a site the bomb can be put down.
-export const plantable=Object.fromEntries((dust?['A','B']:[]).map(k=>[k,nodes.map(n=>n.mid).filter(p=>site(p)===k&&w.trace(p[0],p[1],p[2]+2,0,0,0,72)>0)]))
+// Wherever in a site the bomb can be put down: on its floor, as bots do not get onto the crates.
+const spread=({c,mid})=>[mid,...[[.25,.25],[.75,.25],[.25,.75],[.75,.75]].map(([u,v])=>[c[0]+(c[3]-c[0])*u,c[1]+(c[4]-c[1])*v,mid[2]])]
+export const plantable=Object.fromEntries((dust?['A','B']:[]).map((k,i)=>[k,nodes.flatMap(spread).filter(p=>site(p)===k&&Math.abs(p[2]-sites[i][2])<30&&w.trace(p[0],p[1],p[2]+2,0,0,0,72)>0)]))
 // Every place worth holding, found once. Both teams can walk there and back.
 const places=survey({nodes,trace:w.trace,threat,reachable:p=>map.spawns.every(([start])=>path(start,p).found&&path(p,start).found)})
 function guardPost(a,s,plan){
@@ -357,6 +358,12 @@ function guardPost(a,s,plan){
 }
 // Orders use friendly positions only. Snapshot moving goals before handing
 // them to waypoint(), whose cache assumes the destination never moves.
+// Somebody who has the bomb and stays put is not worth waiting for: the others go ahead after four seconds.
+function underway(s,{id,p}){
+ const w=s.march
+ if(w?.id!==id||w.round!==s.round||dist(p,w.at)>150)s.march={id,round:s.round,at:p.slice(0,3),frame:s.frame}
+ return s.frame-s.march.frame<240
+}
 function support(a,s,inputs,flank){
  if(s.bomb||(!a.team&&s.looseBomb))return
  const order=s.orders[a.team]
@@ -366,7 +373,7 @@ function support(a,s,inputs,flank){
   if(caller.hp)return {leader:caller}
  }
  const carrier=s.players[s.carrier]
- if(!a.team&&!flank&&carrier?.hp&&inputs[carrier.id]&&!buyTime(s,carrier,map.zones))return {leader:carrier}
+ if(!a.team&&!flank&&carrier?.hp&&inputs[carrier.id]&&!buyTime(s,carrier,map.zones)&&underway(s,carrier))return {leader:carrier}
 }
 function ai(a,b,s,visible,heard,inputs){
  const p=a.p,e=eye(p),target=eye(b.p)
@@ -418,8 +425,12 @@ function ai(a,b,s,visible,heard,inputs){
  // The carrier takes the bomb to a spot of its own, unless somebody shoots or the time runs out.
  let plant=null
  if(dust&&s.carrier===a.id&&!s.bomb&&(goal===sites[0]||goal===sites[1])&&dist(p,goal)<650&&s.time>1500&&!recent){
-  goal=plant=plantSpot(s,plantable[goal===sites[1]?'B':'A'])
+  // One that cannot get to its spot plants anywhere on the site.
+  if(a.planting?.round!==s.round)a.planting={round:s.round,frame:s.frame}
+  if(s.frame-a.planting.frame<480)goal=plant=plantSpot(s,plantable[goal===sites[1]?'B':'A'])
  }
+ // Those who got there before the bomb look after the place instead of standing in the middle of it.
+ else if(dust&&!a.team&&s.carrier!==a.id&&!s.bomb&&!s.looseBomb&&!leader&&(goal===sites[0]||goal===sites[1])&&dist(p,goal)<500)goal=hold(a,s,goal===sites[1]?'b':'a').at
  const free=!!s.mode?.free
  if(free&&!order&&!s.bomb)goal=roam(a,s)
  if(dust){
