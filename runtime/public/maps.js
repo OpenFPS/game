@@ -12,4 +12,5 @@ if(!Object.hasOwn(maps,asked))throw Error('Unknown map '+asked+'. Use one of: '+
 export const mapName=asked,mapInfo=maps[asked]
 export const teamSize=n=>[1,2,3,4,5].includes(n)?n:mapInfo.size
 export const mapFiles=[...new Set(['map.json',mapInfo.data])]
-export const combine=([shared,own])=>own?{...shared,...own}:shared
+// Every map shares the first one's weapons, sounds and soldiers. What stands on its ground stays there.
+export const combine=([{drums,...shared},own])=>own?{...shared,...own}:{drums,...shared}

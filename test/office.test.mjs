@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 process.env.GAME_MAP='office'
 const {Match,map,site}=await import('../runtime/match.mjs')
 const {location,landmarks}=await import('../runtime/locations.mjs')
-const {maps}=await import('../runtime/public/maps.js')
+const {maps,combine}=await import('../runtime/public/maps.js')
 const {mapPage}=await import('../runtime/map-page.mjs')
 const {readFileSync}=await import('node:fs')
 
@@ -42,4 +42,12 @@ test('the back hall looks out through its windows, and pictures only slide by wh
  for(const [name,[x,y,down]] of Object.entries(map.vary)){assert(known.has(name),name);assert(Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&down>=0&&down<=1,name)}
  // Doors and windows must stay where they are in their picture.
  for(const name of ['plaster/offwlld','plaster/offwlle','plaster/offwndwa'])assert.deepEqual(map.vary[name].slice(0,2),[0,0],name)
+})
+test('nothing of Dust II stands in Office',()=>{
+ const read=f=>JSON.parse(readFileSync('runtime/public/'+f,'utf8')),dust=read('map.json'),own=read('office.json')
+ assert.equal(map.drums,undefined)
+ // Everything Office takes from the shared file. A name that is new here may be a place on the other map.
+ const shared=['actors','arsenal','bundle','events','knifeParts','objective','offsets','recipe','silenced','soundbank','sounds','stab']
+ assert.deepEqual(Object.keys(map).filter(k=>!(k in own)).sort(),shared)
+ assert.ok(combine([dust]).drums.length)
 })

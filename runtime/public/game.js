@@ -22,6 +22,7 @@ const $=id=>document.getElementById(id)
 import {world,feet,contact,heads,muzzles,castStart,castEnd,pulse,propMaterial} from './lighting.js'
 import {manifest,binary,prepare,background} from './payload.js'
 import {mapInfo,combine,mapFiles,mapName} from './maps.js'
+import {skyDome} from './sky.js'
 const onDust=mapName==='dust2'
 const hitboxData=manifest('hitboxes.json')
 const [map,paths,windowLight,voices,banks,views,patterns]=await Promise.all([Promise.all(mapFiles.map(manifest)).then(combine),...[mapInfo.radar,'windows.json','radio.json','match-audio.json','views.json','patterns.json'].map(manifest)])
@@ -157,12 +158,7 @@ if(!handheld){
  scene.add(depth)
 }
 $('load').textContent='Preparing players…'
-const sky=new T.Mesh(new T.SphereGeometry(7000,32,16),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,
- vertexShader:'varying float alt; void main(){alt=normalize(position).z;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'uniform vec3 low,high;varying float alt; void main(){gl_FragColor=vec4(mix(low,high,pow(clamp(alt+.035,0.,1.),.55)),1.);}',
- uniforms:Object.fromEntries(['low','high'].map((k,i)=>[k,{value:new T.Vector3(...(map.skyColors??[[.99,.89,.73],[.27,.57,.81]])[i])}]))
-}))
+const sky=skyDome(map)
 if(map.far)sky.renderOrder=-40
 scene.add(sky)
 if(map.sky?.every(Boolean)){
@@ -1705,7 +1701,7 @@ function frame(now){
   }))(s.hud,team,id,s.names)
   if(now-lastRadar>=1000/30){radar(pos,watch===me?yaw:viewYaw);lastRadar=now}
  }
- sky.position.copy(camera.position);beyond?.position.copy(camera.position).multiplyScalar(15/16);sky.userData.cube?.position.copy(camera.position)
+ sky.position.copy(camera.position);sky.userData.drift(now);beyond?.position.copy(camera.position).multiplyScalar(15/16);sky.userData.cube?.position.copy(camera.position)
  // A phone draws the world once, and so does the lowest quality.
  const surroundings=!handheld&&quality.value!=='low'&&(quality.value!=='auto'||tier>0)
  if(!state)scopeCode=''
