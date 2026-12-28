@@ -44,7 +44,8 @@ jobs:
   # Layout at six sizes and a real match in each engine, with software graphics.
   browsers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    # Usually 9 to 13. The same steps have taken three times as long on a busy day.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
