@@ -78,6 +78,19 @@ if(!service){
 }
 document.querySelector('#lobby main').prepend(bar)
 
+// What each kind of room is good at, and what it costs. true is a plus.
+const kindsOfRoom={
+  public:['Anyone can find it. It runs on our server.',
+    [true,'Fair: the server decides every hit'],[true,'Nobody sees your IP address'],[false,'Slower the farther you are from it']],
+  private:['Not listed, and needs a password.',
+    [true,'Fair, and nobody sees your IP address'],[false,'Slower the farther you are from it']],
+  friends:['Runs in this tab. Anyone with your invite can join.',
+    [true,'Try direct: least delay, but you see each other’s IP address'],[true,'Relay only: hides it, for a little more delay'],
+    [true,'A friend can take over if you leave'],[false,'Keep this tab open, and play with people you trust']],
+  codes:['Runs in this tab. They open your link and send you a short code back.',
+    [true,'Works even when our servers are down'],[false,'You see each other’s IP address'],
+    [false,'Some networks block it, such as phones and offices'],[false,'It ends when you leave']]
+}
 function setup(button){
   const dialog=document.createElement('dialog')
   dialog.id='admission'
@@ -92,6 +105,7 @@ function setup(button){
       <button type="button" data-kind="codes">Friends · No server</button>
     </div>
     <p id="roomHelp"></p>
+    <ul id="roomFacts"></ul>
     <label>Room name<input id="roomName" required maxlength="32" autocomplete="off" placeholder="Friday night"></label>
     <label>Password<input id="passkey" type="password" required minlength="8" maxlength="64" autocomplete="new-password" placeholder="At least 8 characters"></label>
     <div class="roomActions">
@@ -118,12 +132,14 @@ function setup(button){
     find('createMatch').hidden=friends
     find('direct').hidden=find('relay').hidden=kind!=='friends'
     find('hostDirect').hidden=kind!=='codes'
-    find('roomHelp').textContent={
-      public:'Players can find this room in Multiplayer once you join a team.',
-      private:'Hidden from the server browser. Share the invite and password separately.',
-      friends:'Host in this tab for trusted friends. Anyone with the invite can join. Direct play can reveal your IP address to peers. Relay only keeps it private from peers. Classic unlocks save in this browser.',
-      codes:'Host in this tab for friends you can message. They open your link and send you a short code back. No server takes part, so it works even when ours are down. You see each other’s IP address, and some networks do not allow it.'
-    }[kind]
+    const [what,...facts]=kindsOfRoom[kind]
+    find('roomHelp').textContent=what
+    find('roomFacts').replaceChildren(...facts.map(([good,text])=>{
+      const li=document.createElement('li')
+      li.className=good?'plus':'minus'
+      li.textContent=text
+      return li
+    }))
   }
   for(const option of kinds)option.onclick=()=>select(option.dataset.kind)
   select(kinds[0].dataset.kind)
@@ -158,6 +174,7 @@ function setup(button){
     pending=true
     for(const el of form.elements)if(el.id!=='cancelHost')el.disabled=true
     find('roomHelp').textContent='Connecting to the room…'
+    find('roomFacts').replaceChildren()
     const start=await connected
     if(!dialog.open)return friend?.room?.close?.()
     dialog.oncancel=e=>e.preventDefault()

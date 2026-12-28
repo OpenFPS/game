@@ -78,7 +78,12 @@ body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:
 #admission .hostForm small{font:700 11px var(--ui);color:var(--brass);letter-spacing:.16em}
 #admission .hostForm h2{margin:4px 0 18px;overflow-wrap:anywhere}
 #admission .hostForm label{display:block}
-#admission .hostForm p{color:#dde2d5;min-height:40px}
+#admission .hostForm p{color:#dde2d5;margin-bottom:8px}
+#roomFacts{list-style:none;margin:0 0 16px;padding:0;color:#dde2d5;font:14px/1.4 var(--ui);text-align:left}
+#roomFacts li{position:relative;margin:4px 0;padding-left:22px}
+#roomFacts li::before{position:absolute;left:2px;font-weight:700}
+#roomFacts .plus::before{content:'+';color:#9fe08a}
+#roomFacts .minus::before{content:'–';color:#ffb199}
 #admission :is(.roomActions,.roomTypes){display:flex;flex-wrap:wrap;gap:5px}
 #admission .hostForm button{width:auto;flex:auto;min-height:44px;margin:0;padding:9px 10px;border:0;border-radius:2px;box-shadow:var(--edge);font:600 14px var(--ui)}
 #admission .roomTypes button[aria-pressed=false],#admission #cancelHost{background:var(--olive);color:var(--paper)}
@@ -87,11 +92,24 @@ body #lobby{background:linear-gradient(90deg,#161e17ed,transparent 84%);padding:
 #lobby.modLobby main h1 img{flex:none;width:clamp(52px,9vh,76px);height:clamp(52px,9vh,76px);margin:0;filter:none;object-fit:cover;border:1px solid #c89b52;border-radius:3px;box-shadow:0 3px 12px #0008}
 #lobby.modLobby main h1{font:bold clamp(30px,6vh,52px)/1.05 var(--ui);letter-spacing:-.03em;white-space:normal;overflow-wrap:anywhere}
 #admission .roomActions{margin-top:20px;padding-top:14px;border-top:1px solid var(--rim)}
+/* The buttons stay in sight while a long dialog scrolls behind them. */
+#admission .hostForm>.roomActions{position:sticky;bottom:-22px;margin:14px -22px -22px;padding:14px 22px;background:#354132}
 #admission button:focus-visible,#session :focus-visible{outline:2px solid #f0df83;outline-offset:2px}
 @media(max-width:550px){
  #session #multiplayer{font-size:12px;padding:10px 8px}
  #admission{padding:15px}
  #admission .hostForm button{font-size:13px;padding:7px}
+ #admission .hostForm h2{margin-bottom:12px}
+ #admission .hostForm label{margin:10px 0}
+ #admission .hostForm p{margin-top:10px}
+ #roomFacts{margin-bottom:10px}
+ #roomFacts li{margin:2px 0}
+ #admission .hostForm>.roomActions{bottom:-15px;margin:12px -15px -15px;padding:12px 15px}
+}
+@media(max-height:480px){
+ #admission{width:min(94vw,640px);max-height:96dvh;padding-top:12px}
+ #admission .hostForm h2{margin-bottom:10px}
+ #admission .hostForm>.roomActions{padding-block:10px}
 }
 /* Lobby alignment. Tabs share one height and both team cards share one baseline. */
 #session>*,#session #multiplayer{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:2px;white-space:nowrap}

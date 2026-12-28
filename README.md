@@ -8,6 +8,16 @@ Play a browser FPS with bots, host a multiplayer room or build custom mods with 
 
 **Play with friends** — Select **Play** on a game, choose **Multiplayer → Friends · P2P** in its lobby and copy the invite. A friend can opt in to take over if you leave. [How hosting works](https://github.com/OpenFPS/server-browser/blob/main/docs/live-matches.md#friends-only-browser-hosting)
 
+| Room | Runs on | Good | Not so good |
+| --- | --- | --- | --- |
+| Public | Our server | Fair: the server decides every hit. Nobody sees your IP address. Goes on when somebody leaves | Slower the farther you are from the server. Few rooms at a time. No community games yet |
+| Private | Our server | The same, for those who have the invite and the password | The same |
+| Friends · P2P, **Try direct** | The host's browser tab | The least delay between people who live near each other. A friend can take over. Community games work too | You see each other's IP address. The host's computer decides every hit, so play with people you trust |
+| Friends · P2P, **Relay only** | The host's browser tab | Works on nearly every network and hides your IP address from the others | A little more delay, as everything goes through our relay |
+| Friends · No server | The host's browser tab | Needs no server of ours at all, so it works even when they are down | One code to send for each friend. Some networks block it. It ends when the host leaves |
+
+Movement, damage and hit registration are the same code in every kind of room and in solo.
+
 ## Play with a friend without any server
 
 In a game's lobby choose **Multiplayer → Friends · No server → Host here**. Send the link to one friend, for example in a chat. They open it, press **Continue** and send you the code they get. Paste it and press **Connect**. Take your time, but both keep the page open. Make a new link for each friend.
