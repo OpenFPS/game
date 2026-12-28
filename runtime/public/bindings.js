@@ -17,14 +17,14 @@ const groups={
  },
  Match:{
   Enter:'Chat',KeyU:'Team chat',KeyB:'Buy menu',KeyO:'Equipment',F1:'Auto-buy',F2:'Rebuy',Comma:'Primary ammo',Period:'Sidearm ammo',
-  KeyZ:'Radio commands',KeyX:'Group orders',KeyC:'Radio reports',KeyT:'Quick radio',Tab:'Scores',KeyF:'Fullscreen',KeyM:'Mute',KeyJ:'Audio',KeyK:'Aim settings',KeyL:'Leave when unlocked'
+  KeyZ:'Radio commands',KeyX:'Group orders',KeyC:'Radio reports',KeyT:'Quick radio',Tab:'Scores',Backquote:'Menu',KeyF:'Fullscreen',KeyM:'Mute',KeyJ:'Audio',KeyK:'Aim settings',KeyL:'Leave when unlocked'
  }
 }
 const actions=Object.assign({},...Object.values(groups))
 const defaults=Object.fromEntries(Object.keys(actions).map(k=>[k,k]))
 const names={Mouse0:'Left click',Mouse1:'Middle click',Mouse2:'Right click',Mouse3:'Mouse 4',Mouse4:'Mouse 5',
  WheelUp:'Wheel up',WheelDown:'Wheel down',ShiftLeft:'Shift',ControlLeft:'Ctrl',ShiftRight:'Right Shift',ControlRight:'Right Ctrl',
- Comma:',',Period:'.',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}
+ Comma:',',Period:'.',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→'}
 const pretty=code=>names[code]||code.replace(/^(Key|Digit)/,'')
 const valid=code=>typeof code==='string'&&/^[a-zA-Z][a-zA-Z0-9]{0,25}$/.test(code)&&!/^($|Unidentified|Escape|Meta|CapsLock|F1[12]$)/.test(code)
 const $=id=>document.getElementById(id)
@@ -49,6 +49,11 @@ export function bindings(){
   if(saved)for(const key of ['Enter','KeyU']){
    if(!saved[key])saved[key]=[key,'KeyI','KeyP','KeyJ',...Object.keys(defaults)].find(k=>!Object.values(saved).includes(k))
   }
+  // Added later: whoever uses that key for something else gets a free one.
+  if(saved&&!saved.Backquote){
+   const used=new Set(Object.values(saved))
+   saved.Backquote=['Backquote','KeyP','KeyI',...Object.keys(defaults)].find(k=>!used.has(k))
+  }
   if(saved&&Object.keys(defaults).every(k=>valid(saved[k]))&&
      new Set(Object.keys(defaults).map(k=>saved[k])).size===Object.keys(defaults).length){
    for(const k in defaults)map[k]=saved[k]
@@ -67,7 +72,7 @@ export function bindings(){
  function refresh(){
   reverse=new Map(Object.entries(map).map(([k,v])=>[v,k]))
   const key=label
-  keycaps($('helpKeys'),[[['KeyW','KeyA','KeyS','KeyD'],'Move'],[['Space'],'Jump'],[['KeyY'],'Crouch jump'],[['ShiftLeft'],'Walk'],[['ControlLeft','KeyV'],'Crouch'],[['KeyR'],'Reload'],[['KeyB'],'Buy'],[['KeyQ'],'Last item'],[['KeyE'],mapInfo.goal==='Hostage rescue'?'Lead a hostage':'Hold to plant or defuse'],[['Tab'],'Scores'],[['KeyZ','KeyX','KeyC'],'Radio'],[['Enter'],'Chat'],[['KeyU'],'Team chat'],[['KeyK'],'Aim settings'],[['KeyF'],'Fullscreen']])
+  keycaps($('helpKeys'),[[['KeyW','KeyA','KeyS','KeyD'],'Move'],[['Space'],'Jump'],[['KeyY'],'Crouch jump'],[['ShiftLeft'],'Walk'],[['ControlLeft','KeyV'],'Crouch'],[['KeyR'],'Reload'],[['KeyB'],'Buy'],[['Backquote'],'Menu'],[['KeyQ'],'Last item'],[['KeyE'],mapInfo.goal==='Hostage rescue'?'Lead a hostage':'Hold to plant or defuse'],[['Tab'],'Scores'],[['KeyZ','KeyX','KeyC'],'Radio'],[['Enter'],'Chat'],[['KeyU'],'Team chat'],[['KeyK'],'Aim settings'],[['KeyF'],'Fullscreen']])
   keycaps($('shopKeys'),['Digit1','Digit2','Digit3','Digit4','Digit5','KeyG','KeyH','KeyN'].map(k=>[[k],actions[k]]))
   $('auto').firstElementChild.textContent='A / '+key('F1')+'　'
   $('rebuy').firstElementChild.textContent='R / '+key('F2')+'　'

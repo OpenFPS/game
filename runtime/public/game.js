@@ -1057,8 +1057,8 @@ function menuShortcuts(){
  const help=$('fullscreenHint')
  help.hidden=!warn&&!(pause&&escapeLocked)
  if(pause&&escapeLocked)label(help,'Tap Esc to resume. Hold Esc to exit fullscreen.')
- if(warn)label(help,'Esc exits fullscreen here. Press '+(buy?hint('KeyB')+' or ':'')+'0 to close this menu.')
- const shortcut=handheld?'':buy?hint('KeyB')+(full&&!escapeLocked?'':' / Esc'):pause&&full?(escapeLocked?'Esc':'0'):''
+ if(warn)label(help,'Esc exits fullscreen here. Press '+hint('Backquote')+' to open and close the menu instead.')
+ const shortcut=handheld?'':buy?hint('KeyB')+(full&&!escapeLocked?'':' / Esc'):pause?hint('Backquote')+(full&&!escapeLocked?'':' / Esc'):''
  label($('dismiss'),shortcut?'Close　'+shortcut:'Close　×')
 }
 import {fullscreen} from './display.js'
@@ -1204,6 +1204,14 @@ onkeydown=e=>{
   if(ui.active()){e.preventDefault();ui.close();return}
   if(!$('radioMenu').hidden){e.preventDefault();toggleRadio(false);return}
   if(state){e.preventDefault();ui.toggle('pause')}
+  return
+ }
+ // Like Escape, but browsers do not leave fullscreen for it. It closes any menu as well.
+ if(code==='Backquote'&&(state||ui.active())&&!e.target.matches?.('input:not([type=checkbox],[type=range],[type=color]),textarea')){
+  e.preventDefault()
+  if(e.repeat)return
+  if(ui.active())ui.close()
+  else{toggleRadio(false);ui.toggle('pause')}
   return
  }
  // Numbered menus keep their printed shortcuts regardless of weapon binds.

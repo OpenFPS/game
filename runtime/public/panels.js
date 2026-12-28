@@ -162,9 +162,10 @@ export function panels(get,command,release,resume,sfx,loadout){
   if(!a?.buy||shop[key]&&unavailable(a,gunOf(a,key))){
    feedback=a?.buy?unavailable(a,gunOf(a,key)):'Buying unavailable'
    expires=performance.now()+1200
-   return
+   return false
   }
   command({buy:key,tx:++tx});close()
+  return true
  }
  categories.forEach((group,i)=>{
   const b=document.createElement('button')
@@ -192,7 +193,9 @@ export function panels(get,command,release,resume,sfx,loadout){
   else if(!sub)choose(i)
   else{
    const key=slots(get().team)[category][i]
-   if(key){buy(key);sub=false;last='';update()}
+   // One that is refused leaves the list open, so that the next number still means what it says there.
+   if(key&&buy(key))sub=false
+   last='';update()
   }
   return true
  }
@@ -219,7 +222,12 @@ export function panels(get,command,release,resume,sfx,loadout){
   tabs[3].dataset.icon=a.team?icons.m4a1:icons.ak47
   tabs[6].dataset.icon=icons[a.loadout[0]]||tabs[3].dataset.icon
   tabs[7].dataset.icon=icons[a.loadout[1]]||icons.usp
-  for(const b of tabs)b.classList.toggle('selected',b.textContent===categories[category])
+  // Numbers stand only beside what they choose now: a category first, then one of its items.
+  for(const [i,b] of [...tabs].entries()){
+   b.classList.toggle('selected',sub&&i===category)
+   if(sub)delete b.dataset.key
+   else b.dataset.key=i+1
+  }
   $('items').replaceChildren()
   $('hint').textContent=sub?'Press a number to buy. Backspace goes back to the categories.':'Press a number to choose a category. 0 closes the menu.'
   const list=slots(a.team)[category]
@@ -238,7 +246,7 @@ export function panels(get,command,release,resume,sfx,loadout){
    b.onclick=()=>buy(item.id)
    const glyph=document.createElement('i')
    glyph.textContent=icons[key];glyph.setAttribute('aria-hidden','true')
-   b.dataset.key=index+1
+   if(sub)b.dataset.key=index+1
    b.append(glyph,info,cost);$('items').append(b)
   }
  }
