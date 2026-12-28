@@ -708,6 +708,7 @@ background([...later.map(code=>()=>firstPerson.preload(code)),...banks.map(audio
 // Bots carry painted guns. Build that paint's shaders in the background now, not when the first one comes into view.
 const samples=new T.Group()
 for(const code of ['ak47','glock18','knife']){const gun=worldGuns[code].clone();paint(gun,1);samples.add(gun)}
+samples.add(drawClouds.sample)
 Promise.all([renderer.compileAsync(samples,camera,scene),scope.ready()]).catch(error=>console.warn(error.message))
 $('load').textContent='Connecting to lobby…'
 import {armory} from './armory.js'
