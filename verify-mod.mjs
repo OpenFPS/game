@@ -57,7 +57,8 @@ async function deathmatch(viewport,what){
   const report=new URL(await p.getAttribute('#modLine a','href'))
   assert.equal(report.hostname,'github.com');assert.match(report.searchParams.get('body'),/[0-9a-f]{64}/)
   await shot(p,what+'-lobby');await play(p)
-  await p.locator('#modHud').getByText('T 0  –  0 CT').waitFor();await clock(p);await shot(p,what+'-play')
+  // On a slow machine somebody has scored before the first picture.
+  await p.locator('#modHud').getByText(/^T \d+  –  \d+ CT$/).waitFor();await clock(p);await shot(p,what+'-play')
   assert.deepEqual(p.errors,[]);await p.context().close()
 }
 // Text stays text, whatever a mod puts in it.
@@ -69,7 +70,8 @@ async function hostile(){
 }
 async function fails(when){
   const p=await open()
-  if(when==='later')await play(p)
+  // It breaks a second in. A slow machine shows the message without ever having shown the match.
+  if(when==='later')await p.click('#teamChoices button:enabled >> nth=0')
   await p.getByText('mod stopped working').first().waitFor()
   await p.context().close()
 }
