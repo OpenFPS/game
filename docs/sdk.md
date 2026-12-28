@@ -50,7 +50,15 @@ The name, version and description in the list come from `info`, next to your Git
 
 The server browser links to `dust2/?mod=OWNER/REPOSITORY&v=HASH` on the official site. That page downloads the file from your site, refuses it if the hash differs, and starts it in the sandbox to read what it is. Players go straight to its lobby, with its name, yours and its descriptions. **Disclaimer** there tells them what it can do, and that nobody has reviewed it. The match starts once they join a team, in our copy of the game. Guests in a friends room see the same lobby. Listed games do not run in public rooms yet, and do not count towards unlocks.
 
-Every change to the file is a new version with a new hash. Old links then say that the game was updated.
+Every change to the file is a new version with a new hash. Links to the last three releases before it keep working.
+
+### Your game and new versions of the engine
+
+A listed game always runs on the engine of the official site. You do not have to update your fork when Dust2, the weapons or the menus change here, and your game stays in the list for as long as your site has it. If publishing a change fails, the version before it stays up.
+
+- **What `mod-v1` offers today it will still offer tomorrow.** Hooks, `api` calls, their meaning and the words in `uses` are only added to.
+- **Every listed game is played with bots before a new engine goes out**, as `node sdk/play.mjs runtime/public/mod.js` does for yours. It reports errors and places where players cannot move.
+- **Weapons follow the base game** unless your mod sets its own values under `weapons`.
 
 ### The sandbox
 

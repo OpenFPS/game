@@ -37,6 +37,13 @@ test('publishing the same release again keeps the others',async t=>{
  const a=site(t,1),b=site(t,2);await keep(b.out,a.load)
  const again=site(t,2);assert.deepEqual(await keep(again.out,b.load),[a.id])
 })
+test('earlier versions of a game stay, until its maker stops publishing',async t=>{
+ const mod=k=>'mods/'+String(k).repeat(64)+'.js',game=(k,v)=>{const s=site(t,v);mkdirSync(s.out+'/mods');writeFileSync(s.out+'/'+mod(k),'game '+k);rmSync(s.out+'/r/'+s.id,{recursive:true})
+  mkdirSync(s.out+'/'+pending,{recursive:true});writeFileSync(s.out+'/'+pending+'/x.js','x'+v);s.id=seal(s.out);return s}
+ const a=game(1,1),b=game(2,2);await keep(b.out,a.load)
+ assert.equal(b.read(mod(1)),'game 1');assert.equal(b.read(mod(2)),'game 2')
+ const none=site(t,3);await keep(none.out,b.load);assert(!existsSync(none.out+'/mods'))
+})
 test('a changed, missing or misplaced file stops the release',async t=>{
  const a=site(t,1),b=site(t,2),path=`r/${a.id}/engine/public/game.js`
  await assert.rejects(keep(b.out,async p=>p===path?Buffer.from('changed'):a.load(p)),/missing or changed/)

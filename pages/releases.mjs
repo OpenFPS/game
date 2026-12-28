@@ -9,6 +9,8 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
 const list=dir=>readdirSync(dir,{recursive:true,withFileTypes:true}).filter(f=>f.isFile())
   .map(f=>(f.parentPath+'/'+f.name).slice(dir.length+1)).sort()
 const shared=/^engine\/public\/[0-9a-f]{20}\.[a-z0-9]+$/
+// The file of a mod, for links and lists that still name an earlier version of a game.
+const game=/^mods\/[0-9a-f]{64}\.js$/
 const own=/^r\/[0-9a-f]{12}\/[-\w./]+$/
 
 // Names the finished release after its contents and points the pages at it.
@@ -19,7 +21,7 @@ export function seal(out){
     const page=readFileSync(out+'/'+file,'utf8')
     if(page.includes(pending))writeFileSync(out+'/'+file,page.replaceAll(pending,'r/'+id))
   }
-  const files=Object.fromEntries(list(out).filter(f=>shared.test(f)||own.test(f)).map(f=>[f,hash(readFileSync(out+'/'+f))]))
+  const files=Object.fromEntries(list(out).filter(f=>shared.test(f)||own.test(f)||game.test(f)).map(f=>[f,hash(readFileSync(out+'/'+f))]))
   writeFileSync(out+'/releases.json',JSON.stringify([{id,files}]))
   return id
 }
@@ -30,11 +32,13 @@ export async function keep(out,load,count=3){
   const [now]=JSON.parse(readFileSync(out+'/releases.json')),listed=await load('releases.json')
   if(!listed)return legacy(out,now.id)
   const old=JSON.parse(listed).filter(r=>r.id!==now.id).slice(0,count)
-  const wanted=new Map()
+  const wanted=new Map(),plays=existsSync(out+'/mods')
   for(const {id,files} of old){
     if(!/^[0-9a-f]{12}$/.test(id))throw Error('Bad release '+id)
     for(const [path,sum] of Object.entries(files)){
-      if(path.includes('..')||!shared.test(path)&&!(own.test(path)&&path.startsWith('r/'+id+'/')))throw Error('Bad path '+path)
+      // Somebody who stops publishing a game takes the earlier versions down as well.
+      if(game.test(path)&&!plays)continue
+      if(path.includes('..')||!shared.test(path)&&!game.test(path)&&!(own.test(path)&&path.startsWith('r/'+id+'/')))throw Error('Bad path '+path)
       if(!existsSync(out+'/'+path))wanted.set(path,sum)
     }
   }
