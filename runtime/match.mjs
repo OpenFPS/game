@@ -76,14 +76,18 @@ for(const start of nodes)for(const id of start.links){
  const thin=[0,1].find(j=>a[j+3]-a[j]<32),along=!dust&&rise< -24&&thin!=null&&a[4-thin]-a[1-thin]>96&&across(a,b,1-thin)
  const cost=1+(rise>18?rise>(dust?72:56)?50:6:rise< -96?3:0)+(map.glass&&paneBetween(map,0,...[start,end].map(n=>[n.mid[0],n.mid[1],n.mid[2]+30]),2)>=0?8:0)+(along?8:0)
  // Over a ledge, how far past the lip somebody is sure to fall.
- const step=d=>portal.map((v,j)=>v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?d:0)),lip=step(22)
+ // Never beside the edge, though: that is somebody else's area, which may well send them back.
+ const step=d=>portal.map((v,j)=>{
+  const to=v+Math.sign(end.mid[j]-start.mid[j])*(dust||across(a,b,j)?d:0),from=Math.max(a[j],b[j])+8,till=Math.min(a[j+3],b[j+3])-8
+  return across(a,b,j)?to:from<till?Math.max(from,Math.min(till,to)):v
+ }),lip=step(22)
  if(rise< -24){
   lip.past=step(60)
   // The whole edge will do, less half a body at either end.
   const j=across(a,b,0)?1:0,from=Math.max(a[j],b[j])+6,to=Math.min(a[j+3],b[j+3])-6
   if(from<to)lip.edge=[j,from,to]
  }
- lip.way=start.key+'>'+end.key
+ lip.on=step(70);lip.way=start.key+'>'+end.key
  end.incoming.push({start,cost,portal:lip})
 }
 function distancesTo(end){
@@ -445,14 +449,15 @@ function ai(a,b,s,visible,heard,inputs){
  const onRamp=goal===doors[1]&&p[0]>-1105&&p[1]>2090&&p[1]<2330
  // The NAV portal sits on the lip. Aim beyond it until we have landed
  // on the lower side, otherwise the bot turns back in midair.
- const dropping=dust&&a.leg===0&&!s.bomb&&!s.looseBomb&&p[0]>-505&&p[0]<-240&&p[1]>-735&&p[1]<-485
+ const dropping=dust&&a.leg===0&&p[2]>50&&!s.bomb&&!s.looseBomb&&p[0]>-505&&p[0]<-240&&p[1]>-735&&p[1]<-485
  if(dropping)a.dest=[-413+15*a.id,-410]
  else if(onRamp)a.dest=rampTarget(a,s.players)
  else if(a.dropping||a.onRamp||!a.dest||a.covering!==covering||(s.frame+a.id*2)%12===0)a.dest=waypoint(p,goal)
  a.dropping=dropping
  a.onRamp=onRamp
  a.covering=covering
- const [x,y]=a.dest
+ // On top of the place to go to next, there is no telling which way that is: look past it.
+ const [x,y]=a.dest.on&&Math.hypot(a.dest[0]-p[0],a.dest[1]-p[1])<14?a.dest.on:a.dest
  const route=Math.atan2(y-p[1],x-p[0])
  let yaw=Math.hypot(y-p[1],x-p[0])>12?route:a.yaw,pitch=0
  if(visible){
