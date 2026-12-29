@@ -96,7 +96,8 @@ sun=Sun(SUN,world[:,:3].reshape(-1,3,3).astype(float),np.concatenate(casts),stan
 if 'shade' not in m.data: # once is enough: afterwards there is nothing left to take out
  atlas=np.array(Image.open(PUBLIC/m['lightmap']).convert('RGB'));sun.clean(atlas,*patches(world.astype(float),len(atlas)));m.picture('lightmap',atlas);m['shade']=sun.shade
 m.picture('sunmap',sun.picture())
-m['sun']=SUN;m['sunField']=sun.field;m['sunSpan']=[sun.span,sun.range]
+m['sun']=SUN;m['sunlight']=[574,531.5,414.7]  # its strength, as the original has it
+m['sunField']=sun.field;m['sunSpan']=[sun.span,sun.range]
 # --- done -------------------------------------------------------------------------
 wood=json.loads((RUNTIME/'wood.json').read_text());wooden=[m.was[r] for r in wood['refs']]
 m._tree() # gives every solid its place

@@ -6234,8 +6234,8 @@
   },
   "runtime/public/look.js": "source",
   "runtime/public/map.json": {
-    "size": 115397,
-    "sha256": "13f39976285fb903d605df792246e65be4674496c5d55b8cf92c5efaa059cc7d"
+    "size": 115426,
+    "sha256": "01d21d6db539b5968dbd42fe15f69f03b7a64c1d235027b8e860868747421b33"
   },
   "runtime/public/maps.js": "source",
   "runtime/public/markdown.js": "source",
@@ -6352,6 +6352,7 @@
   },
   "runtime/public/studio.js": "source",
   "runtime/public/style.css": "source",
+  "runtime/public/sunlight.js": "source",
   "runtime/public/target.js": "source",
   "runtime/public/three.core.min.js": "source",
   "runtime/public/three.module.min.js": "source",

@@ -19,6 +19,7 @@ import {panels,icons,scopeStyle,onLook} from './panels.js'
 import {packLook,readLook,defaults as plainLook} from './look.js'
 import * as T from './three.module.min.js'
 const $=id=>document.getElementById(id)
+import {createSunlight} from './sunlight.js'
 import {world,feet,contact,heads,muzzles,castStart,castEnd,pulse,propMaterial} from './lighting.js'
 import {manifest,binary,prepare,background} from './payload.js'
 import {mapInfo,combine,mapFiles,mapName} from './maps.js'
@@ -132,6 +133,8 @@ async function geometry(file,model){
 }
 const geo=await geometry(map.renderGeo||map.geo)
 const architecture=world(geo,map,tex)
+// Live shadows, where the map says how strong its sun is.
+const sunlight=map.sunlight&&createSunlight(renderer,map,{handheld,low:quality.value==='low'})
 let beyond
 scene.add(architecture)
 if(map.far){
@@ -203,6 +206,7 @@ function updateDebris(s,prior,mix){
    work.setPosition(T.MathUtils.lerp(last[0],o[0],mix),T.MathUtils.lerp(last[1],o[1],mix),T.MathUtils.lerp(last[2],o[2],mix))
   }
   item.slot.matrix=o?work:base
+  sunlight?.move(index,o&&work)
   item.slot.changed=true
   item.slot.bounds.copy(group.geometry.boundingSphere).applyMatrix4(item.slot.matrix)
  }
@@ -318,12 +322,12 @@ async function addScenery(){
   matrix.scale(new T.Vector3(...size)).setPosition(...position)
   for(const [material,file] of parts){
    const key=[material,file,rock,loose,kind==='sky',!!facade,!!sides].join('/')
-   if(!batches.has(key))batches.set(key,{material,file,rock,loose,items:[]})
+   if(!batches.has(key))batches.set(key,{material,file,rock,loose,beyond:kind==='sky',items:[]})
    batches.get(key).items.push({index,matrix,sides,light:facade&&new T.Color(...facade)})
   }
  })
  const meshes=new Map()
- await Promise.all(Array.from(batches.values(),async({material,file,rock,loose,items})=>{
+ await Promise.all(Array.from(batches.values(),async({material,file,rock,loose,beyond,items})=>{
   const files=[file,...map.levels?.[file]??[]]
   for(const f of files)if(!meshes.has(f))meshes.set(f,geometry(f,true))
   const paint=propMaterial(map,tex,material,rock,!!items[0].light,!loose,!!items[0].sides)
@@ -346,6 +350,7 @@ async function addScenery(){
    return {group,slots:items.slice()}
   })
   const [{group}]=levels
+  if(!beyond)sunlight?.add(group.geometry,items.map(i=>i.matrix),{picture:map.cutout?.includes(material)&&paint.uniforms.skin.value,movable:loose?items.map(i=>i.index):[]})
   group.frustumCulled=!loose
   if(loose||items.length>1||levels.length>1){
    for(const item of items)item.bounds=group.geometry.boundingSphere.clone().applyMatrix4(item.matrix)
@@ -376,6 +381,7 @@ const drumMaterial=new T.MeshLambertMaterial({map:tex(map.ranges.find(a=>a[0].in
 for(const [x,y,foot,top,radius] of map.drums??[]){
  const drum=new T.Mesh(new T.CylinderGeometry(radius,radius,top-foot,48),drumMaterial)
  drum.rotation.x=Math.PI/2;drum.position.set(x,y,(top+foot)/2);scene.add(drum)
+ drum.updateMatrix();sunlight?.add(drum.geometry,[drum.matrix])
 }
 const box=new T.BoxGeometry()
 for(const [index,[name,x,y,z,,yaw]] of map.props.entries()){
@@ -687,7 +693,9 @@ await prepare(tasks,(done,total)=>{$('load').textContent='Preparing match · '+M
 $('load').textContent='Checking textures…'
 const failed=(await Promise.all(textures)).find(Boolean)
 if(failed)throw Error('Missing texture '+failed)
+sunlight?.separate(geo,tex(map.lightmap,true))
 sharpen()
+renderer.domElement.addEventListener('webglcontextrestored',()=>sunlight?.restore())
 textures.length=0
 // A fast turn can expose dozens of unseen props in one frame. Upload their
 // decoded maps during desktop loading, without forcing every weapon into VRAM.
@@ -1481,6 +1489,9 @@ function drawHostages(s,motion,mix,now,dt,time,delta){
   for(const part of body.children)if(part.isSkinnedMesh)part.material.color.setRGB(.63+.37*sky,.67+.33*sky,.73+.27*sky)
  }
 }
+const casting=[]
+// Whether frames come quickly enough to draw moving shadows live. A device has to show it first, from 0 to 60.
+let brisk=0,quickFrames=false
 let last=performance.now(),viewer=-1,lastVz=0,compression=0,landingAt=0
 // Only the local benchmark opts in. Avoid per-frame diagnostics in play.
 const recordFrame=window.dustProfile
@@ -1516,6 +1527,8 @@ function frame(now){
    measureAt=now;frames=slow=0
   }
  }
+ brisk=Math.min(60,Math.max(0,brisk+(now-last<28?1:now-last>40?-4:0)))
+ if(brisk>45)quickFrames=true;else if(!brisk)quickFrames=false
  const dt=Math.min(.05,(now-last)/1000);last=now
  if(ui.active())menuShortcuts()
  ui.update()
@@ -1705,6 +1718,12 @@ function frame(now){
  // A phone draws the world once, and so does the lowest quality.
  const surroundings=!handheld&&quality.value!=='low'&&(quality.value!=='auto'||tier>0)
  if(!state)scopeCode=''
+ if(sunlight){
+  casting.length=0
+  const live=state&&surroundings&&(quality.value!=='auto'||quickFrames)
+  if(live){for(const a of [...avatars,...workers])if(a.body.visible)casting.push(a.body);casting.push(...items.values())}
+  sunlight.draw(scene,camera,casting,live,quickFrames,now)
+ }
  cullScenery(scope.begin(scopeCode,camera,surroundings,now,...facing))
  scope.behind(scene,surroundings)
  scope.through(scene,camera,view,state?firstPerson.glass:undefined,surroundings)

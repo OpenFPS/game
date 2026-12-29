@@ -12,5 +12,6 @@ if(!Object.hasOwn(maps,asked))throw Error('Unknown map '+asked+'. Use one of: '+
 export const mapName=asked,mapInfo=maps[asked]
 export const teamSize=n=>[1,2,3,4,5].includes(n)?n:mapInfo.size
 export const mapFiles=[...new Set(['map.json',mapInfo.data])]
-// Every map shares the first one's weapons, sounds and soldiers. What stands on its ground stays there.
-export const combine=([{drums,...shared},own])=>own?{...shared,...own}:{drums,...shared}
+// Every map shares the first one's weapons, sounds and soldiers. What stands on its ground stays
+// there, and so does the strength of its sun: a map only has live shadows if it says how strong its own is.
+export const combine=([{drums,sunlight,...shared},own])=>own?{...shared,...own}:{drums,sunlight,...shared}

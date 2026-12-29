@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js'
+import {curve,sunUniforms,sunVisible} from './sunlight.js'
 
 // BSP UVs are already expressed in original texture repeats, including the
 // replacement pack's 4x resolution increase. Irradiance is linear, albedo sRGB.
@@ -117,7 +118,13 @@ uniform sampler2D layer;
 uniform sampler2D heightMap;
 ${shadows}
 uniform vec4 pulse;
-#ifdef SHADE
+#ifdef SUN
+uniform sampler2D plainLight;
+uniform vec3 sunlight,shade;
+uniform vec2 span;
+${curve}
+${sunVisible}
+#elif defined(SHADE)
 uniform vec2 span;
 uniform vec3 shade;
 ${sunlit}
@@ -207,8 +214,24 @@ void main(){
  float response=dot(energy,bumpWeights)/max(.001,dot(bumpWeights,vec3(1.)));
  modulation=clamp(1.+response-dot(energy,vec3(1./3.)),.55,1.55);
  #endif
+ #ifdef SUN
+ // The light of the sky and the lamps, and the sun on top of it wherever it gets.
+ vec4 plain=texture2D(plainLight,luxel);
+ float facing=max(0.,dot(N,sun)),sure=min(1.,plain.a*2.),lit=0.;
+ vec3 rest=energyOf(sunReady>.5?plain.rgb:light);
+ if(sunReady>.5){
+  if(facing>0.&&sure>.01)lit=sunVisible(pos,N,sun);
+  // Whatever keeps the sun out keeps out a good part of the sky around it as well.
+  vec3 deep=min(rest,mix(energyOf(shade),rest,.12));
+  rest=mix(rest,deep,(1.-lit)*max(0.,plain.a*2.-1.)*smoothstep(.02,.3,facing));
+  rest+=sunlight*facing*lit*sure;
+ }
+ vec3 irradiance=wallLight(storedAs(rest));
+ irradiance*=mix(1.,texture2D(heightMap,(pos.xy+field.xy)/span.x).r,smoothstep(.35,.88,N.z));
+ #else
  vec3 irradiance=wallLight(light);
- #ifdef SHADE
+ #endif
+ #if defined(SHADE)&&!defined(SUN)
  float level=smoothstep(.35,.88,N.z);
  vec2 open=vec2(1.);
  if(level>0.){
@@ -223,7 +246,10 @@ void main(){
  // samples there. The height field has a single mip level.
  #ifndef FAR
  float floorMask=smoothstep(.35,.88,N.z);
- #ifdef SHADE
+ #ifdef SUN
+ // Where moving shadows are not drawn live, players still cast a plain one.
+ if(floorMask>0.)color*=shadowFactor(pos,sun,lit*(1.-movingOn),floorMask);
+ #elif defined(SHADE)
  // Nobody casts a shadow of the sun where the roof keeps it out.
  if(floorMask>0.)color*=shadowFactor(pos,sun,open.x*open.y*smoothstep(.08,.35,light.r),floorMask);
  #else
@@ -278,7 +304,8 @@ export function world(geo,map,tex,far=false,glass=false){
   const rock=name.includes('rockwall_blend')
   const defines=rock?{TERRAIN:1,ROCK:1}:name.includes('groundsand_blend')||map.layers?.[name]?{TERRAIN:1}:{}
   if(far)defines.FAR=1
-  else if(map.sunSpan)defines.SHADE=1
+  else if(map.sunSpan)defines[map.sunlight?'SUN':'SHADE']=1
+  if(matchMedia('(pointer:coarse)').matches)defines.FEW=1
   if(glass)defines.GLASS=1
   const vary=!far&&map.vary?.[name]
   if(vary)defines.VARY=defines.TONE=1
@@ -288,7 +315,8 @@ export function world(geo,map,tex,far=false,glass=false){
   return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,transparent:glass,depthWrite:!glass,uniforms:{
    layer:{value:tex(map.layers?.[name]??map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
    ...(defines.CLOSE?{closeMap:{value:tex(grain)},closeness:{value:Array.isArray(close)&&close[2]||(grain===file?2.2:3.4)}}:{}),
-   ...(defines.SHADE?{span:{value:new T.Vector2(...map.sunSpan)},shade:{value:new T.Vector3(...map.shade)}}:{}),
+   ...(defines.SUN?{...sunUniforms,sunlight:{value:new T.Vector3(...map.sunlight)}}:{}),
+   ...(defines.SHADE||defines.SUN?{span:{value:new T.Vector2(...map.sunSpan)},shade:{value:new T.Vector3(...map.shade)}}:{}),
    ...(vary?{vary:{value:new T.Vector3(...vary)}}:{}),
    detailNormal:{value:normal?tex(normal,true):white},relief:{value:normal?.85:0},
    tint:{value:new T.Color(file?0xffffff:0xbfa989)},...daylight(map)
@@ -329,8 +357,8 @@ export function propMaterial(map,tex,file,cliff,facade,receiver,lit){
  const own=lit&&map.grain&&file===map.sheet
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  defines:{...(map.cutout?.includes(file)?{CUTOUT:1}:{}),...(facade?{FACADE:1}:{}),...(receiver?{RECEIVER:1}:{}),...(lit?{SIDES:1}:{}),...(own?{GRAIN:1}:{})},
-  uniforms:{...shadowUniforms,...daylight(map),span:{value:new T.Vector2(...(map.sunSpan??[6144,1275]))},pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff},grain:{value:own?tex(map.grain,true):null},sunlight:{value:new T.Vector3(...(map.sunlight??[0,0,0]))}},
+  defines:{...(map.sunlight?{SUN:1}:{}),...(matchMedia('(pointer:coarse)').matches?{FEW:1}:{}),...(map.cutout?.includes(file)?{CUTOUT:1}:{}),...(facade?{FACADE:1}:{}),...(receiver?{RECEIVER:1}:{}),...(lit?{SIDES:1}:{}),...(own?{GRAIN:1}:{})},
+  uniforms:{...shadowUniforms,...sunUniforms,...daylight(map),span:{value:new T.Vector2(...(map.sunSpan??[6144,1275]))},pulse:{value:pulse},skin:{value:tex(cliff?map.ranges.find(r=>r[0].includes('rockwall_blend'))?.[2]||file:file)},sandLayer:{value:tex(map.blend)},depthField:{value:tex(map.sunmap,true)},cliff:{value:cliff},grain:{value:own?tex(map.grain,true):null},sunlight:{value:new T.Vector3(...(map.sunlight??[0,0,0]))}},
   vertexShader:`
   varying vec3 wp,wn;
   #ifdef FACADE
@@ -376,6 +404,10 @@ export function propMaterial(map,tex,file,cliff,facade,receiver,lit){
   uniform bool cliff;
   uniform vec3 sun,field,haze;
   uniform vec2 span;
+  #ifdef SUN
+  ${curve}
+  ${sunVisible}
+  #endif
   #ifdef RECEIVER
   ${shadows}
   #endif
@@ -395,7 +427,9 @@ export function propMaterial(map,tex,file,cliff,facade,receiver,lit){
   void main(){
    vec3 n=normalize(wn);
    vec2 uv=(wp.xy-wp.z*sun.xy/sun.z+field.xy)/span.x;
-   #ifdef SIDES
+   #ifdef SUN
+   float lit=sunVisible(wp,dot(n,cameraPosition-wp)<0.?-n:n,sun);
+   #elif defined(SIDES)
    // A prop is in the picture itself, so what is just above does not count.
    vec2 open=sunlit(depthField,uv,wp.z,vec2(5.),vec2(14.));
    float lit=open.x*open.y;
@@ -438,11 +472,22 @@ export function propMaterial(map,tex,file,cliff,facade,receiver,lit){
    // Only relief gets directional shading. Baked light already includes sun.
    float facing=max(0.,dot(n,sun))-max(0.,dot(front,sun));
    float relief=1.+.19*n.z+.32*facing*lit;
+   #ifdef SUN
+   // The sun is in the baked light already: take it out where something is in the way.
+   vec3 whole=energyOf(baked),direct=sunlight*max(0.,dot(front,sun));
+   float sure=smoothstep(.45,.85,dot(whole,vec3(.33))/max(1.,dot(direct,vec3(.33))));
+   color=base*wallLight(storedAs(max(whole-direct*sure*(1.-lit),whole*.25)))*clamp(relief,.55,1.35);
+   #else
    color=base*wallLight(baked)*clamp(relief,.55,1.35);
+   #endif
    color/=1.+.34*max(0.,max(color.r,max(color.g,color.b))-.52);
    #endif
    #ifdef RECEIVER
+   #ifdef SUN
+   color*=shadowFactor(wp,sun,lit*(1.-movingOn),smoothstep(.35,.88,n.z));
+   #else
    color*=shadowFactor(wp,sun,lit,smoothstep(.35,.88,n.z));
+   #endif
    #endif
    if(pulse.w>0.){
     vec3 d=pulse.xyz-wp;
