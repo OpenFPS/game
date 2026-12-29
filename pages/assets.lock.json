@@ -2283,10 +2283,6 @@
     "size": 284736,
     "sha256": "5d3435d919d1e6c4ab8c39736be429dd8f7d467dfb32c314e3d6ab3217ec46a0"
   },
-  "runtime/public/5d8630a15f389b451438.bin": {
-    "size": 1175220,
-    "sha256": "5d8630a15f389b451438afa51b44ff7f6e8c992c06467579b392a7ab482df740"
-  },
   "runtime/public/5d9087a4c6c03e83e708.wav": {
     "size": 228812,
     "sha256": "5d9087a4c6c03e83e708519e36eb9670d89187f8f52af0f72fba44d2154e79bd"
@@ -3867,6 +3863,10 @@
     "size": 41722,
     "sha256": "a1648d2e3ca6f7ae0bf2319d5bf521aedcbdd8e4017b1608dbc87f0d11878a74"
   },
+  "runtime/public/a192d51f4328684ad346.png": {
+    "size": 340470,
+    "sha256": "a192d51f4328684ad346cc0c69626433499795cada416236ec85baebb3795651"
+  },
   "runtime/public/a1b8cc91997d3d60cdcb.bin": {
     "size": 454956,
     "sha256": "a1b8cc91997d3d60cdcb87cae875179fafab4e6a464c6765b156144fa5c138f4"
@@ -5008,6 +5008,10 @@
     "size": 21315,
     "sha256": "d1bb39c0e55ad7c56cab9e59f9564a1a1562983fd1c9b49de0deba46292e8ced"
   },
+  "runtime/public/d1bd20abcd50dfb68716.bin": {
+    "size": 1175220,
+    "sha256": "d1bd20abcd50dfb68716219bf59218727d15ac896703a7f360c65f4929f46442"
+  },
   "runtime/public/d1c8ac5877eb735e61b7.jpg": {
     "size": 22641,
     "sha256": "d1c8ac5877eb735e61b70352ee54be19ac13fa59bb773b5caa06bc68b6a39b1a"
@@ -5147,10 +5151,6 @@
   "runtime/public/d7ee16c2f15c9032bfde.bin": {
     "size": 107712,
     "sha256": "d7ee16c2f15c9032bfde837e9ae7e069871ad32cb45871b9a8bf32c87e3011b7"
-  },
-  "runtime/public/d7f8c04407b48956b5a9.png": {
-    "size": 340395,
-    "sha256": "d7f8c04407b48956b5a91a6c0eca53d1421b19326b1ee75efe82888a42034748"
   },
   "runtime/public/d820d3030822ab5db225.bin": {
     "size": 37440,
@@ -6234,8 +6234,8 @@
   },
   "runtime/public/look.js": "source",
   "runtime/public/map.json": {
-    "size": 115398,
-    "sha256": "5a3accf1b4f95cabdbf4d0018891040441c88b0839f1709231311206f4de45df"
+    "size": 115397,
+    "sha256": "13f39976285fb903d605df792246e65be4674496c5d55b8cf92c5efaa059cc7d"
   },
   "runtime/public/maps.js": "source",
   "runtime/public/markdown.js": "source",
@@ -6380,6 +6380,6 @@
   },
   "runtime/wood.json": {
     "size": 462,
-    "sha256": "907b6347fdd3298fde57e2e06991ba0a33e0bafbea6db07df7cf1c3504c6dace"
+    "sha256": "cb0d15bcf836cf3856de0028a452c5281a3a80c6fa813f1ebc222f0369f3b0d5"
   }
 }
