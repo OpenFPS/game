@@ -330,6 +330,7 @@ These are the places to change first in a fork. Each is a short table, and `npm 
 | Where they move on to | the same | `next`: the neighbours of each area |
 | How much they help each other | the same | `help` from 0 to 1, and `anchors` for how much of that goes for the first two |
 | Ways in, on a map without a bomb | the same | `attack`: routes of a few stops. `cutoff`: where defenders wait for hostages |
+| How bots get past each other | [crowd.mjs](../runtime/crowd.mjs) | `steer` goes round teammates or makes way, `skirt` goes round or over things |
 | What stands on a map | [tools/maps](../tools/maps/README.md) | Recipes in Python for props, colliders, shadows and levels of detail, and a check that finds holes |
 | Red dot sights | [scope.js](../runtime/public/scope.js) | One line in `sights`: where the glass is on the first-person model and on the one others see |
 

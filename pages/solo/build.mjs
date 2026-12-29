@@ -35,7 +35,7 @@ export function buildSolo(out,{live='off',sha='0'.repeat(40)}={}){
   for(const name of ['hitboxes.json',...Object.values(maps).map(m=>m.nav),'wood.json'])copy(src+'/'+name,dest+'/'+name)
   copy(src+'/hitboxes.json',dest+'/public/hitboxes.json')
   packPhysics(dest)
-  for(const name of ['arena','hostages','tactics','posts','physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
+  for(const name of ['arena','hostages','tactics','crowd','posts','physics-tuning','body-parts','toss','grenade','blast','materials','ophysics','vphysics','match','mode-sdk','pace','own-mod','blocked-mods','sandbox','guest','ammunition','locations','equipment','rewind','sight','hitpose','ballistics','economy','cover','input','snapshot','profile-data']){
     const source=read(name+'.mjs').replace("'node:fs'","'./files.js'")
     if(source.includes('node:'))throw Error('Unsupported runtime import in '+name)
     write(dest+'/'+name+'.js',source.replaceAll(".mjs'",".js'"))

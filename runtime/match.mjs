@@ -26,6 +26,7 @@ import {launch,step,FUSE,LOOK,SMOKE} from './grenade.mjs'
 import {pinTicks} from './public/timing.js'
 import {cover} from './cover.mjs'
 import {movingCover} from './public/solids.js'
+import {steer,skirt} from './crowd.mjs'
 import {placeHostages,stepHostages,reachable,lead,waiting,allSaved,punish,rescueTime} from './hostages.mjs'
 import {fixtures,paneBetween} from './public/fixtures.js'
 let shotHulls,shotFixtures
@@ -520,26 +521,22 @@ function ai(a,b,s,visible,heard,inputs){
  // With only a knife, run at them.
  const charge=visible&&!spec&&range>40
  const moving=charge||!visible&&!use&&!holding&&dist(p,goal)>=25&&(!a.lastSeen||s.frame-a.lastSeen[3]>9)
- if(!moving){a.probe=null;a.escape=0;a.yield=null}
+ const way=charge?Math.atan2(delta[1],delta[0]):route
+ // Where others are about, go round them or let them through.
+ const around=!charge&&!visible&&!onRamp&&!dropping,step=around?steer(a,s,skirt(a,s,moving?way:null,w.trace),{trace:w.trace,bot:b=>!inputs[b.id],busy:use||a.progress>0}):moving?way:null
+ if(!around){a.way=moving?way:null;a.giving=null;a.hop=false}
+ if(!moving||a.giving){a.probe=null;a.escape=0}
  else if(!a.probe||s.frame-a.probe.frame>=72){
   if(a.probe&&Math.hypot(p[0]-a.probe.x,p[1]-a.probe.y)<36){
    if(dust&&!a.team&&goal[0]<-1250&&goal[1]>1200&&p[0]<-1300&&p[0]>-1550&&p[1]<-110&&p[1]>-220)
     a.detourUntil=s.frame+270
    a.side=-(a.side||1)
-   // Two of them in one narrow door: the later one steps back out of it and lets the other through.
-   const mate=!dust&&s.players.find(q=>q!==a&&q.hp&&q.team===a.team&&dist(p,q.p)<64)
-   if(mate&&mate.id<a.id&&!mate.yield)a.yield={to:mate.id,until:s.frame+75}
-   if(!mate||mate.id<a.id)a.escape=36
+   a.escape=36
   }
   a.probe={x:p[0],y:p[1],frame:s.frame}
  }
  if(a.escape){
   a.escape--
-  if(a.yield){
-   const q=s.players[a.yield.to],off=Math.atan2(p[1]-q.p[1],p[0]-q.p[0])+a.side*(dist(p,q.p)>70?1.1:.35)
-   if(s.frame<a.yield.until&&q.hp&&dist(p,q.p)<150){a.escape=2;return {yaw,pitch,weapon,f:Math.cos(yaw-off),r:Math.sin(yaw-off),jump:false,reload}}
-   a.yield=null;a.probe=null;a.escape=0
-  }
   return {yaw,pitch,weapon,f:a.escape>26?-1:a.escape<12?1:0,r:a.side,jump:a.escape===12&&!!p[6],duck:tuck,reload}
  }
  if(visible&&!blocked&&!use&&age>=0&&age<14&&age%4===0){
@@ -559,9 +556,8 @@ function ai(a,b,s,visible,heard,inputs){
  const ready=!a.burstLeft&&(!a.trigger||spec?.fullAuto&&!a.modes[spec.id])
  // Jump the low wall at the T spawn drop before losing run speed.
  const vault=dust&&moving&&p[6]&&p[0]>-495&&p[0]<-140&&p[1]>-728&&p[1]<-649&&Math.sin(route)>.45
- const way=charge?Math.atan2(delta[1],delta[0]):route
  const settled=range<320||Math.hypot(p[3],p[4])<95
- return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:moving?Math.cos(yaw-way):0,r:moving?Math.sin(yaw-way):strafe,reload,use,duck:tuck,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
+ return {yaw,pitch,weapon,zoom:visible&&spec?.group==='Snipers',f:step!=null?Math.cos(yaw-step):0,r:step!=null?Math.sin(yaw-step):strafe,reload,use,duck:tuck,fire:visible&&!blocked&&(spec||range<75)&&settled&&ready&&!use&&onTarget&&age>=0&&burst,jump:vault||a.hop||!onRamp&&dist(p,goal)>35&&!use&&!visible&&s.frame%90===0&&Math.hypot(p[3],p[4])<50}
 }
 function obscured(m,e,d){
  return m.effects.some(o=>{
@@ -1335,6 +1331,8 @@ export class Match{
     if(h&&h.leader==null)lead(this,a,h)
    }
    i=turned(a,i)
+   // Bots make way for people, who say with their keys where they want to go.
+   if(inputs[a.id])a.way=i.f||i.r?i.yaw-Math.atan2(i.r||0,i.f||0):null
    if(inputs[a.id])i=this.taking(a,i)
    if(this.mode?.command)i=this.mode.command(a,i)
    if(a.preventFire){
