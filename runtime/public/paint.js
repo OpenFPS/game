@@ -21,11 +21,12 @@ function addMask(part){
 }
 
 // Integral stocks and pistol frames need a division within a single shell.
-// [Y, Z, offset] defines the signed distance to a pinstriped seam.
+// [Y, Z, offset] defines the signed distance to the seam, which has a pinstripe on stocks.
 const seams={
- 'caeff':[0,-1,1.35],'10ed6':[0,-1,.5],
- 'cf443':[0,-1,1.16],
- '22895':[0,-1,1.47],'cff76':[0,-1,4.35],'d77ea':[0,-1,1.33],'f38c1':[0,-1,2.94],
+ // Under the trigger guard and up to the web of the hand, so that the guard stays with the frame.
+ 'caeff':[.35,-1,2.915],'10ed6':[.35,-1,.935],
+ 'cf443':[.35,-1,1.26],
+ '22895':[.35,-1,2.81],'cff76':[.35,-1,4.463],'d77ea':[.35,-1,2.9],'f38c1':[.35,-1,3.525],
  '2e159':[1,.32,2.25],'62692':[1,.32,2.25],'bff92':[1,.28,-5],'2e294':[1,.28,-5],
  '80b3e':[1,.28,1.8],'291fd':[1,.28,1.4],'52bc1':[1,.25,.8],'92f0d':[1,.25,-1],
  '50454':[1,.25,2.2],'fac3b':[1,.2,-1.3],'a1648':[1,.25,-1.5],
@@ -147,7 +148,7 @@ function makeVariant(part,base,near){
  const material=base.clone()
  const seam=seams[texture]||(texture==='f25e7'?(part.isSkinnedMesh?[1,.2,-5.8]:[1,.2,-5]):null)
  const aug=texture==='2e159'||texture==='62692'
- const mode=blade?3:aug?4:seam?(seam[0]===0?2:1):0
+ const mode=blade?3:aug?4:seam?(seam[1]===-1?2:1):0
  material.customProgramCacheKey=()=>(fabric?'glove52':blade?'blade52':extended?'components52':'shell52')+(raised?'raised':'')
  material.onBeforeCompile=shader=>{
   const u=shader.uniforms
@@ -314,8 +315,8 @@ function makeVariant(part,base,near){
    // A separate grip uses its whole shell. Only divide integral stocks.
    if((division.w==1.&&vCoat.x>.5)||(division.w==4.&&vBind.y> -17.6))a*=max(split*(1.-stripe),0.);
    if(division.w==2.){
-    a*=1.-split*(1.-stripe);
-    b*=split*(1.-stripe);
+    a*=1.-split;
+    b*=split;
    }
    if(division.w==3.){
     // Both sides of the handle share the same texture strip.
