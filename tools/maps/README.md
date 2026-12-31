@@ -83,6 +83,7 @@ Every picture and model is drawn by the scripts. `office/props.py` holds the fur
    | `lightmap`, `sunmap`, `sun`, `shade` | The light. `shadows.py` makes the last three |
    | `laid` | Pictures of ground that lie one way over the whole map, and how long a repeat is. Use it where pieces of ground meet |
    | `sunlight` | How strong the sun is in the `lightmap`: red, green and blue. With it, the game draws the shadows live and sharp, and players cast them too. Leave it out and the shadows stay as they are in the `lightmap` |
+   | `solid` | From 0 to 1, for maps with `sunlight`: how much the live shadows overrule the `lightmap`. With 1, everything hidden from the sun is in full shade and everything else in full sun, whatever the `lightmap` says. For a map whose `lightmap` does not match its walls and props. Lamps in the shade are held down as well, so leave it out where they matter |
    | `props`, `scenery`, `propBundle`, `levels` | What stands around |
    | `collision` | Everything solid. `mapfile.py` writes it |
    | `spawns`, `zones`, `rescue`, `hostages` | Where sides start and what they fight for |

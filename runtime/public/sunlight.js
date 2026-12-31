@@ -7,7 +7,8 @@
 // around the camera with whatever moves, drawn for every frame.
 //
 // A map says how it is lit: `sun` points toward the sun, `sunlight` is its strength in red, green and blue, and `shade`
-// is the colour of the light where neither the sun nor much of the sky reaches.
+// is the colour of the light where neither the sun nor much of the sky reaches. With `solid`, 0 to 1, the map's own
+// light has no say in where the sun gets: whatever the walls and props hide is in full shade, and all else in the sun.
 import * as T from './three.module.min.js'
 export const sunUniforms={sunStill:{value:null},sunMoving:{value:null},stillAt:{value:new T.Matrix4()},movingAt:{value:new T.Matrix4()},sunCell:{value:new T.Vector4(1,1,1,1)},movingOn:{value:0},sunReady:{value:0},plainLight:{value:null}}
 // Light is stored on a curve that leaves room for the brightest. These two go there and back.
@@ -162,7 +163,7 @@ function separate(renderer,geometry,atlas,map,into){
  chart.setAttribute('position',position);chart.setAttribute('bakedUV',geometry.attributes.bakedUV);chart.setAttribute('way',new T.BufferAttribute(ways,3))
  const spread=`attribute vec2 bakedUV;attribute vec3 way;varying vec3 pos,facing;
   void main(){pos=position;facing=way;gl_Position=vec4(bakedUV*2.-1.,0.,1.);}`
- const common={...sunUniforms,sun:{value:new T.Vector3(...map.sun).normalize()},sunlight:{value:new T.Vector3(...map.sunlight)},light:{value:atlas},shade:{value:new T.Vector3(...(map.shade??[0,0,0]))}}
+ const common={...sunUniforms,sun:{value:new T.Vector3(...map.sun).normalize()},sunlight:{value:new T.Vector3(...map.sunlight)},light:{value:atlas},shade:{value:new T.Vector3(...(map.shade??[0,0,0]))},solid:{value:map.solid??0}}
  const draw=(shader,uniforms,to,geo=chart,vertexShader=spread)=>{
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({vertexShader,fragmentShader:shader,uniforms:{...common,...uniforms},side:T.DoubleSide,depthTest:false,depthWrite:false,blending:T.NoBlending}))
   mesh.frustumCulled=false;scene.add(mesh);into(to,scene,flat);scene.remove(mesh);mesh.material.dispose()
@@ -181,7 +182,7 @@ function separate(renderer,geometry,atlas,map,into){
    gl_FragColor=vec4(pos,seen/25.+1.);
   }`,{},places)
  // Then the light less the sun. On the edge of a shadow the patch itself cannot tell, so its neighbours do.
- draw(`varying vec3 pos,facing;uniform vec3 sun,sunlight,shade;uniform sampler2D light,places;
+ draw(`varying vec3 pos,facing;uniform vec3 sun,sunlight,shade;uniform float solid;uniform sampler2D light,places;
   ${curve}
   float bright(vec3 e){return dot(e,vec3(.3,.55,.15));}
   void main(){
@@ -202,10 +203,15 @@ function separate(renderer,geometry,atlas,map,into){
      float ok=s<.5?1.:smoothstep(.45,.85,bright(e)/max(1.,bright(direct))),w=exp(-float(x*x+y*y)*.16)*ok;
      sum+=w*(s<.5?e:max(e-direct,e*.12));weight+=w;trust+=s<.5?0.:w;
     }
-    if(weight>.001){rest=sum/weight;sure=1.;}
+    // With no sunny place around it, this is only the dark corner of a room.
+    if(weight>.001){rest=sum/weight;if(trust>.0001)sure=1.;}
    }
    // Where the sun was, at least the light of a shaded place is left. Less would turn violet, as the sun is yellow.
    rest=max(rest,max(whole*.12,min(whole,energyOf(shade)*.85)*step(.04,seen*sure)));
+   // A soft shadow of something that casts a sharp one now goes: the sky lights that place like the ground around it.
+   // Rooms are far darker than any shadow outside, and no sun may creep in at their corners.
+   float outside=solid*smoothstep(.08,.16,bright(whole)/bright(sunlight));
+   rest=mix(rest,max(rest,direct*.35),outside*seen*(1.-sure));sure=max(sure,outside);
    gl_FragColor=vec4(storedAs(rest),1./255.+(sure*.5+.5*sure*seen)*254./255.);
   }`,{places:{value:places.texture}},rough)
  // Last, a border round every piece: the light already there, less what its neighbours lost, so that pieces of one

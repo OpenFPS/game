@@ -14,4 +14,4 @@ export const teamSize=n=>[1,2,3,4,5].includes(n)?n:mapInfo.size
 export const mapFiles=[...new Set(['map.json',mapInfo.data])]
 // Every map shares the first one's weapons, sounds and soldiers. What stands on its ground stays
 // there, and so does the strength of its sun: a map only has live shadows if it says how strong its own is.
-export const combine=([{drums,sunlight,...shared},own])=>own?{...shared,...own}:{drums,sunlight,...shared}
+export const combine=([{drums,sunlight,solid,...shared},own])=>own?{...shared,...own}:{drums,sunlight,solid,...shared}

@@ -37,4 +37,6 @@ for(const [name,map] of Object.entries(maps)){
 }
 test('a map that does not say how strong its sun is keeps its shadows as they are',()=>{
  assert.equal(combine([shared,{sun:[0,0,1]}]).sunlight,undefined)
+ // Nor does another map take over that Dust II's own light has no say in where the sun gets.
+ assert.equal(maps.dust2.solid,1);assert.equal(maps.office.solid,undefined)
 })

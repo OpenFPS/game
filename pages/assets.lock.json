@@ -6234,8 +6234,8 @@
   },
   "runtime/public/look.js": "source",
   "runtime/public/map.json": {
-    "size": 115426,
-    "sha256": "1ae547d2c8e3200675d663c4ce4b26a5f478fc6aea0e219ecf1d63f8073a7f84"
+    "size": 115436,
+    "sha256": "7e1ea28b88e174f2118ce303895baa5cbf9bbe79f49a90e0dfe86d5af060d072"
   },
   "runtime/public/maps.js": "source",
   "runtime/public/markdown.js": "source",

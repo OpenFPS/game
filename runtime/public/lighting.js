@@ -129,6 +129,7 @@ uniform vec4 pulse;
 #ifdef SUN
 uniform sampler2D plainLight;
 uniform vec3 sunlight,shade;
+uniform float solid;
 uniform vec2 span;
 ${curve}
 ${sunVisible}
@@ -231,9 +232,10 @@ void main(){
  vec3 rest=energyOf(sunReady>.5?plain.rgb:light);
  if(sunReady>.5){
   if(facing>0.&&sure>.01)lit=sunVisible(pos,N,sun);
-  // Whatever keeps the sun out keeps out a good part of the sky around it as well.
+  // Whatever keeps the sun out keeps out a good part of the sky around it as well. On a map with solid shadows that
+  // goes for every place in the shade, even where its light says otherwise.
   vec3 deep=min(rest,mix(energyOf(shade),rest,.12));
-  rest=mix(rest,deep,(1.-lit)*max(0.,plain.a*2.-1.)*smoothstep(.02,.3,facing));
+  rest=mix(rest,deep,(1.-lit)*max(solid,plain.a*2.-1.)*smoothstep(.02,.3,facing));
   rest+=sunlight*facing*lit*sure;
  }
  vec3 irradiance=wallLight(storedAs(rest));
@@ -328,7 +330,7 @@ export function world(geo,map,tex,far=false,glass=false){
   return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,transparent:glass,depthWrite:!glass,uniforms:{
    layer:{value:tex(map.layers?.[name]??map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
    ...(defines.CLOSE?{closeMap:{value:tex(grain)},closeness:{value:Array.isArray(close)&&close[2]||(grain===file?2.2:3.4)}}:{}),
-   ...(defines.SUN?{...sunUniforms,sunlight:{value:new T.Vector3(...map.sunlight)}}:{}),
+   ...(defines.SUN?{...sunUniforms,sunlight:{value:new T.Vector3(...map.sunlight)},solid:{value:map.solid??0}}:{}),
    ...(defines.SHADE||defines.SUN?{span:{value:new T.Vector2(...map.sunSpan)},shade:{value:new T.Vector3(...map.shade)}}:{}),
    ...(laid?{laid:{value:laid}}:{}),
    ...(vary?{vary:{value:new T.Vector3(...vary)}}:{}),
