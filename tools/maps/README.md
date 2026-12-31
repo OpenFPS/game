@@ -78,9 +78,10 @@ Every picture and model is drawn by the scripts. `office/props.py` holds the fur
 
    | Key | What |
    | --- | --- |
-   | `renderGeo`, `ranges` | The walls and floors: eight numbers a corner, and which picture goes where |
+   | `renderGeo`, `ranges` | The walls and floors: eight numbers a corner, and which picture goes where. Corners go round clockwise as one looks at a face |
    | `images`, `slices`, `normals` | The pictures, packed into one file |
    | `lightmap`, `sunmap`, `sun`, `shade` | The light. `shadows.py` makes the last three |
+   | `laid` | Pictures of ground that lie one way over the whole map, and how long a repeat is. Use it where pieces of ground meet |
    | `sunlight` | How strong the sun is in the `lightmap`: red, green and blue. With it, the game draws the shadows live and sharp, and players cast them too. Leave it out and the shadows stay as they are in the `lightmap` |
    | `props`, `scenery`, `propBundle`, `levels` | What stands around |
    | `collision` | Everything solid. `mapfile.py` writes it |

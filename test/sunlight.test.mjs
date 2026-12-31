@@ -15,8 +15,15 @@ for(const [name,map] of Object.entries(maps)){
   assert.equal(map.sunlight.length,3);assert(map.sunlight.every(v=>v>0));assert(map.sun[2]>0)
   assert.equal(map.ranges.reduce((n,r)=>n+r[1],0),position.count)
  })
+ test(name+' has no ground that looks down',()=>{
+  const ways=facings(position);let at=0
+  for(const [picture,count] of map.ranges){
+   if(/^(ground|.*(sand|snow|rock).*_blend)/.test(picture))for(let i=at;i<at+count;i+=3)assert(ways[i*3+2]>-.35,picture+' looks '+ways[i*3+2]+' at '+corners.slice(i*8,i*8+3))
+   at+=count
+  }
+ })
  test(name+' has floors that look up under every spawn',()=>{
-  const ways=facings(position,map),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray(),down=new T.Vector3(0,0,-1)
+  const ways=facings(position),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray(),down=new T.Vector3(0,0,-1)
   for(const spawn of map.spawns.flat()){
    ray.set(new T.Vector3(...spawn.slice(0,3)).add(new T.Vector3(.3,.2,40)),down)
    let best=Infinity,up

@@ -16,8 +16,16 @@ attribute float paint;
 varying vec2 base, luxel;
 varying vec3 pos;
 varying float sand;
+#ifdef LAID
+uniform float laid;
+#endif
+varying vec2 own;
 void main(){
- base=uv;luxel=bakedUV;pos=position;sand=paint;
+ base=own=uv;
+ #ifdef LAID
+ base=vec2(position.x,-position.y)/laid;
+ #endif
+ luxel=bakedUV;pos=position;sand=paint;
  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`
 const bakedLight=`
@@ -101,7 +109,7 @@ vec2 sunlit(sampler2D heights,vec2 at,float z,vec2 none,vec2 all){
  return s;
 }`
 const fragmentShader=`
-varying vec2 base,luxel;
+varying vec2 base,luxel,own;
 varying vec3 pos;
 varying float sand;
 #ifdef CLOSE
@@ -172,7 +180,7 @@ void main(){
  #endif
  #ifdef TERRAIN
  float mixAmount=smoothstep(.02,.98,sand);
- vec3 sandy=texture2D(layer,base).rgb;
+ vec3 sandy=texture2D(layer,own).rgb;
  #ifdef ROCK
  // Project along the dominant face axes to avoid vertical UV stretching.
  vec3 slopesN=abs(normalize(cross(dFdx(pos),dFdy(pos))));
@@ -307,16 +315,20 @@ export function world(geo,map,tex,far=false,glass=false){
   else if(map.sunSpan)defines[map.sunlight?'SUN':'SHADE']=1
   if(matchMedia('(pointer:coarse)').matches)defines.FEW=1
   if(glass)defines.GLASS=1
+  // Ground whose picture is laid one way over the whole map, however the pieces of it are turned.
+  const laid=!far&&map.laid?.[name]
+  if(laid)defines.LAID=1
   const vary=!far&&map.vary?.[name]
   if(vary)defines.VARY=defines.TONE=1
   if(normal&&directional)defines.BUMP=1
-  const close=!far&&map.fine?.find(q=>q===name||q[0]===name),grain=Array.isArray(close)?map.ranges.find(q=>q[0]===close[1])?.[2]:file
+  const close=!far&&map.fine?.find(q=>q===name||q[0]===name),grain=Array.isArray(close)?map.ranges.find(q=>q[0]===close[1])?.[2]??(map.slices[close[1]]&&close[1]):file
   if(close&&grain)defines.CLOSE=1
   return new T.ShaderMaterial({defines,vertexShader,fragmentShader,side:T.DoubleSide,transparent:glass,depthWrite:!glass,uniforms:{
    layer:{value:tex(map.layers?.[name]??map.blend)},heightMap:{value:height},...shadowUniforms,pulse:{value:pulse},diffuseMap:{value:tex(file)||white},lightAtlas:{value:atlas},directionalAtlas:{value:directional||white},
    ...(defines.CLOSE?{closeMap:{value:tex(grain)},closeness:{value:Array.isArray(close)&&close[2]||(grain===file?2.2:3.4)}}:{}),
    ...(defines.SUN?{...sunUniforms,sunlight:{value:new T.Vector3(...map.sunlight)}}:{}),
    ...(defines.SHADE||defines.SUN?{span:{value:new T.Vector2(...map.sunSpan)},shade:{value:new T.Vector3(...map.shade)}}:{}),
+   ...(laid?{laid:{value:laid}}:{}),
    ...(vary?{vary:{value:new T.Vector3(...vary)}}:{}),
    detailNormal:{value:normal?tex(normal,true):white},relief:{value:normal?.85:0},
    tint:{value:new T.Color(file?0xffffff:0xbfa989)},...daylight(map)

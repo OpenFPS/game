@@ -171,6 +171,10 @@ def paint(name,w,h,rgb):
   return c,b
  if k=='stairsafrnt':
   n=4;v=(V*n)%1;s=H/n;edge=v<.17;c=flat((126,126,130))*(1+.06*cloud(r,H,W,40,4)+.06*soft(r,H,W,(1,40))-.16*step(.8,1,v)-.55*np.exp(-((v-.19)*s/3.5)**2))[...,None];ru=step(-.3,.5,soft(r,H,W,(4,14))+.4*soft(r,H,W,3));no=mix(flat((188,184,166)),(74,36,24),.8*ru)*(1-.35*np.abs(v/.17-.45))[...,None];c=np.where(edge[...,None],no,c);return c,np.where(edge,4+2*np.sin(v/.17*np.pi),.4*f(2))
+ if name=='ground/snow01':
+  # Crust that the wind has combed one way, lit from one side, with a few brighter ridges.
+  h=1.1*soft(r,H,W,(5,13))+.75*soft(r,H,W,(2.2,5))+.35*soft(r,H,W,1.1)+.9*cloud(r,H,W,46,3);g=np.roll(h,2,0)-np.roll(h,-2,0)+.5*(np.roll(h,2,1)-np.roll(h,-2,1));g/=g.std()
+  c=flat((210,216,220))*(1+.017*np.clip(g,-3,3)+.012*cloud(r,H,W,70,4)+.008*soft(r,H,W,.6))[...,None];c=mix(c,(196,206,222),.35*step(.3,2.2,-g));return c,.9*h
  if name.startswith('concrete/offflrasnow'):
   c,b=slab(r,H,W,(88,86,82));z=cloud(r,H,W,70,6);s=step(-1,1.5,.75*z+.75*soft(r,H,W,3.5)+.5*soft(r,H,W,1.3));c=mix(c,(212,216,220),.95*s);c*=(1-.16*np.clip(soft(r,H,W,3)-np.roll(soft(r,H,W,3),3,0),-1,1)*s)[...,None];return c,b*(1-s)+(2.4*s+1.2*soft(r,H,W,2.4)*s)
  if name.startswith('concrete/') and ('flr' in k or 'floor' in k):return slab(r,H,W,rgb)
@@ -238,3 +242,19 @@ def paint(name,w,h,rgb):
  if name=='glass/offlightcover':
   e=np.minimum(np.minimum(U,1-U)*W,np.minimum(V,1-V)*H);c=flat((232,234,228))*(1+.012*np.sin(x*np.pi/4)*np.sin(y*np.pi/4)-.06*np.abs(np.sin(V*np.pi*3)))[...,None];c*=(1-.18*np.exp(-e/22))[...,None];c=np.where((e<9)[...,None],np.array((196,198,196.))*(1+.12*np.exp(-((e-3)/2)**2)-.3*np.exp(-((e-9)/2)**2))[...,None],c);return c,None
  return None
+def ruts(snow):
+ """Tyre tracks pressed into the given picture of snow: two ruts along it, 64 units apart where it covers 128."""
+ c=np.asarray(snow,float);H,W=c.shape[:2];r=rng('ruts');V,U=np.mgrid[0:H,0:W].astype(float);V/=H;U/=W
+ sway=.007*np.sin(2*np.pi*V)+.004*np.sin(4*np.pi*V+1);dirt=np.array((74,67,58.))
+ for at in(.26,.76):
+  d=(U-at-sway+.006*soft(r,H,W,(16,3)))/.052;x=np.abs(d);inside=1-step(.78,1.12,x)
+  # Slush thrown to both sides, thick in some places.
+  c=mix(c,(150,146,140),.5*(1-step(.7,2.1,x))*step(-.6,1.4,soft(r,H,W,(30,9))+.5*soft(r,H,W,3)))
+  c=mix(c,dirt,.9*(soft(r,H,W,1.3)>2.1+.5*np.clip(x-1,0,9))*(x<3.2))
+  # The tread: blocks set at an angle on both halves, and a groove down the middle.
+  k=(V*30+.9*x)%1;block=step(.1,.24,np.minimum(k,1-k)*1.6)*step(.05,.13,x)*step(.03,.1,np.abs(x-.52))
+  worn=step(-1.3,.7,soft(r,H,W,(24,8))+.6*soft(r,H,W,2));c=mix(c,dirt*.62+30*(1-worn[...,None]),inside*(.62+.3*worn))
+  c=mix(c,(128,124,118),inside*block*(.55-.25*worn));c*=(1+.07*inside*soft(r,H,W,1))[...,None]
+  # A bank of pushed up snow catches the light.
+  c=mix(c,(232,235,238),.55*np.exp(-((x-1.3)/.16)**2)*step(-.8,.8,soft(r,H,W,(12,4))))
+ return Image.fromarray(np.clip(c,0,255).astype('u1'))

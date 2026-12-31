@@ -143,15 +143,12 @@ export function createSunlight(renderer,map,{handheld,low}){
   }
  }
 }
-const terrain=(map,name)=>name.includes('_blend')||!!map.layers?.[name]
-// Which way each face looks: its corners go round clockwise as one sees it, as in the original map files. Ground that
-// blends two pictures lists them the other way round, but always looks up.
-export function facings(position,map){
- const n=position.count,ways=new Float32Array(n*3),ground=new Uint8Array(n),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();let at=0
- for(const [name,count] of map.ranges){if(terrain(map,name))ground.fill(1,at,at+count);at+=count}
+// Which way each face looks: its corners go round clockwise as one sees it, as in the original map files.
+export function facings(position){
+ const n=position.count,ways=new Float32Array(n*3),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
  for(let i=0;i<n;i+=3){
   a.fromBufferAttribute(position,i);b.fromBufferAttribute(position,i+1).sub(a);c.fromBufferAttribute(position,i+2).sub(a)
-  b.cross(c).normalize().multiplyScalar(ground[i]?Math.sign(b.z)||1:-1);for(let k=0;k<3;k++)b.toArray(ways,(i+k)*3)
+  b.cross(c).normalize().negate();for(let k=0;k<3;k++)b.toArray(ways,(i+k)*3)
  }
  return ways
 }
@@ -160,12 +157,12 @@ export function facings(position,map){
 function separate(renderer,geometry,atlas,map,into){
  const {width:size}=atlas.image,flat=new T.Camera(),scene=new T.Scene()
  const target=(type,filter=T.NearestFilter)=>new T.WebGLRenderTarget(size,size,{type,depthBuffer:false,generateMipmaps:false,minFilter:filter,magFilter:filter})
- const {position}=geometry.attributes,ways=facings(position,map)
+ const {position}=geometry.attributes,ways=facings(position)
  const chart=new T.BufferGeometry()
  chart.setAttribute('position',position);chart.setAttribute('bakedUV',geometry.attributes.bakedUV);chart.setAttribute('way',new T.BufferAttribute(ways,3))
  const spread=`attribute vec2 bakedUV;attribute vec3 way;varying vec3 pos,facing;
   void main(){pos=position;facing=way;gl_Position=vec4(bakedUV*2.-1.,0.,1.);}`
- const common={...sunUniforms,sun:{value:new T.Vector3(...map.sun).normalize()},sunlight:{value:new T.Vector3(...map.sunlight)},light:{value:atlas}}
+ const common={...sunUniforms,sun:{value:new T.Vector3(...map.sun).normalize()},sunlight:{value:new T.Vector3(...map.sunlight)},light:{value:atlas},shade:{value:new T.Vector3(...(map.shade??[0,0,0]))}}
  const draw=(shader,uniforms,to,geo=chart,vertexShader=spread)=>{
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({vertexShader,fragmentShader:shader,uniforms:{...common,...uniforms},side:T.DoubleSide,depthTest:false,depthWrite:false,blending:T.NoBlending}))
   mesh.frustumCulled=false;scene.add(mesh);into(to,scene,flat);scene.remove(mesh);mesh.material.dispose()
@@ -184,7 +181,7 @@ function separate(renderer,geometry,atlas,map,into){
    gl_FragColor=vec4(pos,seen/25.+1.);
   }`,{},places)
  // Then the light less the sun. On the edge of a shadow the patch itself cannot tell, so its neighbours do.
- draw(`varying vec3 pos,facing;uniform vec3 sun,sunlight;uniform sampler2D light,places;
+ draw(`varying vec3 pos,facing;uniform vec3 sun,sunlight,shade;uniform sampler2D light,places;
   ${curve}
   float bright(vec3 e){return dot(e,vec3(.3,.55,.15));}
   void main(){
@@ -207,7 +204,8 @@ function separate(renderer,geometry,atlas,map,into){
     }
     if(weight>.001){rest=sum/weight;sure=1.;}
    }
-   rest=max(rest,whole*.12);
+   // Where the sun was, at least the light of a shaded place is left. Less would turn violet, as the sun is yellow.
+   rest=max(rest,max(whole*.12,min(whole,energyOf(shade)*.85)*step(.04,seen*sure)));
    gl_FragColor=vec4(storedAs(rest),1./255.+(sure*.5+.5*sure*seen)*254./255.);
   }`,{places:{value:places.texture}},rough)
  // Last, a border round every piece: the light already there, less what its neighbours lost, so that pieces of one

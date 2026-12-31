@@ -24,6 +24,7 @@ with ProcessPoolExecutor(3,mp_context=multiprocessing.get_context('fork')) as po
 import grain
 from hulls import hull,planes_of
 from walls import make
+from paint import ruts
 game=HERE.parents[2]/'runtime';out=game/'public';last=json.loads((out/'office.json').read_text())
 dust=json.loads((out/'map.json').read_text())
 made=set()
@@ -51,11 +52,12 @@ def add(face,at=(0,0,0),into=None):
   u,v=np.meshgrid(np.linspace(0,1,num),np.linspace(0,1,num));u=u.reshape(-1,1);v=v.reshape(-1,1)
   flat=(a*(1-u)+d*u)*(1-v)+(b1*(1-u)+c*u)*v;delta=dv[desc[3]:desc[3]+len(flat)];p=flat+delta[:,:3]*delta[:,3:4]
   ids=np.arange(num*num).reshape(num,num)[:-1,:-1].flatten()[:,None];parity=(ids[:,0]//num+ids[:,0]%num)%2
-  idx=(ids+np.where(parity[:,None],[0,1,num,1,num+1,num],[0,1,num+1,0,num+1,num])).flatten()
+  idx=(ids+np.where(parity[:,None],[0,1,num,1,num+1,num],[0,1,num+1,0,num+1,num]))
+  idx=idx[:,[0,2,1,3,5,4]].flatten() # corners go round clockwise, as on every other face
  else:flat=p;idx=[i for j in range(1,n-1) for i in (0,j,j+1)]
  far=p[:,2].min()>5000
  if di>=0 and not far:
-  for tri in p[idx].reshape(-1,3,3):
+  for tri in p[idx].reshape(-1,3,3)[:,[0,2,1]]:
    if np.linalg.norm(np.cross(tri[1]-tri[0],tri[2]-tri[0]))>1e-5:ground.append(tri)
  uv=np.c_[flat,np.ones(len(p))]@np.array(info[:16]).reshape(4,4).T
  uv[:,:2]/=mat[4:6];uv[:,:2]-=np.floor(uv[:,:2].min(0))
@@ -110,11 +112,18 @@ info={}
 for m in materials:info.setdefault(names[m[3]],(m[4],m[5],[255*max(0,v)**(1/2.2) for v in m[:3]]))
 normals={};textures={}
 for name in dict.fromkeys([*groups,*backdrop,*gate]):
- im,n=make(name,*info[name.partition('~')[0]]);textures[name]=jpg(im,76 if im.width*im.height>600000 else 84)
+ # Snow is snow, whatever shows through it elsewhere, so that where two kinds meet there is no seam.
+ if name.startswith('ground/'):name_='ground/snow01'
+ else:name_=name
+ im,n=make(name_,*info[name_.partition('~')[0]]);textures[name]=jpg(im,76 if im.width*im.height>600000 else 84)
  if n:normals[name]=jpg(n,78)
+# Grain without a direction, for the close-ups of plaster and concrete.
+plain=textures['ground/plain']=jpg(make('ground/plain',*info['ground/snow01'])[0],76)
 layers={'ground/blendsnow_conc':textures.get('concrete/concretefloor006a'),
  'ground/blendsnow_asphault':jpg(make('concrete/asphalt',512,512,(74,76,80))[0]),
- 'ground/blendsnow_tracks':jpg(make('ground/tracks',512,512,(150,156,166))[0])}
+ 'ground/blendsnow_tracks':jpg(ruts(make('ground/snow01',*info['ground/snow01'])[0]))}
+# The original turns and mirrors the snow from one piece of ground to the next. Lay it one way: a repeat is this long.
+laid={k:128 for k in groups if k.startswith('ground/')}
 def geometry(g):
  a=[np.concatenate(v).astype('<f4') for v in g.values()]
  return a,save(np.concatenate(a).tobytes(),'bin'),[[k,len(v),textures[k]] for k,v in zip(g,a)]
@@ -331,9 +340,9 @@ vary={k:v for k in groups if (v:=slide(k))};print('vary',vary)
 # How much of the close-up grain shows. Painted walls are smooth.
 def grit(k):
  if re.match(r'(ground|carpet/offflrb|concrete/(offflr|concretefloor|offwllat)|wood/offpart)',k):return k
- return [k,'ground/snow01',.8 if k.startswith('plaster') else 1.3 if '041' in k or k=='brick/offwlld' else 2]
+ return [k,plain,.8 if k.startswith('plaster') else 1.3 if '041' in k or k=='brick/offwlld' else 2]
 m=dict(name='Classic Office',geo=geo,renderGeo=geo,lightmap=lightmap,directional=directional,ranges=ranges,normals={**{k:v for k,v in dust['normals'].items() if k.startswith('bare/')},**normals},layers=layers,
- far=dict(geo=far,ranges=farRanges),panes=dict(geo=clearGeo,ranges=clearRanges),vary=vary,images=pack,slices=slices,props=final,scenery=scenery,propBundle=propBundle,propOffsets=offsets,decor={},cutout=[],lights={},sides=lights,levels=levels,sheet=sheet,sheetHigh=sheetHigh,grain=closeUp,sunlight=[325,308,247],fine=[grit(k) for k in groups if re.match(r'(plaster/offw|concrete/(concrete|offwll|offceil|offflr|base)|brick|ground|carpet|wood/offpart)',k)],loose=loose,
+ far=dict(geo=far,ranges=farRanges),panes=dict(geo=clearGeo,ranges=clearRanges),vary=vary,laid=laid,images=pack,slices=slices,props=final,scenery=scenery,propBundle=propBundle,propOffsets=offsets,decor={},cutout=[],lights={},sides=lights,levels=levels,sheet=sheet,sheetHigh=sheetHigh,grain=closeUp,sunlight=[325,308,247],fine=[grit(k) for k in groups if re.match(r'(plaster/offw|concrete/(concrete|offwll|offceil|offflr|base)|brick|ground|carpet|wood/offpart)',k)],loose=loose,
  collision=collision,baseCollision=None,sunmap=sunmap,sun=[round(q,5) for q in sun],sunField=light_of.field,sunSpan=[light_of.span,light_of.range],shade=light_of.shade,casts=casts,sky=None,skyColors=[[.80,.85,.90],[.42,.56,.72]],haze=[.74,.79,.84],blend=layers['ground/blendsnow_conc'],
  spawns=[spot('info_player_terrorist'),spot('info_player_counterterrorist')],zones={'*3':zone(20),'*4':zone(21)},movers=movers,fragile=fragile,hung=hung,glass=panes,gate=door_,soda=[[*q,[l[0] for l in loose if l[3]==-9000][j*CANS:(j+1)*CANS]] for j,q in enumerate(SODA)],rescue=[zone(22),zone(23)],hostages=spot('hostage_entity'),people=people)
 (out/'office.json').write_text(json.dumps(m,separators=(',',':')))
