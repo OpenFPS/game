@@ -162,6 +162,8 @@ void main(){
  #endif
  vec2 place=base;
  #ifdef VARY
+ // Slid pieces lie next to others in the picture, which says nothing about how far away the wall is.
+ vec2 wideX=dFdx(base),wideY=dFdy(base);
  // Two copies of the picture, each slid by a number of whole steps that changes slowly along the wall. One slides at
  // every second step and the other in between, each while it cannot be seen, so that neither ever tears.
  float where=noise(along/vec2(150.,190.)+7.)*7.,cell=floor(where),down=step(fract(base.y),vary.z),odd=mod(cell,2.);
@@ -169,7 +171,7 @@ void main(){
  vec2 steps=vary.xy,even=vec2(cell+odd,3.),uneven=vec2(cell+1.-odd,3.);
  place+=down*floor(vec2(hash(even),hash(even+vec2(0.,8.)))*steps)/max(steps,1.);
  other+=down*floor(vec2(hash(uneven),hash(uneven+vec2(0.,8.)))*steps)/max(steps,1.);
- vec3 albedo=mix(texture2D(diffuseMap,place).rgb,texture2D(diffuseMap,other).rgb,part)*tint;
+ vec3 albedo=mix(textureGrad(diffuseMap,place,wideX,wideY).rgb,textureGrad(diffuseMap,other,wideX,wideY).rgb,part)*tint;
  #else
  vec3 albedo=texture2D(diffuseMap,base).rgb*tint;
  #endif
@@ -210,7 +212,7 @@ void main(){
  float modulation=1.;
  #ifdef BUMP
  #ifdef VARY
- vec2 xy=(mix(texture2D(detailNormal,place).xy,texture2D(detailNormal,other).xy,part)*2.-1.)*relief;
+ vec2 xy=(mix(textureGrad(detailNormal,place,wideX,wideY).xy,textureGrad(detailNormal,other,wideX,wideY).xy,part)*2.-1.)*relief;
  #else
  vec2 xy=(texture2D(detailNormal,base).xy*2.-1.)*relief;
  #endif
